@@ -76,7 +76,7 @@ void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
   // app's own budget (50 cents) would let it; the writer's 5 cents stops it before the second answer is asked for.
   ScriptedAnswer.Stub((model, request) => AgentScript.Of(
       Says.Words("Let me think about the coat.", input: 60000),
-      Says.HandBack(new WrittenDescription { Description = CoatDescription() })).Answer(model, request));
+      Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })).Answer(model, request));
   runas (Anna) {
     TurnProductWriterOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");

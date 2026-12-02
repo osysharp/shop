@@ -1,0 +1,96 @@
+namespace Osysharp.Shop.Agents;
+
+using Osysharp.Identity;
+using Osysharp.Llm;
+using Osysharp.Agents;
+using Osysharp.Shop;
+
+/// The shop's writer of product descriptions — the agent, as the shop's product editor asks for one.
+public class AgentDescriptionWriter : IProductWriter {
+  public string Name() { return "Description writer"; }
+
+  public bool IsOn() {
+    if (!Listed()) { return false; }
+    var seat = AgentSeat.FirstOrDefault(s => s.Agent == AgentName());
+    return seat != null && seat.Sponsor != null && !seat.Paused;
+  }
+
+  public string Write(Product product) {
+    var outcome = await Agents.Of<DescriptionWriter>().On("product:" + product.Id.ToString())
+      .Do(new WriteDescription(), new WriteDescription.ProductToDescribe { Product = product.Id, Facts = ProductFacts(product) },
+          about: "Product: " + product.Name);
+    if (!outcome.Done) {
+      Log.Information("DescriptionWriter: the writer ended " + outcome.Status.ToString() + " — " + outcome.Problem);
+      // The kit's problem is for whoever reads the receipt (it speaks of the agent's own steps); staff are told what
+      // they can do.
+      throw new ValidationException("The description writer could not write a draft this time. Try again, or write it yourself.");
+    }
+    return outcome.Result.Description;
+  }
+
+  [SuppressWarning("cost-unbounded-read")]   // one agent's work over 30 days
+  public ProductWriterState State() {
+    var state = new ProductWriterState {
+      Name = Name(),
+      About = "When staff ask, it drafts a product's description from the product's details. The draft is offered in "
+        + "the product editor to read, change and save — nothing it writes is used by itself. Each draft is one "
+        + "request to the shop's AI model and may cost at most 5 cents.",
+    };
+    if (!Listed()) {
+      state.Ready = false;
+      state.NotReady = "Not set up — the app does not list the description writer among its agents.";
+      return state;
+    }
+    var name = AgentName();
+    var seat = AgentSeat.FirstOrDefault(s => s.Agent == name);
+    var since = DateTime.UtcNow.AddDays(-30);
+    var work = AgentTask.Where(w => w.Agent == name && w.StartedAt >= since).ToList();
+    state.On = seat != null && seat.Sponsor != null && !seat.Paused;
+    state.AnsweredFor = seat == null || seat.Sponsor == null ? "" : (seat.Sponsor.DisplayName ?? "");
+    state.Drafts = work.Count(w => w.Status == AgentTaskStatus.Done);
+    state.CostMicros = work.Sum(w => w.SpentMicros);
+    return state;
+  }
+
+  public void TurnOn() {
+    var name = Agents.Of<DescriptionWriter>().Name;
+    SponsorAgent(name, Principal.Single(p => p.Id == Session.CurrentUser!.Id));
+    ResumeAgent(name, "Turned on in the desk's Settings.");
+    UnitOfWork.Commit();
+  }
+
+  public void TurnOff() {
+    PauseAgent(Agents.Of<DescriptionWriter>().Name, "Turned off in the desk's Settings.");
+    UnitOfWork.Commit();
+  }
+
+  /// The writer's name among the app's agents — its class's full name.
+  private static string AgentName() => typeof(DescriptionWriter).FullName;
+
+  /// Whether the app lists the writer among its agents (`app.Agents`).
+  private static bool Listed() => Agents.Names().Contains(AgentName());
+
+  /// What the writer is told about `product`: the shop it is sold in, and everything the product says of itself — read
+  /// with the asking staff member's own access.
+  private static string ProductFacts(Product product) {
+    var shop = ShopSettings.FirstOrDefault();
+    var facts = "Shop: " + (shop == null ? "an online shop" : shop.Name) + "\n";
+    facts = facts + "Product: " + product.Name + "\n";
+    if ((product.Brand ?? "") != "") { facts = facts + "Brand: " + product.Brand + "\n"; }
+    if (product.Category != null) { facts = facts + "Category: " + product.Category!.Name + "\n"; }
+    if ((product.Summary ?? "") != "") { facts = facts + "One-line summary: " + product.Summary + "\n"; }
+    var sizes = product.Variants.Select(v => v.Size ?? "").Where(s => s != "").Distinct().ToList();
+    if (sizes.Count > 0) { facts = facts + "Sizes: " + string.Join(", ", sizes) + "\n"; }
+    var colours = product.Variants.Select(v => v.Colour ?? "").Where(c => c != "").Distinct().ToList();
+    if (colours.Count > 0) { facts = facts + "Colours: " + string.Join(", ", colours) + "\n"; }
+    var specs = product.Specs.OrderBy(s => s.Rank).ToList();
+    if (specs.Count > 0) {
+      facts = facts + "\nSpec sheet:\n";
+      foreach (var s in specs) { facts = facts + "- " + s.Name + ": " + s.Value + "\n"; }
+    }
+    if ((product.Description ?? "") != "") {
+      facts = facts + "\nIts description now, to improve on:\n" + product.Description + "\n";
+    }
+    return facts;
+  }
+}

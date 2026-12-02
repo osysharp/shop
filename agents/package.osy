@@ -13,15 +13,16 @@
 // ⚑ A BRIDGE, SO NEITHER KIT DEPENDS ON THE OTHER. An app that uses Osysharp.Shop and Osysharp.Agents gets it from
 //   `osy lock`; it lists the writer in `app.Agents` and says who uses and supervises agents.
 package Osysharp.Shop.Agents {
-  version     "2.3.0";
-  minPlatform "0.24.0";
+  version     "3.0.0";
+  minPlatform "0.27.0";
   summary     "the shop's agents: a description writer that drafts a product's description from its details when staff ask, offered in the product editor to change and save — never used by itself; it holds no tools, reads only what the asking staff member reads, is off until staff switch it on, and may spend 5 cents a draft.";
-  completes   Osysharp.Shop@1, Osysharp.Agents@2;
+  completes   Osysharp.Shop@1, Osysharp.Agents@3;
   model "model/*.osy";
   tests "tests";
+  layout "Osysharp.Shop.Agents" members;
   use Osysharp.Shop@1;
-  use Osysharp.Agents@2;
-  use Osysharp.Llm@3;
+  use Osysharp.Agents@3;
+  use Osysharp.Llm@4;
   use Osysharp.Identity@0;
   use Osysharp.UserAccounts@2;
 }

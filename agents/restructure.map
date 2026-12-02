@@ -1,0 +1,7 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Shop.Agents.Listed -> Osysharp.Shop.Agents.AgentDescriptionWriter.Listed
+Osysharp.Shop.Agents.ProductFacts -> Osysharp.Shop.Agents.AgentDescriptionWriter.ProductFacts
+Osysharp.Shop.Agents.ProductToDescribe -> Osysharp.Shop.Agents.WriteDescription.ProductToDescribe
+Osysharp.Shop.Agents.WriterName -> Osysharp.Shop.Agents.AgentDescriptionWriter.AgentName
+Osysharp.Shop.Agents.WrittenDescription -> Osysharp.Shop.Agents.WriteDescription.WrittenDescription

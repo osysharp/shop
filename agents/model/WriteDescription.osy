@@ -1,0 +1,34 @@
+namespace Osysharp.Shop.Agents;
+
+using Osysharp.Agents;
+
+/// The one job the writer is given.
+public class WriteDescription : Skill<ProductToDescribe, WrittenDescription> {
+  public override string Description => "Draft a product's description for the shop's staff to read, change and save.";
+  public override string Instructions =>
+    "Write the description a shopper reads on the product's own page: what it is, what it is made of, how it fits or "
+    + "is used, and why someone would want it — in two or three short paragraphs of plain, warm words, in the language "
+    + "the product's details are written in. Use only what the brief says. Never invent a material, a measurement, a "
+    + "certification or a promise about delivery or returns; leave out what you do not know. No headings, no prices.";
+  public override string Brief(ProductToDescribe p) => p.Facts;
+  // One draft is one short answer: a few cents at most, whatever the app's own budget says.
+  public override decimal? Budget => 0.05m;
+  public override StopWhen Stop => new StopWhen { MaxTurns = 3 };
+  public override string? Check(WrittenDescription d) {
+    if (d.Description.Trim() == "") { return "Write the description itself."; }
+    if (d.Description.Length > 4000) { return "Keep the description under 4000 characters."; }
+    return null;
+  }
+
+  /// What a description is drafted from — the product as the brief tells it.
+  public class ProductToDescribe {
+    public Guid Product;
+    public string Facts = "";
+  }
+
+  /// What the writer hands back: the description, ready to be read and changed by the staff member who asked.
+  public class WrittenDescription {
+    /// The product's description, in plain text, for its own page.
+    public string Description = "";
+  }
+}

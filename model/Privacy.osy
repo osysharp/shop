@@ -267,7 +267,6 @@ public class DataExportMail {
 
 /// Everything the shop holds about an account, as JSON.
 public string PersonalData(ShopAccount account) {
-  var shop = TheShop();
   var export = new DataExport { Email = account.Email, Name = account.DisplayName == "" ? null : account.DisplayName,
                                 Phone = account.ContactPhone, Street = account.Street,
                                 PostCode = account.PostCode, City = account.City, Country = account.Country };

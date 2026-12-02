@@ -31,8 +31,11 @@ void one_more_order_placed_stays_within_its_budget() {
   runas (Desk) { Assert.True(AddOnHeard.Any(h => h.What == "placed " + reference)); }
   // A checkout costs about 98 statements: the setup is configuration, worked out once and kept; the shop reads the desk's
   // settings where it uses them; and a unit of work sends a read once while nothing it read has changed. The bound
-  // leaves 5% over that.
-  Assert.AtMost(103, statements);
+  // leaves 5% over that, and adds what the platform writes of each workflow state a run enters (WorkflowStateVisit,
+  // PLATFORM-987: an insert per visit opened, an update per visit closed, in the move's own commit): the order's two runs
+  // each open their first visit, 2 (measured 2 Dec 2026: 104, of them 2 visit inserts).
+  const int visits = 2;
+  Assert.AtMost(103 + visits, statements);
   Assert.AtMost(91, roundTrips);
   Assert.Equal(0, requests);
 }
@@ -61,7 +64,11 @@ void one_more_order_paid_and_sent_stays_within_its_budget() {
     // start from being undone (measured 2026-11-20: 106 → 110, as the desk order below). The bound is that cost. The round
     // trips measure 83: the 79 of before and the guard's 4, each a round trip of its own (the lock is held before the
     // status is read). A run has measured one more or less, so their bound is one over.
-    Assert.AtMost(110, statements);
+    // And what the platform writes of each workflow state a run enters (WorkflowStateVisit, PLATFORM-987), in the moves' own
+    // commits and round trips: paying and sending each close a visit and open the next (2 × 2), and each mail run opens its
+    // first (2) — 6 (measured 2 Dec 2026: 116, of them 4 visit inserts and 2 updates).
+    const int visits = 6;
+    Assert.AtMost(110 + visits, statements);
     Assert.AtMost(84, roundTrips);
   }
 }

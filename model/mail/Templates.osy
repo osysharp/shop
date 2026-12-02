@@ -233,7 +233,6 @@ public component ShopRefunded(Order order) {
     shop.name => TheShop().Name;
   }
   render {
-    var shop = TheShop();
     ShopMailLayout($"We have refunded {OrderMoney(order.Total, order)}") {
       EmailHeading("Your refund is on its way");
       Region("shop-refunded", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint],
@@ -329,7 +328,6 @@ public component ShopBackInStock(Variant variant) {
 public component ShopGiftCode(string code, string gives, DateOnly until) {
   subject => $"A code from {TheShop().Name}";
   render {
-    var shop = TheShop();
     ShopMailLayout($"A code for {gives} your next order") {
       EmailHeading("A code for you");
       EmailText($"Here is a code for {gives} your next order: {code}");

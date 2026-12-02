@@ -192,7 +192,6 @@ string ReturnSettledSubject(ReturnRequest ret) {
 
 /// What a settled return's mail says: what came of the money, and — for an exchange — what goes out and what is owed.
 string ReturnSettledText(ReturnRequest ret) {
-  var shop = TheShop();
   var items = string.Join(", ", ret.Lines.ToList().Select(l => $"{l.Quantity} × {l.Line.ProductName}"));
   if (ret.NotSent) {
     return $"We are sorry — {items} turned out not to be in stock, so we have refunded {OrderMoney(ret.Amount, ret.Order)}. The rest of your order is on its way as planned.";

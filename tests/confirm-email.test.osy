@@ -43,7 +43,10 @@ void a_new_account_is_not_signed_in_until_its_address_is_proven_and_the_code_sig
   Assert.Equal("Confirm your address at Kit Test Shop", ProofTo("nils@example.test", subject: true));
   Assert.NotEqual("", VerifyEmailCode("Nils@Example.test ", CodeTo("nils@example.test"), "long-enough-1").Ticket);
   Assert.NotEqual("", SignIn("nils@example.test", "long-enough-1").Ticket);
-  runas (Desk) { Assert.NotNull(ShopAccount.Single(a => a.Email == "nils@example.test").EmailVerifiedAt); }
+  // The proof is stored. Read as the sign-in flow: whether another account proved its address is account activity, which
+  // Osysharp.Identity lets the account itself, the sign-in flow and whoever the app says manages people read — not staff
+  // of a shop that names none (SECURITY-INVARIANT identity-account-activity-is-not-the-directorys).
+  runas (AuthBootstrap) { Assert.NotNull(ShopAccount.Single(a => a.Email == "nils@example.test").EmailVerifiedAt); }
 }
 
 [Test(Floor)]

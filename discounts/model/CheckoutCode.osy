@@ -1,0 +1,40 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Ui;
+
+// The codes on the page: the field at the checkout where a shopper types one.
+
+/// A discount-code field for the checkout, and the codes already on the bag. Shows nothing while the shop runs no
+/// code. `onChange` re-prices the checkout.
+[Composable]
+[AllowAnonymous]
+public component CheckoutCode(Action onChange) {
+  bool running = false;
+  string code = "";
+  string problem = "";
+  List<BagCode> applied = [];
+  on mount { running = DiscountCode.AnyRunning(); applied = BagCode.OnMyBag(); }
+  action Apply() {
+    problem = "";
+    try { DiscountCode.Apply(code); code = ""; applied = BagCode.OnMyBag(); onChange(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Remove(BagCode c) { c.TakeOff(); applied = BagCode.OnMyBag(); onChange(); }
+  render {
+    if (running) {
+      Stack(gap: 2) {
+        Row(gap: 2, align: Align.End) {
+          Box(grow: 1) { Field("Discount code", value: code, onEnter: Apply); }
+          Button("Apply", onPress: Apply);
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        foreach (var c in applied) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 2, label: c.Discount.Label) {
+            Text(c.Discount.Label, color: Colors.TextMuted);
+            Button("Remove", onPress: () => Remove(c), tone: Tone.Ghost, size: Size.Sm);
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// A code the shopper applied to their bag.
+public entity BagCode {
+  [Required] Bag Bag;
+  [Required] DiscountCode Discount;
+  // …or a counter's sale, by the clerks of that counter (SECURITY-INVARIANT(a-counter-sells-only-at-its-location)).
+  security {
+    allow read, create, delete when IsAnonymous || IsAuthenticated
+      where Bag.Owner == null && Bag.VisitId == Visitor.Id || Bag.Owner == user;
+    allow read, create, delete when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
+    allow read, create, delete when IsShopStaff;
+  }
+
+  /// The codes on the caller's bag.
+  [SuppressWarning("cost-unbounded-read")]   // one bag's codes — the ones its owner typed in
+  [AllowAnonymous]
+  public static List<BagCode> OnMyBag() {
+    var bag = BagFor(false);
+    return bag == null ? [] : bag.Codes.Include(b => b.Discount).ToList();
+  }
+
+  /// Takes a code off the bag.
+  [AllowAnonymous]
+  public void TakeOff() {
+    this.Delete();
+    UnitOfWork.Commit();
+  }
+}

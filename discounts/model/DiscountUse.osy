@@ -1,0 +1,46 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// One use of a code — by which order, and whom.
+///
+/// ⚑ WHO USED IT IS COUNTED BY FINGERPRINT. A once-per-customer code has to be checked against a GUEST's checkout,
+///   which is anonymous, so the count must be readable by anyone; the email and the order are not. What a visitor can
+///   see is how often a code was used — already public as `DiscountCode.Uses` — and a keyed hash nobody can reverse.
+public entity DiscountUse {
+  [Required] DiscountCode Discount;
+  [Required] Order Order;
+  [MaxLength(255)] string? Email;
+  /// `Security.Fingerprint` of the email, lower-cased — what a limit per customer counts.
+  [MaxLength(64)] string? EmailHash;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    deny read Email when !IsShopStaff;
+    deny read Order when !IsShopStaff;
+  }
+
+  /// A code used on an order is counted, and taken off the bag it came from — heard once the order is placed.
+  [SuppressWarning("cost-unbounded-read")]   // the code's rows on this order's own bags — the buyer's, or the counter's sale
+  [On] internal static void CountTheCodes(OrderPlaced e) {
+    var order = e.Order;
+    var email = order.Contact.FirstOrDefault()?.Email?.Trim().ToLower();
+    foreach (var a in order.Adjustments.Where(x => x.Source == "discounts" && x.Reference != null).ToList()) {
+      var id = Guid.Parse(a.Reference!);
+      var d = DiscountCode.FirstOrDefault(c => c.Id == id);
+      if (d == null) { continue; }
+      d.Uses = d.Uses + 1;
+      new DiscountUse { Discount = d, Order = order, Email = email, EmailHash = email == null ? null : Security.Fingerprint(email) };
+      // …and off a counter's sale, so the next customer at the counter does not find it there.
+      foreach (var b in BagCode.Where(x => x.Discount == d && (x.Bag.Owner == order.Account && order.Account != null || order.AtCounter && x.Bag == order.PlacedFrom)).ToList()) { b.Delete(); }
+    }
+  }
+
+  /// A reservation called off gives its code's use back.
+  [On] internal static void GiveTheCodesBack(OrderCancelled e) {
+    var order = e.Order;
+    foreach (var u in order.DiscountUses.Include(x => x.Discount).ToList()) {
+      u.Discount.Uses = Math.Max(0, u.Discount.Uses - 1);
+      u.Delete();
+    }
+  }
+}

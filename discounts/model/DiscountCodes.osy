@@ -1,0 +1,48 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// The add-on: prices the codes on a basket and refuses one a buyer may not use. The shop finds it — an app that uses
+/// this kit lists nothing. Its uses are counted when the order is placed (`DiscountUse.CountTheCodes`, below).
+public class DiscountCodes : IShopAddOn {
+  public string Key() { return "discounts"; }
+
+  public List<Adjustment> Adjust(Basket basket) {
+    if (basket.Bag == null) { return []; }
+    var bag = basket.Bag;
+    List<Adjustment> off = [];
+    foreach (var applied in bag.Codes.Include(b => b.Discount).ToList()) {
+      var d = applied.Discount;
+      // Priced in the basket's currency: an amount off in it, a minimum spend in it (see `DiscountCodeAmount`).
+      if (d.UnusableIn(basket.Subtotal, basket.Currency, basket.PerShopUnit) != "") { continue; }
+      if (d.UsedUp(basket.Email) || d.GivenToAnother(basket.Email)) { continue; }
+      var amount = d.Kind == DiscountKind.Percent ? Math.Round(basket.Subtotal * d.Value / 100m, 2, MidpointRounding.AwayFromZero)
+                 : d.Kind == DiscountKind.Amount ? Math.Min(d.AmountIn(basket.Currency), basket.Subtotal) : 0m;
+      off.Add(new Adjustment { Label = d.Label, Amount = amount, FreeDelivery = d.Kind == DiscountKind.FreeDelivery,
+                               Reference = d.Id.ToString() });
+    }
+    return off;
+  }
+
+  /// A code limited per customer that this buyer has used up — known for a guest only now, as the order is placed.
+  public string Refuses(Basket basket) {
+    if (basket.Bag == null) { return ""; }
+    var bag = basket.Bag;
+    foreach (var applied in bag.Codes.Include(b => b.Discount).ToList()) {
+      if (applied.Discount.UsedUp(basket.Email)) {
+        return $"You have already used the code for {applied.Discount.Label} — remove it to place the order.";
+      }
+      if (applied.Discount.GivenToAnother(basket.Email)) {
+        return $"The code for {applied.Discount.Label} was given to someone else — remove it to place the order.";
+      }
+    }
+    return "";
+  }
+
+  /// A code typed at a counter: this kit's when it is one of its codes — put on the counter's sale like the checkout's.
+  public string CounterCode(Bag bag, string code) {
+    var hash = Security.Fingerprint(DiscountCode.Normalised(code));
+    var d = DiscountCode.FirstOrDefault(c => c.CodeHash == hash);
+    return d == null ? "" : DiscountCode.ApplyOn(bag, d);
+  }
+}

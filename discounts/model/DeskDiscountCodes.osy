@@ -1,44 +1,7 @@
-// The codes on the page: a field at the checkout, and the list staff run on the desk.
-
 namespace Osysharp.Shop.Discounts;
 
 using Osysharp.Shop;
 using Osysharp.Ui;
-
-/// A discount-code field for the checkout, and the codes already on the bag. Shows nothing while the shop runs no
-/// code. `onChange` re-prices the checkout.
-[Composable]
-[AllowAnonymous]
-public component CheckoutCode(Action onChange) {
-  bool running = false;
-  string code = "";
-  string problem = "";
-  List<BagCode> applied = [];
-  on mount { running = CodesRunning(); applied = BagCodes(); }
-  action Apply() {
-    problem = "";
-    try { ApplyCode(code); code = ""; applied = BagCodes(); onChange(); }
-    catch (Exception ex) { problem = ex.Message; }
-  }
-  action Remove(BagCode c) { RemoveCode(c); applied = BagCodes(); onChange(); }
-  render {
-    if (running) {
-      Stack(gap: 2) {
-        Row(gap: 2, align: Align.End) {
-          Box(grow: 1) { Field("Discount code", value: code, onEnter: Apply); }
-          Button("Apply", onPress: Apply);
-        }
-        if (problem != "") { Alert(problem, tone: Tone.Danger); }
-        foreach (var c in applied) {
-          Row(justify: Justify.Between, align: Align.Center, gap: 2, label: c.Discount.Label) {
-            Text(c.Discount.Label, color: Colors.TextMuted);
-            Button("Remove", onPress: () => Remove(c), tone: Tone.Ghost, size: Size.Sm);
-          }
-        }
-      }
-    }
-  }
-}
 
 /// The codes, for staff: what each gives, how often it has been used, and a form for a new one.
 [Composable]
@@ -76,13 +39,13 @@ public component DeskDiscountCodes() {
   action CloseGive() { giving = false; }
   action Give() {
     problem = "";
-    try { given = GiveCode(giveTo, giveKind, giveValue, giveDays, giveWhy); }
+    try { given = DiscountCode.GiveTo(giveTo, giveKind, giveValue, giveDays, giveWhy); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Create() {
     problem = "";
     try {
-      CreateCode(code, label, kind, value, minSpend, startsOn, endsOn, maxUses, maxPerCustomer);
+      DiscountCode.Issue(code, label, kind, value, minSpend, startsOn, endsOn, maxUses, maxPerCustomer);
       code = ""; label = ""; startsOn = null; endsOn = null; maxUses = 0; maxPerCustomer = 0;
     }
     catch (Exception ex) { problem = ex.Message; }
@@ -98,7 +61,7 @@ public component DeskDiscountCodes() {
   action ClosePrice() { pricing = null; }
   action SavePrice() {
     problem = "";
-    try { SetCodeAmountIn(pricing!, pricingIn!.Currency, inValue, inMinSpend); pricing = null; }
+    try { pricing!.SetAmountIn(pricingIn!.Currency, inValue, inMinSpend); pricing = null; }
     catch (Exception ex) { problem = ex.Message; }
   }
   render {
@@ -110,8 +73,8 @@ public component DeskDiscountCodes() {
         Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: d.Code) {
           Stack(gap: 0) {
             Strong(d.Code);
-            Text($"{d.Label} · {(shop == null ? d.Kind.Label : CodeGives(d, shop))}"
-                 + (CodeDates(d) == "" ? "" : " · " + CodeDates(d))
+            Text($"{d.Label} · {(shop == null ? d.Kind.Label : d.Gives(shop))}"
+                 + (d.Dates() == "" ? "" : " · " + d.Dates())
                  + $" · used {d.Uses}{(d.MaxUses == null ? "" : " of " + d.MaxUses)}"
                  + (d.MaxPerCustomer == null ? "" : $" · {d.MaxPerCustomer} per customer"),
                  color: Colors.TextMuted, fontSize: FontSize.Label);

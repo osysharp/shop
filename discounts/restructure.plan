@@ -1,0 +1,171 @@
+# restructure.plan — Osysharp.Shop.Discounts
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 32 declarations: 20 given a home (11 as instance members, 0 beside their type), 0 tied, 0 with no home, 12 stay.
+# names: 12 renamed, 0 need a name, 8 keep theirs.
+
+## dependents — 4 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall         app
+../../Apps/grounds-and-grapes         app
+../../Apps/rust-and-chrome            app
+../../Apps/thrift-store/second-round  app
+
+## docs — 1 page read, 2 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+# left untouched, does not parse as Osy#: README.md:30
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:12: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:13: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:16: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:211: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:212: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:215: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:218: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:221: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:223: GiveCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:237: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:238: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:241: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:29: CodeDates
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:30: CodeDates
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:32: CodeDates
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:34: CodeDates
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:36: CodeDates
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:45: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:46: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:49: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:52: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:55: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:58: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:61: CreateCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:7: ApplyCode
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Discounts.osy:8: ApplyCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:12: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:13: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:16: ApplyCodeOn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:211: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:212: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:215: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:218: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:221: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:223: GiveCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:237: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:238: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:241: SetCodeAmountIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:29: CodeDates
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:30: CodeDates
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:32: CodeDates
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:34: CodeDates
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:36: CodeDates
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:45: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:46: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:49: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:52: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:55: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:58: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:61: CreateCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:7: ApplyCode
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Discounts.osy:8: ApplyCode
+
+## homes — name, kind, home, as; why; how many references name it
+AmountIn                 function  -> DiscountCode        instance (d)        # first parameter · 1 reference in 1 file
+ApplyCode                function  -> DiscountCode        static              # pinned · 16 references in 3 files
+ApplyCodeOn              function  -> DiscountCode        static              # pinned · 2 references in 1 file
+BagCodes                 function  -> BagCode             static              # returns its type · 3 references in 1 file
+CodeCurrencies           function  -> DiscountCode        instance (d)        # first parameter · 1 reference in 1 file
+CodeDates                function  -> DiscountCode        instance (d)        # first parameter · 3 references in 2 files
+CodeGives                function  -> DiscountCode        instance (d)        # first parameter · 2 references in 2 files
+CodesRunning             function  -> DiscountCode        static              # names it most · 1 reference in 1 file
+CountTheCodes            function  -> DiscountUse         static              # pinned · used by [On] OrderPlaced
+CreateCode               function  -> DiscountCode        static              # returns its type · 11 references in 4 files
+GiveCode                 function  -> DiscountCode        static              # pinned · 2 references in 2 files
+GiveTheCodesBack         function  -> DiscountUse         static              # pinned · used by [On] OrderCancelled
+GivenToAnother           function  -> DiscountCode        instance (d)        # first parameter · 3 references in 1 file
+Normal                   function  -> DiscountCode        static              # pinned · 3 references in 1 file
+RemoveCode               function  -> BagCode             instance (applied)  # first parameter · 1 reference in 1 file
+SetCodeAmountIn          function  -> DiscountCode        instance (d)        # first parameter · 3 references in 2 files
+Unusable                 function  -> DiscountCode        instance (d)        # first parameter · 1 reference in 1 file
+UnusableAt               function  -> DiscountCode        instance (d)        # first parameter · 6 references in 2 files
+UnusableIn               function  -> DiscountCode        instance (d)        # first parameter · 2 references in 1 file
+UsedUp                   function  -> DiscountCode        instance (d)        # first parameter · 3 references in 1 file
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+DiscountKind             enum      -> model/DiscountKind.osy  # from model/Codes.osy
+DiscountCode             entity    -> model/DiscountCode.osy  # from model/Codes.osy
+DiscountCodeAmount       entity    -> model/DiscountCodeAmount.osy # from model/Codes.osy
+BagCode                  entity    -> model/BagCode.osy       # from model/Codes.osy
+DiscountUse              entity    -> model/DiscountUse.osy   # from model/Codes.osy
+DiscountCodes            class     -> model/DiscountCodes.osy # from model/Codes.osy
+CheckoutCode             component -> model/CheckoutCode.osy  # from model/CodesOnPages.osy
+DeskDiscountCodes        component -> model/DeskDiscountCodes.osy # from model/CodesOnPages.osy
+
+## stays
+Bag                      entity    # a part of a type stays with it
+BagCode                  entity    # a type of its own
+CheckoutCode             component # a type of its own
+CodesInsteadOfAGiftCard  component # a type of its own
+DeskDiscountCodes        component # a type of its own
+DiscountCode             entity    # a type of its own
+DiscountCodeAmount       entity    # a type of its own
+DiscountCodes            class     # a class with behaviour stays its own type
+DiscountCodesPage        component # a type of its own
+DiscountKind             enum      # an enum keeps its name and place (it may type a stored field)
+DiscountUse              entity    # a type of its own
+Order                    entity    # a part of a type stays with it
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+CodeCurrencies
+Unusable
+
+## pins
+pin ApplyCode -> DiscountCode
+pin ApplyCodeOn -> DiscountCode
+pin CountTheCodes -> DiscountUse
+pin GiveCode -> DiscountCode
+pin GiveTheCodesBack -> DiscountUse
+pin Normal -> DiscountCode
+internal AmountIn
+internal ApplyCodeOn
+private CodeCurrencies
+internal CountTheCodes
+internal GiveTheCodesBack
+internal GivenToAnother
+internal Normal
+private Unusable
+internal UsedUp
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AmountIn                 d.AmountIn                    d.AmountIn
+ApplyCode                DiscountCode.ApplyCode        DiscountCode.Apply            # yours
+ApplyCodeOn              DiscountCode.ApplyCodeOn      DiscountCode.ApplyOn          # yours
+BagCodes                 BagCode.BagCodes              BagCode.OnMyBag               # needs a name: empty; yours
+CodeCurrencies           d.CodeCurrencies              d.Currencies                  # needs a name: one word (candidate `Currencies`); yours
+CodeDates                d.CodeDates                   d.Dates                       # needs a name: one word (candidate `Dates`); yours
+CodeGives                d.CodeGives                   d.Gives                       # needs a name: one word (candidate `Gives`); yours
+CodesRunning             DiscountCode.CodesRunning     DiscountCode.AnyRunning       # needs a name: one word (candidate `Running`); yours
+CountTheCodes            DiscountUse.CountTheCodes     DiscountUse.CountTheCodes
+CreateCode               DiscountCode.CreateCode       DiscountCode.Issue            # yours
+GiveCode                 DiscountCode.GiveCode         DiscountCode.GiveTo           # yours
+GiveTheCodesBack         DiscountUse.GiveTheCodesBack  DiscountUse.GiveTheCodesBack
+GivenToAnother           d.GivenToAnother              d.GivenToAnother
+Normal                   DiscountCode.Normal           DiscountCode.Normalised       # yours
+RemoveCode               applied.RemoveCode            applied.TakeOff               # yours
+SetCodeAmountIn          d.SetCodeAmountIn             d.SetAmountIn                 # yours
+Unusable                 d.Unusable                    d.Unusable
+UnusableAt               d.UnusableAt                  d.UnusableAt
+UnusableIn               d.UnusableIn                  d.UnusableIn
+UsedUp                   d.UsedUp                      d.UsedUp

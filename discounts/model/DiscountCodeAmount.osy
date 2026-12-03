@@ -1,0 +1,26 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// What a code is worth in a currency the shop SELLS in besides its own (Osysharp.Shop's Currencies.osy): an "Amount
+/// off" code's amount there, and a minimum spend in it.
+///
+/// ⚑ AN AMOUNT OFF IS A PROMISE IN ONE CURRENCY. "100 kr off" printed on a flyer is 100 kr, and "€10 off" is €10 — a
+///   code converted at each day's rate would be worth a different amount every day and a figure nobody printed. So an
+///   amount-off code applies in a sold currency only once staff set its amount there; until then a shopper buying in
+///   it is told the code is for the currencies it has an amount in. A percent and a free delivery need no amount, and
+///   their minimum spend, when none is set here, is the shop's converted at the day's rate (a threshold, not a price).
+[Unique(Discount, Currency, "That code already has an amount in that currency.")]
+public entity DiscountCodeAmount {
+  [Required] DiscountCode Discount;
+  /// ISO 4217: "EUR".
+  [Required, MaxLength(3)] string Currency;
+  /// The amount off, for an "Amount off" code — unused for the other kinds.
+  decimal Value = 0;
+  /// The goods must cost at least this, in this currency.
+  decimal MinSpend = 0;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+}

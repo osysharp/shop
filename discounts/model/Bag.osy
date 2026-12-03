@@ -1,0 +1,7 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// A bag's codes, as a list on the shop's own bag (an extension member): live, so a code applied in this unit of work
+/// is on `bag.Codes` before it is committed.
+partial entity Bag { [ForeignKey(Bag)] BagCode[] Codes; }

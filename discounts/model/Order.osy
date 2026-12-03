@@ -1,0 +1,6 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+/// An order's discount uses, as a list on the shop's own order (an extension member).
+partial entity Order { [ForeignKey(Order)] DiscountUse[] DiscountUses; }

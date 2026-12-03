@@ -21,14 +21,14 @@ void TwoBagsInEuros(string visit) {
 [Test(Shop)]
 void an_amount_off_applies_in_euros_only_once_it_has_a_euro_amount() {
   TwoBagsInEuros("v-eur-amount");
-  runas (Desk) { CreateCode("TENOFF", "Ten off", DiscountKind.Amount, 100m, 0m, null, null, null, null); }
+  runas (Desk) { DiscountCode.Issue("TENOFF", "Ten off", DiscountKind.Amount, 100m, 0m, null, null, null, null); }
   runas (new Visitor { Id = "v-eur-amount" }) {
     Assert.Equal(35.90m, CheckoutQuote("collect", "").Goods);
-    Assert.Equal("That code is for orders in SEK.", Assert.Throws<Exception>(() => ApplyCode("tenoff")).Message);
+    Assert.Equal("That code is for orders in SEK.", Assert.Throws<Exception>(() => DiscountCode.Apply("tenoff")).Message);
   }
-  runas (Desk) { SetCodeAmountIn(DiscountCode.Single(), "EUR", 10m, 0m); }
+  runas (Desk) { DiscountCode.Single().SetAmountIn("EUR", 10m, 0m); }
   runas (new Visitor { Id = "v-eur-amount" }) {
-    Assert.Equal("Ten off", ApplyCode("tenoff"));
+    Assert.Equal("Ten off", DiscountCode.Apply("tenoff"));
     var quote = CheckoutQuote("collect", "");
     Assert.Equal("EUR", quote.Currency);
     Assert.Equal(10m, quote.Discount);                      // €10 — never 100 converted
@@ -39,14 +39,14 @@ void an_amount_off_applies_in_euros_only_once_it_has_a_euro_amount() {
 [Test(Shop)]
 void a_percent_code_measures_its_minimum_spend_in_the_currency_of_the_basket() {
   TwoBagsInEuros("v-eur-percent");
-  runas (Desk) { CreateCode("BIGTEN", "Big ten", DiscountKind.Percent, 10m, 1000m, null, null, null, null); }
+  runas (Desk) { DiscountCode.Issue("BIGTEN", "Big ten", DiscountKind.Percent, 10m, 1000m, null, null, null, null); }
   runas (new Visitor { Id = "v-eur-percent" }) {
     // 1,000 kr is €88.34 at the day's rate — a threshold, converted to the cent, not rounded to a nice price.
-    Assert.Equal("That code is for a spend of €88.34 or more.", Assert.Throws<Exception>(() => ApplyCode("bigten")).Message);
+    Assert.Equal("That code is for a spend of €88.34 or more.", Assert.Throws<Exception>(() => DiscountCode.Apply("bigten")).Message);
   }
-  runas (Desk) { SetCodeAmountIn(DiscountCode.Single(), "EUR", 0m, 30m); }
+  runas (Desk) { DiscountCode.Single().SetAmountIn("EUR", 0m, 30m); }
   runas (new Visitor { Id = "v-eur-percent" }) {
-    Assert.Equal("Big ten", ApplyCode("bigten"));
+    Assert.Equal("Big ten", DiscountCode.Apply("bigten"));
     Assert.Equal(3.59m, CheckoutQuote("collect", "").Discount);   // 10 % of €35.90
   }
 }

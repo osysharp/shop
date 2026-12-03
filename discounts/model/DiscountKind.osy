@@ -1,0 +1,17 @@
+namespace Osysharp.Shop.Discounts;
+
+using Osysharp.Shop;
+
+// Discount codes. A code is found by its FINGERPRINT (`Security.Fingerprint`, keyed by the platform), and the code
+// itself is readable by staff alone — so a shopper who types one can have it checked, and nobody can list them.
+//
+// ⚑ A CODE IS PRICED WHEN THE BASKET IS, not when it is typed: `Adjust` re-checks it (still active, still in its
+//   dates, the spend still met) every time the checkout or the order is priced, so a code that ran out between the
+//   bag and the order takes nothing off rather than something it no longer may.
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum DiscountKind {
+  [Label("Percent off")] Percent,
+  [Label("Amount off")] Amount,
+  [Label("Free delivery")] FreeDelivery,
+}

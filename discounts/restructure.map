@@ -1,0 +1,22 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Shop.Discounts.AmountIn -> Osysharp.Shop.Discounts.DiscountCode.AmountIn
+Osysharp.Shop.Discounts.ApplyCode -> Osysharp.Shop.Discounts.DiscountCode.Apply
+Osysharp.Shop.Discounts.ApplyCodeOn -> Osysharp.Shop.Discounts.DiscountCode.ApplyOn
+Osysharp.Shop.Discounts.BagCodes -> Osysharp.Shop.Discounts.BagCode.OnMyBag
+Osysharp.Shop.Discounts.CodeCurrencies -> Osysharp.Shop.Discounts.DiscountCode.Currencies
+Osysharp.Shop.Discounts.CodeDates -> Osysharp.Shop.Discounts.DiscountCode.Dates
+Osysharp.Shop.Discounts.CodeGives -> Osysharp.Shop.Discounts.DiscountCode.Gives
+Osysharp.Shop.Discounts.CodesRunning -> Osysharp.Shop.Discounts.DiscountCode.AnyRunning
+Osysharp.Shop.Discounts.CountTheCodes -> Osysharp.Shop.Discounts.DiscountUse.CountTheCodes
+Osysharp.Shop.Discounts.CreateCode -> Osysharp.Shop.Discounts.DiscountCode.Issue
+Osysharp.Shop.Discounts.GiveCode -> Osysharp.Shop.Discounts.DiscountCode.GiveTo
+Osysharp.Shop.Discounts.GiveTheCodesBack -> Osysharp.Shop.Discounts.DiscountUse.GiveTheCodesBack
+Osysharp.Shop.Discounts.GivenToAnother -> Osysharp.Shop.Discounts.DiscountCode.GivenToAnother
+Osysharp.Shop.Discounts.Normal -> Osysharp.Shop.Discounts.DiscountCode.Normalised
+Osysharp.Shop.Discounts.RemoveCode -> Osysharp.Shop.Discounts.BagCode.TakeOff
+Osysharp.Shop.Discounts.SetCodeAmountIn -> Osysharp.Shop.Discounts.DiscountCode.SetAmountIn
+Osysharp.Shop.Discounts.Unusable -> Osysharp.Shop.Discounts.DiscountCode.Unusable
+Osysharp.Shop.Discounts.UnusableAt -> Osysharp.Shop.Discounts.DiscountCode.UnusableAt
+Osysharp.Shop.Discounts.UnusableIn -> Osysharp.Shop.Discounts.DiscountCode.UnusableIn
+Osysharp.Shop.Discounts.UsedUp -> Osysharp.Shop.Discounts.DiscountCode.UsedUp

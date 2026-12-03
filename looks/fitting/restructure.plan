@@ -1,0 +1,78 @@
+# restructure.plan — Osysharp.Shop.Looks.Fitting
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 21 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 20 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/thrift-store/second-round  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+FittingArtSlug          function  -> model/FittingArtSlug.osy # from model/frame.osy
+FittingFrame            component -> model/FittingFrame.osy  # from model/frame.osy
+FittingFooterWords      component -> model/FittingFooterWords.osy # from model/frame.osy
+FittingSection          component -> model/FittingSection.osy # from model/frame.osy
+FittingNotFound         component -> model/FittingNotFound.osy # from model/frame.osy
+FittingFront            component -> model/FittingFront.osy  # from model/front.osy
+FittingHero             component -> model/FittingHero.osy   # from model/front.osy
+FittingPill             component -> model/FittingPill.osy   # from model/front.osy
+FittingProductRow       component -> model/FittingProductRow.osy # from model/front.osy
+FittingTwoAcross        component -> model/FittingTwoAcross.osy # from model/front.osy
+FittingListing          component -> model/FittingListing.osy # from model/listing.osy
+FittingGrid             component -> model/FittingGrid.osy   # from model/listing.osy
+FittingCard             component -> model/FittingCard.osy   # from model/listing.osy
+FittingSecondPhoto      component -> model/FittingSecondPhoto.osy # from model/listing.osy
+FittingTag              component -> model/FittingTag.osy    # from model/listing.osy
+FittingSectionHead      component -> model/FittingSectionHead.osy # from model/listing.osy
+FittingProductPage      component -> model/FittingProductPage.osy # from model/product.osy
+FittingSizeChip         component -> model/FittingSizeChip.osy # from model/product.osy
+FittingSpecLine         component -> model/FittingSpecLine.osy # from model/product.osy
+FittingGallery          component -> model/FittingGallery.osy # from model/product.osy
+FittingGalleryPhoto     component -> model/FittingGalleryPhoto.osy # from model/product.osy
+
+## stays
+FittingCard             component # a type of its own
+FittingFooterWords      component # a type of its own
+FittingFrame            component # a type of its own
+FittingFront            component # a type of its own
+FittingGallery          component # a type of its own
+FittingGalleryPhoto     component # a type of its own
+FittingGrid             component # a type of its own
+FittingHero             component # a type of its own
+FittingListing          component # a type of its own
+FittingNotFound         component # a type of its own
+FittingPill             component # a type of its own
+FittingProductPage      component # a type of its own
+FittingProductRow       component # a type of its own
+FittingSecondPhoto      component # a type of its own
+FittingSection          component # a type of its own
+FittingSectionHead      component # a type of its own
+FittingSizeChip         component # a type of its own
+FittingSpecLine         component # a type of its own
+FittingTag              component # a type of its own
+FittingTwoAcross        component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+FittingArtSlug          function  # 1 reference in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

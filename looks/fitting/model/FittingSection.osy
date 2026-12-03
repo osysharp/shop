@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Fitting;
+
+using Osysharp.Shop.Looks;
+
+/// A page's content column — inside the split's half, so narrower margins than a full-width shell.
+component FittingSection() : ShopSection {
+  variants { base { W = "100%"; Px = 5; Laptop { Px = 8; } } }
+  render { Box { Slot; } }
+}

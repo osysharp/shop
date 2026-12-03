@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Fitting;
+
+/// The call to action: an amber pill, the colour of the fitting-room bulb.
+[Composable]
+internal component FittingPill(string label) {
+  variants { base { Bg = Colors.Primary; Color = Colors.OnPrimary; Px = 6; Py = 3; Rounded = Radius.Pill; FontWeight = FontWeight.Semibold;
+                    Transition = Motion.Lift; Hover { TranslateY = "-2px"; } } }
+  render { Text(label); }
+}

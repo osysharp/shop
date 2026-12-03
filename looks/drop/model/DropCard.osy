@@ -1,0 +1,32 @@
+namespace Osysharp.Shop.Looks.Drop;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// A piece as a listing shows it: the photograph tall, the second photograph on hover, then the name and the price.
+[AllowAnonymous]
+internal component DropCard(Product product, int index) {
+  live var shop = ShopSettings.FirstOrDefault();
+  variants {
+    base { Display = Display.Block; Color = Colors.OnBg; TextDecoration = TextDecoration.None;
+           Focus { OutlineW = 1; OutlineColor = Colors.OnBg; OutlineOffset = "4px"; OutlineStyle = OutlineStyle.Solid; } }
+  }
+  render {
+    Link(href: "/p/" + product.Slug, label: product.Name, animation: DropRiseIn, animationDelay: (index % 8 * 60) + "ms") {
+      Stack(gap: 3) {
+        Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface) {
+          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover, bg: Colors.Surface);
+          if (product.Images.Count() > 1) { DropSecondPhoto(LookSecondCover(product.Images), product.Name); }
+          if (Sold(product.Variants)) { DropTag("Sold out"); }
+        }
+        Stack(gap: 1) {
+          Text(product.Name, fontSize: FontSize.Body, fontWeight: FontWeight.Semibold);
+          Row(justify: Justify.Between) {
+            Text(product.Brand ?? shop?.Name ?? "", fontFamily: Font.Mono, fontSize: FontSize.Label, color: Colors.TextMuted, textTransform: TextTransform.Uppercase);
+            Text(LookPrice(product.Price, shop), fontFamily: Font.Mono, fontSize: FontSize.Label);
+          }
+        }
+      }
+    }
+  }
+}

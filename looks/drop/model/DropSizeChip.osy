@@ -1,0 +1,19 @@
+namespace Osysharp.Shop.Looks.Drop;
+
+/// One size, as a quiet box you press — outlined when chosen, struck through when there is none left.
+[Composable]
+internal component DropSizeChip(string label, bool available, bool selected, Action onPress) {
+  variants {
+    base { MinW = "52px"; Px = 3; Py = 2; BorderW = 1; Border = Colors.Border; Bg = Colors.Bg; Color = Colors.OnBg;
+           FontSize = FontSize.Body; Transition = Motion.Fade;
+           Hover { Border = Colors.OnBg; }
+           Focus { OutlineW = 1; OutlineColor = Colors.OnBg; OutlineOffset = "2px"; OutlineStyle = OutlineStyle.Solid; } }
+  }
+  render {
+    Pressable(onClick: onPress, label: label, role: UiRole.Radio, checked: selected, disabled: !available,
+              border: selected ? Colors.OnBg : Colors.Border) {
+      Text(label, textDecoration: available ? TextDecoration.None : TextDecoration.LineThrough,
+           color: available ? Colors.OnBg : Colors.TextMuted, textAlign: TextAlign.Center);
+    }
+  }
+}

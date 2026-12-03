@@ -1,0 +1,74 @@
+# restructure.plan — Osysharp.Shop.Looks.Drop
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 19 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 19 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+DropFrame               component -> model/DropFrame.osy     # from model/frame.osy
+DropFooterWords         component -> model/DropFooterWords.osy # from model/frame.osy
+DropSection             component -> model/DropSection.osy   # from model/frame.osy
+DropNotFound            component -> model/DropNotFound.osy  # from model/frame.osy
+DropFront               component -> model/DropFront.osy     # from model/front.osy
+DropHero                component -> model/DropHero.osy      # from model/front.osy
+DropEveryPiece          component -> model/DropEveryPiece.osy # from model/front.osy
+DropProductRow          component -> model/DropProductRow.osy # from model/front.osy
+DropListing             component -> model/DropListing.osy   # from model/listing.osy
+DropGrid                component -> model/DropGrid.osy      # from model/listing.osy
+DropCard                component -> model/DropCard.osy      # from model/listing.osy
+DropSecondPhoto         component -> model/DropSecondPhoto.osy # from model/listing.osy
+DropTag                 component -> model/DropTag.osy       # from model/listing.osy
+DropSectionHead         component -> model/DropSectionHead.osy # from model/listing.osy
+DropProductPage         component -> model/DropProductPage.osy # from model/product.osy
+DropSizeChip            component -> model/DropSizeChip.osy  # from model/product.osy
+DropSpecLine            component -> model/DropSpecLine.osy  # from model/product.osy
+DropGallery             component -> model/DropGallery.osy   # from model/product.osy
+DropGalleryPhoto        component -> model/DropGalleryPhoto.osy # from model/product.osy
+
+## stays
+DropCard                component # a type of its own
+DropEveryPiece          component # a type of its own
+DropFooterWords         component # a type of its own
+DropFrame               component # a type of its own
+DropFront               component # a type of its own
+DropGallery             component # a type of its own
+DropGalleryPhoto        component # a type of its own
+DropGrid                component # a type of its own
+DropHero                component # a type of its own
+DropListing             component # a type of its own
+DropNotFound            component # a type of its own
+DropProductPage         component # a type of its own
+DropProductRow          component # a type of its own
+DropSecondPhoto         component # a type of its own
+DropSection             component # a type of its own
+DropSectionHead         component # a type of its own
+DropSizeChip            component # a type of its own
+DropSpecLine            component # a type of its own
+DropTag                 component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

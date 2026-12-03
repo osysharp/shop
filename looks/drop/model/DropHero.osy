@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Drop;
+
+using Osysharp.Shop;
+using Osysharp.Site.Looks;
+
+/// The front's opening line: the title at poster size beside a count of the pieces and a sentence — no photograph.
+[AllowAnonymous]
+component DropHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now",
+                   PageLink link = "/", Color ground = Colors.Surface) : Hero {
+  live var all = Product.Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).Count();
+  render {
+    Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(280px, 1fr))", gap: 6, pb: 8, borderBW: 1, border: Colors.Border,
+        align: Align.End, animation: DropRiseIn, label: "Hero: " + title) {
+      Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, lineHeight: "0.86", textTransform: TextTransform.Uppercase);
+      Stack(gap: 2) {
+        Text($"{all} PIECES · CLOTHING · SHOES · ACCESSORIES", fontFamily: Font.Mono, fontSize: FontSize.Label, color: Colors.TextMuted);
+        if (words != "") { Text(words, color: Colors.TextSecondary, maxW: "420px"); }
+        if (button != "") { Row { Link(href: link, label: button) { Text(button + " →", color: Colors.OnBg, fontWeight: FontWeight.Semibold); } } }
+      }
+    }
+  }
+}

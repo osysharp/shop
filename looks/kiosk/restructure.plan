@@ -1,0 +1,95 @@
+# restructure.plan — Osysharp.Shop.Looks.Kiosk
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 23 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 22 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/thrift-store/second-round  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+KioskFrame              component -> model/KioskFrame.osy    # from model/frame.osy
+KioskFooterWords        component -> model/KioskFooterWords.osy # from model/frame.osy
+KioskSection            component -> model/KioskSection.osy  # from model/frame.osy
+KioskNotFound           component -> model/KioskNotFound.osy # from model/frame.osy
+KioskFront              component -> model/KioskFront.osy    # from model/front.osy
+KioskHero               component -> model/KioskHero.osy     # from model/front.osy
+KioskHeroLink           component -> model/KioskHeroLink.osy # from model/front.osy
+KioskProductRow         component -> model/KioskProductRow.osy # from model/front.osy
+KioskShelves            component -> model/KioskShelves.osy  # from model/front.osy
+KioskShelfPicture       function  -> model/KioskShelfPicture.osy # from model/front.osy
+KioskShelfTile          component -> model/KioskShelfTile.osy # from model/front.osy
+KioskShelfPhoto         component -> model/KioskShelfPhoto.osy # from model/front.osy
+KioskListing            component -> model/KioskListing.osy  # from model/listing.osy
+KioskGrid               component -> model/KioskGrid.osy     # from model/listing.osy
+KioskCard               component -> model/KioskCard.osy     # from model/listing.osy
+KioskSecondPhoto        component -> model/KioskSecondPhoto.osy # from model/listing.osy
+KioskTag                component -> model/KioskTag.osy      # from model/listing.osy
+KioskSectionHead        component -> model/KioskSectionHead.osy # from model/listing.osy
+KioskProductPage        component -> model/KioskProductPage.osy # from model/product.osy
+KioskSizeChip           component -> model/KioskSizeChip.osy # from model/product.osy
+KioskSpecLine           component -> model/KioskSpecLine.osy # from model/product.osy
+KioskGallery            component -> model/KioskGallery.osy  # from model/product.osy
+KioskGalleryPhoto       component -> model/KioskGalleryPhoto.osy # from model/product.osy
+
+## stays
+KioskCard               component # a type of its own
+KioskFooterWords        component # a type of its own
+KioskFrame              component # a type of its own
+KioskFront              component # a type of its own
+KioskGallery            component # a type of its own
+KioskGalleryPhoto       component # a type of its own
+KioskGrid               component # a type of its own
+KioskHero               component # a type of its own
+KioskHeroLink           component # a type of its own
+KioskListing            component # a type of its own
+KioskNotFound           component # a type of its own
+KioskProductPage        component # a type of its own
+KioskProductRow         component # a type of its own
+KioskSecondPhoto        component # a type of its own
+KioskSection            component # a type of its own
+KioskSectionHead        component # a type of its own
+KioskShelfPhoto         component # a type of its own
+KioskShelfTile          component # a type of its own
+KioskShelves            component # a type of its own
+KioskSizeChip           component # a type of its own
+KioskSpecLine           component # a type of its own
+KioskTag                component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+KioskShelfPicture       function  # 1 reference in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+KioskHeroLink           # drawn only by KioskHero
+KioskShelfTile          # drawn only by KioskShelfPhoto, KioskShelves
+KioskShelfPhoto         # drawn only by KioskShelfTile
+KioskCard               # drawn only by KioskGrid, KioskSecondPhoto
+KioskSecondPhoto        # drawn only by KioskCard
+KioskTag                # drawn only by KioskCard
+KioskSectionHead        # drawn only by KioskProductRow
+KioskSizeChip           # drawn only by KioskProductPage
+KioskSpecLine           # drawn only by KioskProductPage
+KioskGallery            # drawn only by KioskProductPage
+KioskGalleryPhoto       # drawn only by KioskProductPage
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

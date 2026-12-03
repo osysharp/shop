@@ -1,0 +1,45 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Site.Looks;
+
+/// The hero: one piece, full-bleed, and one line over its foot.
+[Composable]
+component KioskHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now", PageLink link = "/",
+                      Color ground = Colors.Surface) : Hero {
+  render {
+    // A hero with no photograph — arranged in a look whose hero is words, then drawn in this one — is a hero of words here too:
+    // the full-height frame exists to hold a picture, and without one it is an empty grey page with white text on it.
+    if (photo == "") {
+      // On the ground staff chose, the words take the ink the theme pairs with it (`Colors.On`); the quieter line
+      // keeps this look's secondary ink on its own ground, where that is what the theme drew it in.
+      Box(bg: ground, color: Colors.On(ground, Colors.OnSurface), label: "Hero: " + title) {
+        Stack(gap: 4, px: 5, pt: 20, pb: 14, maxW: "1440px", mx: "auto", animation: KioskRiseIn) {
+          Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, fontWeight: FontWeight.Light,
+               lineHeight: "0.95", letterSpacing: "-0.03em");
+          Row(gap: 6, align: Align.Center, wrap: Wrapping.Wrap) {
+            if (words != "") {
+              Text(words, fontSize: FontSize.Lead,
+                   color: ground == Colors.Surface ? Colors.TextSecondary : Colors.On(ground, Colors.TextSecondary));
+            }
+            if (button != "") { Link(href: link, label: button) { Text(button, fontSize: FontSize.Body, letterSpacing: "0.08em", borderBW: 1, border: Colors.On(ground, Colors.OnBg), pb: 1); } }
+          }
+        }
+      }
+    } else {
+    Box(position: Position.Relative, h: "min(92vh, 980px)", minH: "560px", overflow: Overflow.Hidden, bg: ground, label: "Hero: " + title) {
+      Image(picture: photo, alt: title, w: "100%", h: "100%", objectFit: ObjectFit.Cover, objectPosition: "center 30%");
+      Box(position: Position.Absolute, inset: "0",
+          bgImage: "linear-gradient(180deg, rgb(0 0 0 / 0) 55%, rgb(0 0 0 / 0.38) 100%)");
+      Stack(position: Position.Absolute, left: "0", right: "0", bottom: "0", gap: 4, px: 5, pb: 12, maxW: "1440px",
+            mx: "auto", animation: KioskRiseIn) {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, fontWeight: FontWeight.Light,
+             lineHeight: "0.95", letterSpacing: "-0.03em", color: Colors.OnImage);
+        Row(gap: 6, align: Align.Center, wrap: Wrapping.Wrap) {
+          if (words != "") { Text(words, fontSize: FontSize.Lead, color: Colors.OnImage); }
+          if (button != "") { Link(href: link, label: button) { KioskHeroLink(button); } }
+        }
+      }
+    }
+    }
+  }
+}

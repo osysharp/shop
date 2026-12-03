@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+/// The hero's call to action: text and a hairline, not a box.
+[Composable]
+internal component KioskHeroLink(string label) {
+  variants {
+    base { Color = Colors.OnImage; BorderBW = 1; Border = Colors.OnImage; Pb = 1; FontSize = FontSize.Body;
+           LetterSpacing = "0.08em"; Transition = Motion.Fade; Hover { Opacity = 0.7; } }
+  }
+  render { Text(label); }
+}

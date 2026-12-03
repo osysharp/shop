@@ -1,0 +1,18 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+/// Something that is not here, set as the kiosk sets a heading — large and light.
+component KioskNotFound(string message, string linkLabel = "", string to = "") : NotFound {
+  render {
+    KioskSection {
+      Stack(gap: 3, py: 20) {
+        Text(message, fontSize: FontSize.Hero, fontWeight: FontWeight.Light);
+        if (linkLabel != "" && to != "") {
+          Row { Link(href: to, label: linkLabel) { Text(linkLabel + " →", color: Colors.TextSecondary); } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The grid every listing uses: four across on a wide screen, two on a phone.
+component KioskGrid(List<Product> products) : ProductGrid {
+  variants { base { Display = Display.Grid; Cols = "repeat(2, minmax(0, 1fr))"; Gap = 4;
+                    Laptop { Cols = "repeat(4, minmax(0, 1fr))"; Gap = 6; } } }
+  render {
+    Box {
+      foreach (var i in Enumerable.Range(0, products.Count)) { KioskCard(products[i], i); }
+    }
+  }
+}

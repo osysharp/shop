@@ -1,0 +1,23 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The shelves as tall photographs, each with its name under it — the dresses, the boots and the bags, each with a
+/// photograph the grid above does not already show, and any other shelf staff gave a picture of its own.
+[AllowAnonymous]
+component KioskShelves(string title = "The shelves") : CategoryTiles {
+  live var shelves = Category.Where(c => c.Parent == null
+      && (c.Picture != null || c.Slug == "dresses-tops" || c.Slug == "shoes-boots" || c.Slug == "bags")).OrderBy(c => c.Rank).Take(24).ToList();
+  live var pieces = Product.Include(p => p.Images)
+    .Where(p => p.Slug == "rose-print-tea-dress" || p.Slug == "western-leather-boots" || p.Slug == "tooled-leather-saddle-bag").ToList();
+  render {
+    KioskSection {
+      Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(300px, 1fr))", gap: 3, pb: 20, label: "Shelves: " + title) {
+        foreach (var c in shelves) {
+          KioskShelfTile(c.Name, "/shop/" + c.Slug, c.Picture ?? KioskShelfCover(c.Slug, pieces));
+        }
+      }
+    }
+  }
+}

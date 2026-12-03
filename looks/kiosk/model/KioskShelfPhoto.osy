@@ -1,0 +1,7 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+[Composable]
+internal component KioskShelfPhoto(string photo, string name) {
+  variants { base { Transition = Motion.Lift; inside KioskShelfTile.Hover { Scale = "1.03"; } } }
+  render { Image(src: File.Url(photo), alt: name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover); }
+}

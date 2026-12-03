@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of the shop: one piece, full-bleed; what is new; the three shelves as three tall photographs. It is a
+// region staff arrange — a hero, a row of products, the shelves, and anything else the look draws — and what is written
+// here is how it stands until they do.
+
+[AllowAnonymous]
+component KioskFront() : FrontPage {
+  render {
+    Stack(gap: 0) {
+      Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery]) {
+        Hero(title: "Found, not made.", words: "One of each — washed, mended, priced like a find.",
+             photo: "/_osy/files/public/products/shearling_leather_jacket_1.jpg", button: "See what's just in", link: "/shop");
+        ProductRow(title: "New in", count: 8, more: "Shop all", link: "/shop");
+        CategoryTiles(title: "The shelves");
+      }
+    }
+  }
+}

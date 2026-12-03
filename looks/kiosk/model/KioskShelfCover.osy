@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The photograph the kiosk hangs for a shelf: the tea dress's second view, the western boots, the saddle bag.
+internal string KioskShelfCover(string shelf, List<Product> pieces) {
+  if (shelf == "dresses-tops") { return LookSecondCover(pieces.Where(p => p.Slug == "rose-print-tea-dress").SelectMany(p => p.Images).ToArray()); }
+  if (shelf == "shoes-boots") { return CoverPhoto(pieces.Where(p => p.Slug == "western-leather-boots").SelectMany(p => p.Images).ToArray()); }
+  return CoverPhoto(pieces.Where(p => p.Slug == "tooled-leather-saddle-bag").SelectMany(p => p.Images).ToArray());
+}

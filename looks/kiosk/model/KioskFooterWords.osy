@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Looks.Kiosk;
+
+using Osysharp.Site.Looks;
+
+/// The footer's words, as the kiosk sets them — a paragraph a size up, never wider than a column.
+component KioskFooterWords(string words) : FooterWords {
+  render { Text(words, fontSize: FontSize.Subhead, lineHeight: "1.6", maxW: "420px"); }
+}

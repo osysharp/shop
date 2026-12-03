@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The three shelves as three tall photographs, each with its name under it — in that order, each with a photograph
+/// the grid above does not already show. A shelf with a picture of its own shows that.
+[AllowAnonymous]
+component AtelierShelves(string title = "The shelves") : CategoryTiles {
+  live var shelves = Category.Where(c => c.Parent == null).OrderBy(c => c.Rank).Take(24).ToList();
+  live var pieces = Product.Include(p => p.Images)
+    .Where(p => p.Slug == "pleated-wool-blend-mini-skirt" || p.Slug == "buckle-strap-heeled-boot" || p.Slug == "top-handle-satchel").ToList();
+  render {
+    AtelierSection {
+      Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(300px, 1fr))", gap: 3, pb: 20, label: "Shelves: " + title) {
+        foreach (var c in shelves) {
+          AtelierShelfTile(c.Name, "/shop/" + c.Slug, c.Picture ?? AtelierShelfCover(c.Slug, pieces));
+        }
+      }
+    }
+  }
+}

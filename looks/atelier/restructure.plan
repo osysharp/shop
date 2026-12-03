@@ -1,0 +1,95 @@
+# restructure.plan — Osysharp.Shop.Looks.Atelier
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 23 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 22 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+AtelierFrame            component -> model/AtelierFrame.osy  # from model/frame.osy
+AtelierFooterWords      component -> model/AtelierFooterWords.osy # from model/frame.osy
+AtelierSection          component -> model/AtelierSection.osy # from model/frame.osy
+AtelierNotFound         component -> model/AtelierNotFound.osy # from model/frame.osy
+AtelierFront            component -> model/AtelierFront.osy  # from model/front.osy
+AtelierHero             component -> model/AtelierHero.osy   # from model/front.osy
+AtelierHeroLink         component -> model/AtelierHeroLink.osy # from model/front.osy
+AtelierProductRow       component -> model/AtelierProductRow.osy # from model/front.osy
+AtelierShelves          component -> model/AtelierShelves.osy # from model/front.osy
+ShelfPhoto              function  -> model/ShelfPhoto.osy    # from model/front.osy
+AtelierShelfTile        component -> model/AtelierShelfTile.osy # from model/front.osy
+AtelierShelfPhoto       component -> model/AtelierShelfPhoto.osy # from model/front.osy
+AtelierListing          component -> model/AtelierListing.osy # from model/listing.osy
+AtelierGrid             component -> model/AtelierGrid.osy   # from model/listing.osy
+AtelierCard             component -> model/AtelierCard.osy   # from model/listing.osy
+AtelierSecondPhoto      component -> model/AtelierSecondPhoto.osy # from model/listing.osy
+AtelierTag              component -> model/AtelierTag.osy    # from model/listing.osy
+AtelierSectionHead      component -> model/AtelierSectionHead.osy # from model/listing.osy
+AtelierProductPage      component -> model/AtelierProductPage.osy # from model/product.osy
+AtelierSizeChip         component -> model/AtelierSizeChip.osy # from model/product.osy
+AtelierSpecLine         component -> model/AtelierSpecLine.osy # from model/product.osy
+AtelierGallery          component -> model/AtelierGallery.osy # from model/product.osy
+AtelierGalleryPhoto     component -> model/AtelierGalleryPhoto.osy # from model/product.osy
+
+## stays
+AtelierCard             component # a type of its own
+AtelierFooterWords      component # a type of its own
+AtelierFrame            component # a type of its own
+AtelierFront            component # a type of its own
+AtelierGallery          component # a type of its own
+AtelierGalleryPhoto     component # a type of its own
+AtelierGrid             component # a type of its own
+AtelierHero             component # a type of its own
+AtelierHeroLink         component # a type of its own
+AtelierListing          component # a type of its own
+AtelierNotFound         component # a type of its own
+AtelierProductPage      component # a type of its own
+AtelierProductRow       component # a type of its own
+AtelierSecondPhoto      component # a type of its own
+AtelierSection          component # a type of its own
+AtelierSectionHead      component # a type of its own
+AtelierShelfPhoto       component # a type of its own
+AtelierShelfTile        component # a type of its own
+AtelierShelves          component # a type of its own
+AtelierSizeChip         component # a type of its own
+AtelierSpecLine         component # a type of its own
+AtelierTag              component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+ShelfPhoto              function  # 1 reference in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+AtelierHeroLink         # drawn only by AtelierHero
+AtelierShelfTile        # drawn only by AtelierShelfPhoto, AtelierShelves
+AtelierShelfPhoto       # drawn only by AtelierShelfTile
+AtelierCard             # drawn only by AtelierGrid, AtelierSecondPhoto
+AtelierSecondPhoto      # drawn only by AtelierCard
+AtelierTag              # drawn only by AtelierCard
+AtelierSectionHead      # drawn only by AtelierProductRow
+AtelierSizeChip         # drawn only by AtelierProductPage
+AtelierSpecLine         # drawn only by AtelierProductPage
+AtelierGallery          # drawn only by AtelierProductPage
+AtelierGalleryPhoto     # drawn only by AtelierProductPage
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

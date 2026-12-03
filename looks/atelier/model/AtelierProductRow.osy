@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// What is new: a quiet heading, a link off to the right, and the grid.
+[AllowAnonymous]
+component AtelierProductRow(string title = "New in", Category? shelf = null, int count = 4, string more = "See them all",
+                            PageLink link = "/search") : ProductRow {
+  // The pieces this row shows, asked for as it shows them — its shelf, its count — with their photographs and sizes.
+  live var shown = Product.Include(p => p.Images).Include(p => p.Variants)
+    .Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard && (shelf == null || (p.Category != null && (p.Category.Id == shelf.Id))))
+    .OrderBy(p => p.Rank).Take(count).ToList();
+  render {
+    AtelierSection {
+      Stack(gap: 0, pt: 16, pb: 12) {
+        AtelierSectionHead(title, linkLabel: more, to: link);
+        AtelierGrid(shown);
+      }
+    }
+  }
+}

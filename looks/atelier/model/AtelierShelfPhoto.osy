@@ -1,0 +1,7 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+[Composable]
+internal component AtelierShelfPhoto(string photo, string name) {
+  variants { base { Transition = Motion.Lift; inside AtelierShelfTile.Hover { Scale = "1.03"; } } }
+  render { Image(src: File.Url(photo), alt: name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover); }
+}

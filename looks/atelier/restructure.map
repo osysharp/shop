@@ -1,0 +1,4 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+# Written by hand (PLATFORM-1079, judge-1079): ShelfPhoto was renamed by hand after the apply, to the name rail's helper has.
+Osysharp.Shop.Looks.Atelier.ShelfPhoto -> Osysharp.Shop.Looks.Atelier.AtelierShelfCover

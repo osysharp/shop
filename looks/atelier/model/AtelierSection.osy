@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+using Osysharp.Shop.Looks;
+
+/// A page's content column — generous side margins that shrink on a phone.
+component AtelierSection() : ShopSection {
+  variants { base { W = "100%"; MaxW = "1440px"; Mx = "auto"; Px = 5; Laptop { Px = 10; } } }
+  render { Box { Slot; } }
+}

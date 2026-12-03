@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of the shop: one piece, full-bleed; what is new; the three shelves as three tall photographs. It is a
+// region staff arrange — a hero, a row of products, the shelves, and anything else the look draws — and what is written
+// here is how it stands until they do.
+
+[AllowAnonymous]
+component AtelierFront() : FrontPage {
+  render {
+    Stack(gap: 0) {
+      Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery]) {
+        Hero(title: "Autumn, slowly.", words: "Coats, knits and boots to wear for years.",
+             photo: "/_osy/files/public/products/cotton_trench_coat_1.jpg", button: "Shop new in", link: "/shop");
+        ProductRow(title: "New in", count: 8, more: "Shop all", link: "/shop");
+        CategoryTiles(title: "The shelves");
+      }
+    }
+  }
+}

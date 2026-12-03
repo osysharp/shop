@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+/// A small mark on a photograph.
+[Composable]
+internal component AtelierTag(string label) {
+  render {
+    Box(position: Position.Absolute, top: "12px", left: "12px", px: 2, py: 1, bg: Colors.Bg) {
+      Text(label, fontSize: FontSize.Label, letterSpacing: "0.06em");
+    }
+  }
+}

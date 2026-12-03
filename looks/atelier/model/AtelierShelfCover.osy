@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The photograph the gallery wall hangs for a shelf: the skirt's second view, the boot, the satchel.
+internal string AtelierShelfCover(string shelf, List<Product> pieces) {
+  if (shelf == "clothing") { return LookSecondCover(pieces.Where(p => p.Slug == "pleated-wool-blend-mini-skirt").SelectMany(p => p.Images).ToArray()); }
+  if (shelf == "shoes") { return CoverPhoto(pieces.Where(p => p.Slug == "buckle-strap-heeled-boot").SelectMany(p => p.Images).ToArray()); }
+  return CoverPhoto(pieces.Where(p => p.Slug == "top-handle-satchel").SelectMany(p => p.Images).ToArray());
+}

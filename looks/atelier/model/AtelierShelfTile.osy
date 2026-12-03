@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Atelier;
+
+/// A shelf as a tall photograph with its name under it; the photograph eases in under the pointer.
+[Composable]
+internal component AtelierShelfTile(string name, string to, string photo) {
+  variants {
+    base { Display = Display.Block; Color = Colors.OnBg; TextDecoration = TextDecoration.None; }
+  }
+  render {
+    Link(href: to, label: name) {
+      Stack(gap: 3) {
+        Box(overflow: Overflow.Hidden, bg: Colors.Surface) {
+          AtelierShelfPhoto(photo, name);
+        }
+        Row(justify: Justify.Between, align: Align.Baseline) {
+          Text(name, fontSize: FontSize.Title, fontWeight: FontWeight.Light);
+          Text("Shop →", fontSize: FontSize.Label, color: Colors.TextMuted, letterSpacing: "0.08em");
+        }
+      }
+    }
+  }
+}

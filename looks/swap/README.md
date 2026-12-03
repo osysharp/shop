@@ -33,6 +33,26 @@ Second Round catalogue's pieces and photographs (`/_osy/files/public/products/�
 - `osy docs ui-looks` — looks, contracts, and switching a version's look.
 - `osy docs ui-building-a-look` — building a look of your own, from an empty kit.
 
+## Its parts, by name
+
+A store never writes these: it draws the contracts, and the look in force answers with its design. They are
+public so the compiler can check each against its contract; every other part (the card, the gallery, the size chips…)
+is internal to the look.
+
+| Part | Draws |
+|---|---|
+| `SwapFrame` | the `ShopFrame` contract |
+| `SwapFront` | the `FrontPage` contract |
+| `SwapListing` | the `ListingPage` contract |
+| `SwapGrid` | the `ProductGrid` contract |
+| `SwapProductPage` | the `ProductPage` contract |
+| `SwapNotFound` | the `NotFound` contract |
+| `SwapSection` | the `ShopSection` contract |
+| `SwapHero` | the `Hero` contract |
+| `SwapProductRow` | the `ProductRow` contract |
+| `SwapFooterWords` | the `FooterWords` contract |
+| `SwapEveryPiece` | its own block, “Every piece” |
+
 ## Examples
 
 Taken from this package's own tests, which compile and run on every release.

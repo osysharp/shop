@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Swap;
+
+using Osysharp.Shop.Looks;
+
+/// A page's content column — generous side margins that shrink on a phone.
+component SwapSection() : ShopSection {
+  variants { base { W = "100%"; Px = 5; Laptop { Px = 8; } } }
+  render { Box { Slot; } }
+}

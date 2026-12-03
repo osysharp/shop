@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Swap;
+
+using Osysharp.Site.Looks;
+
+/// The footer's words, set as the editorial footer sets a blurb — a paragraph a size up, never wider than a column.
+[Composable]
+component SwapFooterWords(string words) : FooterWords {
+  render { Text(words, fontSize: FontSize.Subhead, lineHeight: "1.6", maxW: "420px"); }
+}

@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Swap;
+
+using Osysharp.Shop;
+using Osysharp.Site.Looks;
+
+/// The front's opening line: the title at poster size beside a count of the pieces and a sentence — no photograph.
+[AllowAnonymous]
+component SwapHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now",
+                   PageLink link = "/", Color ground = Colors.Surface) : Hero {
+  live var all = Product.Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).Count();
+  render {
+    Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(280px, 1fr))", gap: 6, pb: 8, borderBW: 1, border: Colors.Border,
+        align: Align.End, animation: SwapRiseIn, label: "Hero: " + title) {
+      Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, fontWeight: FontWeight.Semibold, lineHeight: "0.9", letterSpacing: "-0.04em");
+      Stack(gap: 2) {
+        Text($"{all} PIECES · ONE OF EACH", fontFamily: Font.Mono, fontSize: FontSize.Label, color: Colors.TextMuted);
+        if (words != "") { Text(words, color: Colors.TextSecondary, maxW: "420px"); }
+        if (button != "") { Row { Link(href: link, label: button) { Text(button + " →", color: Colors.OnBg, fontWeight: FontWeight.Semibold); } } }
+      }
+    }
+  }
+}

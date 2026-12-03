@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// A small mark on a photograph.
+[Composable]
+internal component RailTag(string label) {
+  render {
+    Box(position: Position.Absolute, top: "12px", left: "12px", px: 3, py: 1, bg: Colors.Bg, rounded: Radius.Pill) {
+      Text(label, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold);
+    }
+  }
+}

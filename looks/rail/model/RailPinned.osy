@@ -1,0 +1,15 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// A photograph pinned to the wall at an angle — a white border, rising a little under the pointer.
+[Composable]
+internal component RailPinned(string photo, string alt, string top, string left, string tilt, int layer) {
+  variants {
+    base { Position = Position.Absolute; W = "46%"; P = 2; Bg = Colors.OnBg; Shadow = Shadow.Floating; Transition = Motion.Lift;
+           Hover { TranslateY = "-6px"; } }
+  }
+  render {
+    Box(top: top, left: left, rotate: tilt, z: layer) {
+      Image(picture: photo, alt: alt, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover);
+    }
+  }
+}

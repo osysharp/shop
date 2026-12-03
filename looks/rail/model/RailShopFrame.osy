@@ -1,0 +1,63 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.PageBuilder;
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The frame — the kit's StorefrontShell: the rails across the top, and the bag sliding in from the side, always one tap
+// away. The menu, the strip across the top and the words in the footer are the
+// store's to arrange at the page desk; what is written here is what they show until staff do.
+
+[Composable]
+component RailShopFrame() : ShopFrame {
+  string visitId = Visitor.Id;
+  live var bag = Bag.Include(b => b.Lines).SingleOrDefault(b => b.VisitId == visitId);
+  live var inBag = bag == null ? 0 : bag.Lines.Sum(l => l.Quantity);
+  live var menu = SiteMenu("menu", [
+      // Seven, not eight: with the brand centred, eight shelves ran into it at 1440 ("Sal" against a twelve-letter name); knitwear
+      // is still a shelf of the shop, one step in. Staff can put it back at the desk.
+      new NavItem { Label = "Just in", To = "/shop", Exact = true },
+      new NavItem { Label = "Jackets", To = "/shop/jackets-coats" },
+      new NavItem { Label = "Denim", To = "/shop/denim" },
+      new NavItem { Label = "Dresses", To = "/shop/dresses-tops" },
+      new NavItem { Label = "Bags", To = "/shop/bags" },
+      new NavItem { Label = "Shoes", To = "/shop/shoes-boots" },
+      new NavItem { Label = "Sale", To = "/sale" },
+  ]);
+  live var shop = ShopSettings.FirstOrDefault();
+  live var chrome = new AppChrome {
+    Product = shop?.Name ?? "",
+    Tagline = "Second-hand clothing · Göteborg",
+    Home = "/",
+    Nav = menu,
+  };
+
+  render {
+    StorefrontShell(chrome, bagCount: inBag) {
+      // The live site version's look and variant, and — while staff preview the site — the banner saying so.
+      SiteLook();
+      ShopVisitSync();
+      slot actions { ShopAccountButton(); }
+      Slot;
+      slot promo {
+        Region("announcement", allow: [Announcement]) {
+          Announcement(words: "A demo of Osy# — nothing here is for sale and no money moves. Pay with the test card 4242 4242 4242 4242.");
+        }
+      }
+      slot bag { RailBag(); }
+      slot footer {
+        StoreFooter(chrome) {
+          slot about {
+            Region("footer", allow: [FooterWords, FooterLink, OpeningHours, Address, FooterSignUp]) {
+              FooterWords(words: "Second-hand clothing, bags and boots, picked one at a time, washed, mended where it needs it, and priced like a find.");
+            }
+          }
+        }
+        Box(px: 6, pb: 6) { ShopPolicyLinks(); }
+      }
+    }
+  }
+}

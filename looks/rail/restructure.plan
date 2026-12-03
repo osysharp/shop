@@ -1,0 +1,104 @@
+# restructure.plan — Osysharp.Shop.Looks.Rail
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 26 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 25 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/thrift-store/second-round  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+RailShopFrame           component -> model/RailShopFrame.osy # from model/frame.osy
+RailBag                 component -> model/RailBag.osy       # from model/frame.osy
+RailSection             component -> model/RailSection.osy   # from model/frame.osy
+RailNotFound            component -> model/RailNotFound.osy  # from model/frame.osy
+RailFront               component -> model/RailFront.osy     # from model/front.osy
+RailHero                component -> model/RailHero.osy      # from model/front.osy
+RailPinned              component -> model/RailPinned.osy    # from model/front.osy
+RailPill                component -> model/RailPill.osy      # from model/front.osy
+RailProductRow          component -> model/RailProductRow.osy # from model/front.osy
+RailShelves             component -> model/RailShelves.osy   # from model/front.osy
+RailShelfCover          function  -> model/RailShelfCover.osy # from model/front.osy
+RailShelfTile           component -> model/RailShelfTile.osy # from model/front.osy
+RailSteps               component -> model/RailSteps.osy     # from model/front.osy
+RailStep                component -> model/RailStep.osy      # from model/front.osy
+RailListing             component -> model/RailListing.osy   # from model/listing.osy
+RailGrid                component -> model/RailGrid.osy      # from model/listing.osy
+RailCard                component -> model/RailCard.osy      # from model/listing.osy
+RailSecondPhoto         component -> model/RailSecondPhoto.osy # from model/listing.osy
+RailTag                 component -> model/RailTag.osy       # from model/listing.osy
+RailSectionHead         component -> model/RailSectionHead.osy # from model/listing.osy
+RailPriceTag            component -> model/RailPriceTag.osy  # from model/listing.osy
+RailProductPage         component -> model/RailProductPage.osy # from model/product.osy
+RailSizeChip            component -> model/RailSizeChip.osy  # from model/product.osy
+RailSpecLine            component -> model/RailSpecLine.osy  # from model/product.osy
+RailGallery             component -> model/RailGallery.osy   # from model/product.osy
+RailGalleryPhoto        component -> model/RailGalleryPhoto.osy # from model/product.osy
+
+## stays
+RailBag                 component # a type of its own
+RailCard                component # a type of its own
+RailFront               component # a type of its own
+RailGallery             component # a type of its own
+RailGalleryPhoto        component # a type of its own
+RailGrid                component # a type of its own
+RailHero                component # a type of its own
+RailListing             component # a type of its own
+RailNotFound            component # a type of its own
+RailPill                component # a type of its own
+RailPinned              component # a type of its own
+RailPriceTag            component # a type of its own
+RailProductPage         component # a type of its own
+RailProductRow          component # a type of its own
+RailSecondPhoto         component # a type of its own
+RailSection             component # a type of its own
+RailSectionHead         component # a type of its own
+RailShelfTile           component # a type of its own
+RailShelves             component # a type of its own
+RailShopFrame           component # a type of its own
+RailSizeChip            component # a type of its own
+RailSpecLine            component # a type of its own
+RailStep                component # a type of its own
+RailSteps               component # a type of its own
+RailTag                 component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+RailShelfCover          function  # 1 reference in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+RailBag                 # drawn only by RailShopFrame
+RailPinned              # drawn only by RailHero
+RailPill                # drawn only by RailHero
+RailShelfTile           # drawn only by RailShelves
+RailStep                # drawn only by RailSteps
+RailCard                # drawn only by RailGrid, RailSecondPhoto
+RailSecondPhoto         # drawn only by RailCard
+RailTag                 # drawn only by RailCard
+RailSectionHead         # drawn only by RailProductRow, RailShelves
+RailPriceTag            # drawn only by RailCard
+RailSizeChip            # drawn only by RailProductPage
+RailSpecLine            # drawn only by RailProductPage
+RailGallery             # drawn only by RailProductPage
+RailGalleryPhoto        # drawn only by RailProductPage
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

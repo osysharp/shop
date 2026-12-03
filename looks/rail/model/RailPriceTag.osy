@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// A price on a yellow tag — the rail's one accent, on the thing a visitor looks for first.
+[Composable]
+internal component RailPriceTag(string price) {
+  variants { base { Bg = Colors.Primary; Color = Colors.OnPrimary; Px = 2; Py = 1; Rounded = Radius.Md; FontWeight = FontWeight.Black;
+                    WhiteSpace = WhiteSpace.Nowrap; FontSize = FontSize.Label; } }
+  render { Text(price); }
+}

@@ -1,0 +1,24 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// How a piece gets onto the rail, in three steps on the shop's painted wall — the Rail's own block.
+[Block("How a piece gets here")]
+[AllowAnonymous]
+component RailSteps(
+    [Label("First step"), MaxLength(60)] string first = "Picked one by one",
+    [Label("Words under the first step"), MaxLength(240)] string firstWords = "Nothing comes in by the bale. Every piece is chosen for its cloth, its cut and how much wear it has left.",
+    [Label("Second step"), MaxLength(60)] string second = "Washed and mended",
+    [Label("Words under the second step"), MaxLength(240)] string secondWords = "Buttons sewn back on, seams closed, leather fed. If it cannot be made right, it does not go on the rail.",
+    [Label("Third step"), MaxLength(60)] string third = "Gone when it's gone",
+    [Label("Words under the third step"), MaxLength(240)] string thirdWords = "There is one of each. Put it in your bag and it is held for you for three days while you pay.") {
+  render {
+    Box(bg: Colors.Surface, label: "How a piece gets here") {
+      RailSection {
+        Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(240px, 1fr))", gap: 8, py: 16) {
+          RailStep("01", first, firstWords);
+          RailStep("02", second, secondWords);
+          RailStep("03", third, thirdWords);
+        }
+      }
+    }
+  }
+}

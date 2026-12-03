@@ -1,0 +1,44 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Shop;
+using Osysharp.Site.Looks;
+
+/// The line, set big and tight, with its photographs pinned to the wall beside it — and, beside them, the rail's latest
+/// find, so the wall always shows something that came in. Without a photograph the words take the whole width: a wall
+/// with only a stranger's find pinned to it would be a hero about nothing.
+[AllowAnonymous]
+component RailHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now",
+                   PageLink link = "/", Color ground = Colors.Surface) : Hero {
+  // The latest finds — at most two photographs are pinned, so a dozen always holds one that is not.
+  live var listed = Product.Include(p => p.Images).Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).OrderBy(p => p.Rank).Take(12).ToList();
+  // The latest find whose photograph is not already pinned.
+  live var latest = listed.Where(p => p.Images.Count() > 0 && !photo.EndsWith(CoverPhoto(p.Images)) && !second.EndsWith(CoverPhoto(p.Images)))
+    .Take(1).ToList();
+  render {
+    RailSection {
+      Box(display: Display.Grid, cols: photo == "" && second == "" ? "1fr" : "repeat(auto-fit, minmax(320px, 1fr))", gap: 10, py: 14,
+          align: Align.Center, label: "Hero: " + title) {
+        Stack(gap: 6, animation: RailRiseIn) {
+          Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, fontWeight: FontWeight.Black,
+               lineHeight: "0.86", letterSpacing: "-0.04em", whiteSpace: WhiteSpace.PreLine);
+          if (words != "") {
+            Text(words, fontSize: FontSize.Lead, lineHeight: "1.5", color: Colors.TextSecondary, maxW: "560px");
+          }
+          if (button != "") { Row { Link(href: link, label: button) { RailPill(button + " →"); } } }
+        }
+        if (photo != "" || second != "") {
+          Box(position: Position.Relative, h: "560px") {
+            if (photo != "" && second != "") {
+              RailPinned(photo, title, "0", "6%", "-4deg", 1);
+              RailPinned(second, title, "22%", "46%", "5deg", 2);
+              foreach (var p in latest) { RailPinned(File.Url(CoverPhoto(p.Images)), p.Name, "52%", "10%", "-2deg", 3); }
+            } else {
+              RailPinned(photo != "" ? photo : second, title, "0", "8%", "-4deg", 1);
+              foreach (var p in latest) { RailPinned(File.Url(CoverPhoto(p.Images)), p.Name, "30%", "44%", "4deg", 2); }
+            }
+          }
+        }
+      }
+    }
+  }
+}

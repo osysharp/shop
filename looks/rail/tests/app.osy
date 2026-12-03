@@ -15,7 +15,7 @@ app RailLookTests {
   use Osysharp.Blocks;
   use Osysharp.PageBuilder@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.Shop.Looks.Rail@0;
+  use Osysharp.Shop.Looks.Rail@1;
   use Osysharp.Workflow;
   use Osysharp.Ui;
   use Osysharp.Storage;

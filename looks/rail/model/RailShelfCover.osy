@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Shop;
+
+/// The cover of the first piece on a shelf, or "".
+internal string RailShelfCover(Guid shelf, List<Product> pieces) {
+  return CoverPhoto(pieces.Where(p => p.Category != null && p.Category.Id == shelf).Take(1).SelectMany(p => p.Images).ToArray());
+}

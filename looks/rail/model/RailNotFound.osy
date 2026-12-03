@@ -1,0 +1,18 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+/// Something that is not here, set big and tight like the rail's headings.
+component RailNotFound(string message, string linkLabel = "", string to = "") : NotFound {
+  render {
+    RailSection {
+      Stack(gap: 3, py: 20) {
+        Text(message, fontSize: FontSize.Hero, fontWeight: FontWeight.Black, letterSpacing: "-0.03em");
+        if (linkLabel != "" && to != "") {
+          Row { Link(href: to, label: linkLabel) { Text(linkLabel + " →", color: Colors.TextSecondary); } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The shelves as rounded photographs with their names on them — each shelf's own picture, or the first piece on it.
+[AllowAnonymous]
+component RailShelves(string title = "The shelves") : CategoryTiles {
+  live var shelves = Category.Where(c => c.Parent == null).OrderBy(c => c.Rank).Take(24).ToList();
+  // The first pieces by rank, for a shelf with no picture of its own to borrow its first one's; a shelf none of
+  // these is on shows its name alone.
+  live var pieces = Product.Include(p => p.Images).Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).OrderBy(p => p.Rank).Take(200).ToList();
+  render {
+    RailSection {
+      Stack(gap: 0, pt: 10, pb: 16) {
+        RailSectionHead(title);
+        Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(220px, 1fr))", gap: 4, label: "Shelves: " + title) {
+          foreach (var c in shelves) {
+            RailShelfTile(c.Name, "/shop/" + c.Slug, c.Picture ?? RailShelfCover(c.Id, pieces));
+          }
+        }
+      }
+    }
+  }
+}

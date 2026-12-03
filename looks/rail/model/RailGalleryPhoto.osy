@@ -1,0 +1,10 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// One photograph of the gallery, resting at the start of the strip when swiped to.
+[Composable]
+internal component RailGalleryPhoto(string path, string alt) {
+  variants { base { ScrollSnapAlign = ScrollSnapAlign.Start; } }
+  render {
+    Box { Image(src: File.Url(path), alt: alt, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover, bg: Colors.Surface); }
+  }
+}

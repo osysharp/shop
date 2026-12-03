@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+/// The one yellow thing to press.
+[Composable]
+internal component RailPill(string label) {
+  variants {
+    base { Bg = Colors.Primary; Color = Colors.OnPrimary; Px = 6; Py = 3; Rounded = Radius.Pill; FontWeight = FontWeight.Semibold;
+           Transition = Motion.Lift; Hover { TranslateY = "-2px"; } }
+  }
+  render { Text(label); }
+}

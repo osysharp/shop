@@ -1,0 +1,24 @@
+namespace Osysharp.Shop.Looks.Rail;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of the rail: the line, with the finds pinned beside it at an angle; the rail itself; and how a piece gets
+// here. It is a region staff arrange — what is written here is how it stands until they do.
+
+[AllowAnonymous]
+component RailFront() : FrontPage {
+  render {
+    Stack(gap: 0) {
+      Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery, RailSteps]) {
+        Hero(title: "Worn once.\nLoved twice.",
+             words: "Jackets, denim, knits and leather — every piece one of one, washed, mended where it needed it, and priced like a find.",
+             photo: "/_osy/files/public/products/shearling_leather_jacket_1.jpg",
+             second: "/_osy/files/public/products/floral_tea_dress_1.jpg",
+             button: "See what's just in", link: "/shop");
+        ProductRow(title: "Just in", count: 8, more: "The whole rail", link: "/shop");
+        RailSteps();
+      }
+    }
+  }
+}

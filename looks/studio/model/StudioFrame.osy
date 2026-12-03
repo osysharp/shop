@@ -1,33 +1,21 @@
-// The frame — the kit's SplitShell: one photograph pinned to half the screen, chosen for the page, while the page
-// scrolls beside it. On a product page it is that piece. The menu, the strip across the top and the words in the footer
-// are the store's to arrange at the page desk; what is written here is what they show until staff do.
-
 namespace Osysharp.Shop.Looks.Studio;
 
 using Osysharp.Ui;
 using Osysharp.Blocks;
 using Osysharp.PageBuilder;
-using Osysharp.Storage;
 using Osysharp.Shop;
 using Osysharp.Shop.Looks;
 using Osysharp.Site.Looks;
 
-/// Which piece's photograph holds the pinned half for a route: a product page shows its own piece, a shelf a piece from
-/// it, the front page the season's coat.
-string StudioArtSlug(string path) {
-  if (path.StartsWith("/p/")) { return path.Substring(3); }
-  if (path.StartsWith("/shop/shoes")) { return "buckle-strap-heeled-boot"; }
-  if (path.StartsWith("/shop/accessories")) { return "slouch-leather-shoulder-bag"; }
-  if (path.StartsWith("/shop/clothing")) { return "satin-cowl-slip-dress"; }
-  if (path.StartsWith("/shop")) { return "jersey-pencil-midi-dress"; }
-  return "cotton-trench-coat";
-}
+// The frame — the kit's SplitShell: one photograph pinned to half the screen, chosen for the page, while the page
+// scrolls beside it. On a product page it is that piece. The menu, the strip across the top and the words in the footer
+// are the store's to arrange at the page desk; what is written here is what they show until staff do.
 
 [Composable]
 component StudioFrame() : ShopFrame {
   string visitId = Visitor.Id;
   live var path = Navigation.CurrentPath ?? "";
-  live var artSlug = StudioArtSlug(path);
+  live var artSlug = ArtSlug(path);
   live var art = Product.Include(p => p.Images).Where(p => p.Slug == artSlug).ToList();
   live var bag = Bag.Include(b => b.Lines).SingleOrDefault(b => b.VisitId == visitId);
   live var inBag = bag == null ? 0 : bag.Lines.Sum(l => l.Quantity);
@@ -42,6 +30,17 @@ component StudioFrame() : ShopFrame {
   live var chrome = new AppChrome { Product = shop?.Name ?? "", Home = "/", Nav = menu };
 
   action OpenBag() { Navigation.Go("/bag"); }
+
+  /// Which piece's photograph holds the pinned half for a route: a product page shows its own piece, a shelf a piece from
+  /// it, the front page the season's coat.
+  string ArtSlug(string path) {
+    if (path.StartsWith("/p/")) { return path.Substring(3); }
+    if (path.StartsWith("/shop/shoes")) { return "buckle-strap-heeled-boot"; }
+    if (path.StartsWith("/shop/accessories")) { return "slouch-leather-shoulder-bag"; }
+    if (path.StartsWith("/shop/clothing")) { return "satin-cowl-slip-dress"; }
+    if (path.StartsWith("/shop")) { return "jersey-pencil-midi-dress"; }
+    return "cotton-trench-coat";
+  }
 
   render {
     SplitShell(chrome) {
@@ -68,32 +67,6 @@ component StudioFrame() : ShopFrame {
           }
         }
         Box(px: 6, pb: 6) { ShopPolicyLinks(); }
-      }
-    }
-  }
-}
-
-/// The footer's words, set as the editorial footer sets a blurb — a paragraph a size up, never wider than a column.
-[Composable]
-component StudioFooterWords(string words) : FooterWords {
-  render { Text(words, fontSize: FontSize.Subhead, lineHeight: "1.6", maxW: "420px"); }
-}
-
-/// A page's content column — inside the split's half, so narrower margins than a full-width shell.
-component StudioSection() : ShopSection {
-  variants { base { W = "100%"; Px = 5; Laptop { Px = 8; } } }
-  render { Box { Slot; } }
-}
-
-/// Something that is not here.
-component StudioNotFound(string message, string linkLabel = "", string to = "") : NotFound {
-  render {
-    StudioSection {
-      Stack(gap: 3, py: 20) {
-        Text(message, fontSize: FontSize.Hero, fontWeight: FontWeight.Light);
-        if (linkLabel != "" && to != "") {
-          Row { Link(href: to, label: linkLabel) { Text(linkLabel + " →", color: Colors.TextSecondary); } }
-        }
       }
     }
   }

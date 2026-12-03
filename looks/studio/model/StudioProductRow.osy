@@ -1,0 +1,22 @@
+namespace Osysharp.Shop.Looks.Studio;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// What is new — two across: the showroom's grid sits in half a screen, so its cards stay large.
+[AllowAnonymous]
+component StudioProductRow(string title = "New in", Category? shelf = null, int count = 4, string more = "See them all",
+                           PageLink link = "/search") : ProductRow {
+  // The pieces this row shows, asked for as it shows them — its shelf, its count — with their photographs and sizes.
+  live var shown = Product.Include(p => p.Images).Include(p => p.Variants)
+    .Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard && (shelf == null || (p.Category != null && p.Category.Id == shelf.Id)))
+    .OrderBy(p => p.Rank).Take(count).ToList();
+  render {
+    StudioSection {
+      Stack(gap: 0, pb: 16) {
+        StudioSectionHead(title, linkLabel: more, to: link);
+        StudioTwoAcross(shown);
+      }
+    }
+  }
+}

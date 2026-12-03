@@ -1,0 +1,4 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+# Written by hand (PLATFORM-1079): StudioArtSlug moved into StudioFrame by hand before the apply, which can pin nothing into a component.
+Osysharp.Shop.Looks.Studio.StudioArtSlug -> Osysharp.Shop.Looks.Studio.StudioFrame.ArtSlug

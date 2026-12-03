@@ -1,0 +1,10 @@
+namespace Osysharp.Shop.Looks.Studio;
+
+using Osysharp.Shop;
+
+/// Two across.
+[Composable]
+internal component StudioTwoAcross(List<Product> products) {
+  variants { base { Display = Display.Grid; Cols = "repeat(2, minmax(0, 1fr))"; Gap = 5; } }
+  render { Box { foreach (var i in Enumerable.Range(0, products.Count)) { StudioCard(products[i], i); } } }
+}

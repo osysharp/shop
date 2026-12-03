@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Studio;
+
+/// The second photograph, laid over the first and shown under the pointer.
+[Composable]
+internal component StudioSecondPhoto(string photo, string alt) {
+  variants { base { Position = Position.Absolute; Inset = "0"; Opacity = 0; Transition = Motion.Fade;
+                    inside StudioCard.Hover { Opacity = 1; } } }
+  render { Box { Image(src: File.Url(photo), alt: alt, w: "100%", h: "100%", objectFit: ObjectFit.Cover); } }
+}

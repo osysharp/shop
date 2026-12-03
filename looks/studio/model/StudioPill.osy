@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Studio;
+
+/// The call to action: a hot-pink pill.
+[Composable]
+internal component StudioPill(string label) {
+  variants { base { Bg = Colors.Primary; Color = Colors.OnPrimary; Px = 6; Py = 3; Rounded = Radius.Pill; FontWeight = FontWeight.Semibold;
+                    Transition = Motion.Lift; Hover { TranslateY = "-2px"; } } }
+  render { Text(label); }
+}

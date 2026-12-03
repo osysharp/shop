@@ -15,7 +15,7 @@ app StudioLookTests {
   use Osysharp.Blocks;
   use Osysharp.PageBuilder@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.Shop.Looks.Studio@0;
+  use Osysharp.Shop.Looks.Studio@1;
   use Osysharp.Workflow;
   use Osysharp.Ui;
   use Osysharp.Storage;

@@ -1,0 +1,21 @@
+namespace Osysharp.Shop.Looks.Studio;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of the showroom: the season's line in italic beside the pinned coat, then what is new, two across. It is a
+// region staff arrange — what is written here is how it stands until they do.
+
+[AllowAnonymous]
+component StudioFront() : FrontPage {
+  render {
+    Stack(gap: 0) {
+      Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery]) {
+        Hero(title: "The season, in camel and cream.",
+             words: "A trench cut to be worn open, knits to live in, and boots for the walk home. Twenty-one pieces, chosen one at a time.",
+             button: "Shop the season", link: "/shop");
+        ProductRow(title: "New in", count: 6, more: "Shop all", link: "/shop");
+      }
+    }
+  }
+}

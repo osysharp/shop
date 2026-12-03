@@ -1,0 +1,88 @@
+# restructure.plan — Osysharp.Shop.Looks.Studio
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 20 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 20 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+StudioFrame             component -> model/StudioFrame.osy   # from model/frame.osy
+StudioFooterWords       component -> model/StudioFooterWords.osy # from model/frame.osy
+StudioSection           component -> model/StudioSection.osy # from model/frame.osy
+StudioNotFound          component -> model/StudioNotFound.osy # from model/frame.osy
+StudioFront             component -> model/StudioFront.osy   # from model/front.osy
+StudioHero              component -> model/StudioHero.osy    # from model/front.osy
+StudioPill              component -> model/StudioPill.osy    # from model/front.osy
+StudioProductRow        component -> model/StudioProductRow.osy # from model/front.osy
+StudioTwoAcross         component -> model/StudioTwoAcross.osy # from model/front.osy
+StudioListing           component -> model/StudioListing.osy # from model/listing.osy
+StudioGrid              component -> model/StudioGrid.osy    # from model/listing.osy
+StudioCard              component -> model/StudioCard.osy    # from model/listing.osy
+StudioSecondPhoto       component -> model/StudioSecondPhoto.osy # from model/listing.osy
+StudioTag               component -> model/StudioTag.osy     # from model/listing.osy
+StudioSectionHead       component -> model/StudioSectionHead.osy # from model/listing.osy
+StudioProductPage       component -> model/StudioProductPage.osy # from model/product.osy
+StudioSizeChip          component -> model/StudioSizeChip.osy # from model/product.osy
+StudioSpecLine          component -> model/StudioSpecLine.osy # from model/product.osy
+StudioGallery           component -> model/StudioGallery.osy # from model/product.osy
+StudioGalleryPhoto      component -> model/StudioGalleryPhoto.osy # from model/product.osy
+
+## stays
+StudioCard              component # a type of its own
+StudioFooterWords       component # a type of its own
+StudioFrame             component # a type of its own
+StudioFront             component # a type of its own
+StudioGallery           component # a type of its own
+StudioGalleryPhoto      component # a type of its own
+StudioGrid              component # a type of its own
+StudioHero              component # a type of its own
+StudioListing           component # a type of its own
+StudioNotFound          component # a type of its own
+StudioPill              component # a type of its own
+StudioProductPage       component # a type of its own
+StudioProductRow        component # a type of its own
+StudioSecondPhoto       component # a type of its own
+StudioSection           component # a type of its own
+StudioSectionHead       component # a type of its own
+StudioSizeChip          component # a type of its own
+StudioSpecLine          component # a type of its own
+StudioTag               component # a type of its own
+StudioTwoAcross         component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+StudioPill              # drawn only by StudioHero
+StudioTwoAcross         # drawn only by StudioProductRow
+StudioCard              # drawn only by StudioGrid, StudioSecondPhoto, StudioTwoAcross
+StudioSecondPhoto       # drawn only by StudioCard
+StudioTag               # drawn only by StudioCard
+StudioSectionHead       # drawn only by StudioProductRow
+StudioSizeChip          # drawn only by StudioProductPage
+StudioSpecLine          # drawn only by StudioProductPage
+StudioGallery           # drawn only by StudioProductPage
+StudioGalleryPhoto      # drawn only by StudioProductPage
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

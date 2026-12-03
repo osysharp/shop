@@ -32,6 +32,25 @@ Vall fashion catalogue's photographs (`/_osy/files/public/products/…`); staff 
 - `osy docs ui-looks` — looks, contracts, and switching a version's look.
 - `osy docs ui-building-a-look` — building a look of your own, from an empty kit.
 
+## Its parts, by name
+
+A store never writes these: it draws the contracts, and the look in force answers with its design. They are
+public so the compiler can check each against its contract; every other part (the card, the gallery, the size chips…)
+is internal to the look.
+
+| Part | Draws |
+|---|---|
+| `BoutiqueFrame` | the `ShopFrame` contract |
+| `BoutiqueFront` | the `FrontPage` contract |
+| `BoutiqueListing` | the `ListingPage` contract |
+| `BoutiqueGrid` | the `ProductGrid` contract |
+| `BoutiqueProductPage` | the `ProductPage` contract |
+| `BoutiqueNotFound` | the `NotFound` contract |
+| `BoutiqueSection` | the `ShopSection` contract |
+| `BoutiqueHero` | the `Hero` contract |
+| `BoutiqueProductRow` | the `ProductRow` contract |
+| `BoutiqueShelves` | the `CategoryTiles` contract |
+
 ## Examples
 
 Taken from this package's own tests, which compile and run on every release.

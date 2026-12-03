@@ -1,0 +1,21 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// The shelves as rounded photographs with their names on them. A shelf with a picture of its own shows that.
+[AllowAnonymous]
+component BoutiqueShelves(string title = "The shelves") : CategoryTiles {
+  live var shelves = Category.Where(c => c.Parent == null).OrderBy(c => c.Rank).Take(24).ToList();
+  live var pieces = Product.Include(p => p.Images)
+    .Where(p => p.Slug == "jersey-pencil-midi-dress" || p.Slug == "metallic-leather-sneaker" || p.Slug == "croc-embossed-leather-tote").ToList();
+  render {
+    BoutiqueSection {
+      Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(260px, 1fr))", gap: 4, pb: 16, label: "Shelves: " + title) {
+        foreach (var c in shelves) {
+          BoutiqueShelfTile(c.Name, "/shop/" + c.Slug, c.Picture ?? BoutiqueShelfCover(c.Slug, pieces));
+        }
+      }
+    }
+  }
+}

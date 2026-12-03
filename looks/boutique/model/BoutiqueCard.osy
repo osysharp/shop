@@ -1,0 +1,30 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Ui;
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// A piece as a listing shows it: the photograph tall, the second photograph on hover, then the name and the price.
+[AllowAnonymous]
+internal component BoutiqueCard(Product product, int index) {
+  live var shop = ShopSettings.FirstOrDefault();
+  variants {
+    base { Display = Display.Block; Color = Colors.OnBg; TextDecoration = TextDecoration.None;
+           Focus { OutlineW = 1; OutlineColor = Colors.OnBg; OutlineOffset = "4px"; OutlineStyle = OutlineStyle.Solid; } }
+  }
+  render {
+    Link(href: "/p/" + product.Slug, label: product.Name, animation: BoutiqueRiseIn, animationDelay: (index % 8 * 60) + "ms") {
+      Stack(gap: 3) {
+        Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface, rounded: Radius.Card) {
+          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
+          if (product.Images.Count() > 1) { BoutiqueSecondPhoto(LookSecondCover(product.Images), product.Name); }
+          if (Sold(product.Variants)) { BoutiqueTag("Sold out"); }
+        }
+        Stack(gap: 1) {
+          Text(product.Name, fontSize: FontSize.Body);
+          Text(LookPrice(product.Price, shop), fontSize: FontSize.Body, color: Colors.TextMuted);
+        }
+      }
+    }
+  }
+}

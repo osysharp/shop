@@ -1,0 +1,12 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+/// One line of the spec sheet.
+[Composable]
+internal component BoutiqueSpecLine(string label, string value) {
+  render {
+    Row(justify: Justify.Between, gap: 4, py: 3, borderBW: 1, border: Colors.Border) {
+      Text(label, color: Colors.TextMuted, fontSize: FontSize.Body);
+      Text(value, fontSize: FontSize.Body, textAlign: TextAlign.Right);
+    }
+  }
+}

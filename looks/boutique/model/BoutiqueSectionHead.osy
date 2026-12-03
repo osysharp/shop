@@ -1,0 +1,14 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+/// A section's opening: a heading set light, and an optional link off to the right.
+[Composable]
+internal component BoutiqueSectionHead(string title, string linkLabel = "", string to = "") {
+  render {
+    Row(justify: Justify.Between, align: Align.Baseline, gap: 4, wrap: Wrapping.Wrap, pb: 8) {
+      Text(title, fontFamily: Font.Display, fontSize: FontSize.Title);
+      if (linkLabel != "" && to != "") {
+        Link(href: to, label: linkLabel) { Text(linkLabel + " →", fontSize: FontSize.Body, color: Colors.TextSecondary); }
+      }
+    }
+  }
+}

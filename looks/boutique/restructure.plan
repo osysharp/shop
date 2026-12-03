@@ -1,0 +1,96 @@
+# restructure.plan — Osysharp.Shop.Looks.Boutique
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 23 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 1 with no home, 22 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+BoutiqueFrame           component -> model/BoutiqueFrame.osy # from model/frame.osy
+BoutiqueBag             component -> model/BoutiqueBag.osy   # from model/frame.osy
+BoutiqueSection         component -> model/BoutiqueSection.osy # from model/frame.osy
+BoutiqueNotFound        component -> model/BoutiqueNotFound.osy # from model/frame.osy
+BoutiqueFront           component -> model/BoutiqueFront.osy # from model/front.osy
+BoutiqueHero            component -> model/BoutiqueHero.osy  # from model/front.osy
+BoutiqueRounded         component -> model/BoutiqueRounded.osy # from model/front.osy
+BoutiquePill            component -> model/BoutiquePill.osy  # from model/front.osy
+BoutiqueProductRow      component -> model/BoutiqueProductRow.osy # from model/front.osy
+BoutiqueShelves         component -> model/BoutiqueShelves.osy # from model/front.osy
+BoutiqueShelfPhoto      function  -> model/BoutiqueShelfPhoto.osy # from model/front.osy
+BoutiqueShelfTile       component -> model/BoutiqueShelfTile.osy # from model/front.osy
+BoutiqueListing         component -> model/BoutiqueListing.osy # from model/listing.osy
+BoutiqueGrid            component -> model/BoutiqueGrid.osy  # from model/listing.osy
+BoutiqueCard            component -> model/BoutiqueCard.osy  # from model/listing.osy
+BoutiqueSecondPhoto     component -> model/BoutiqueSecondPhoto.osy # from model/listing.osy
+BoutiqueTag             component -> model/BoutiqueTag.osy   # from model/listing.osy
+BoutiqueSectionHead     component -> model/BoutiqueSectionHead.osy # from model/listing.osy
+BoutiqueProductPage     component -> model/BoutiqueProductPage.osy # from model/product.osy
+BoutiqueSizeChip        component -> model/BoutiqueSizeChip.osy # from model/product.osy
+BoutiqueSpecLine        component -> model/BoutiqueSpecLine.osy # from model/product.osy
+BoutiqueGallery         component -> model/BoutiqueGallery.osy # from model/product.osy
+BoutiqueGalleryPhoto    component -> model/BoutiqueGalleryPhoto.osy # from model/product.osy
+
+## stays
+BoutiqueBag             component # a type of its own
+BoutiqueCard            component # a type of its own
+BoutiqueFrame           component # a type of its own
+BoutiqueFront           component # a type of its own
+BoutiqueGallery         component # a type of its own
+BoutiqueGalleryPhoto    component # a type of its own
+BoutiqueGrid            component # a type of its own
+BoutiqueHero            component # a type of its own
+BoutiqueListing         component # a type of its own
+BoutiqueNotFound        component # a type of its own
+BoutiquePill            component # a type of its own
+BoutiqueProductPage     component # a type of its own
+BoutiqueProductRow      component # a type of its own
+BoutiqueRounded         component # a type of its own
+BoutiqueSecondPhoto     component # a type of its own
+BoutiqueSection         component # a type of its own
+BoutiqueSectionHead     component # a type of its own
+BoutiqueShelfTile       component # a type of its own
+BoutiqueShelves         component # a type of its own
+BoutiqueSizeChip        component # a type of its own
+BoutiqueSpecLine        component # a type of its own
+BoutiqueTag             component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+BoutiqueShelfPhoto      function  # 1 reference in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+BoutiqueBag             # drawn only by BoutiqueFrame
+BoutiqueRounded         # drawn only by BoutiqueHero
+BoutiquePill            # drawn only by BoutiqueHero
+BoutiqueShelfTile       # drawn only by BoutiqueShelves
+BoutiqueCard            # drawn only by BoutiqueGrid, BoutiqueSecondPhoto
+BoutiqueSecondPhoto     # drawn only by BoutiqueCard
+BoutiqueTag             # drawn only by BoutiqueCard
+BoutiqueSectionHead     # drawn only by BoutiqueProductRow
+BoutiqueSizeChip        # drawn only by BoutiqueProductPage
+BoutiqueSpecLine        # drawn only by BoutiqueProductPage
+BoutiqueGallery         # drawn only by BoutiqueProductPage
+BoutiqueGalleryPhoto    # drawn only by BoutiqueProductPage
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

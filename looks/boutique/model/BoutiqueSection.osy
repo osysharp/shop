@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Shop.Looks;
+
+/// A page's content column.
+component BoutiqueSection() : ShopSection {
+  variants { base { W = "100%"; MaxW = "1360px"; Mx = "auto"; Px = 5; Laptop { Px = 10; } } }
+  render { Box { Slot; } }
+}

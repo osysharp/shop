@@ -1,0 +1,28 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Site.Looks;
+
+/// The hello: a big soft headline and a sentence on the left, two photographs staggered on the right.
+[Composable]
+component BoutiqueHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now",
+                       PageLink link = "/", Color ground = Colors.Surface) : Hero {
+  render {
+    BoutiqueSection {
+      // Without a photograph the words take the whole width rather than leaving half the hero empty.
+      Box(display: Display.Grid, cols: photo == "" && second == "" ? "1fr" : "repeat(auto-fit, minmax(320px, 1fr))", gap: 8, py: 12,
+          align: Align.Center, label: "Hero: " + title) {
+        Stack(gap: 5, animation: BoutiqueRiseIn) {
+          Text(title, fontFamily: Font.Display, fontSize: FontSize.Mega, lineHeight: "0.95", letterSpacing: "-0.02em");
+          if (words != "") {
+            Text(words, fontSize: FontSize.Lead, lineHeight: "1.55", color: Colors.TextSecondary, maxW: "520px");
+          }
+          if (button != "") { Row { Link(href: link, label: button) { BoutiquePill(button); } } }
+        }
+        Box(display: Display.Grid, cols: "1fr 1fr", gap: 3, align: Align.Start) {
+          if (photo != "") { BoutiqueRounded(photo, title, "0"); }
+          if (second != "") { BoutiqueRounded(second, title, "48px"); }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+/// A photograph with round corners, dropped a little so two sit staggered.
+[Composable]
+internal component BoutiqueRounded(string photo, string alt, string drop) {
+  render {
+    Box(mt: drop, overflow: Overflow.Hidden, rounded: Radius.Lg, shadow: Shadow.Floating) {
+      Image(picture: photo, alt: alt, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
+    }
+  }
+}

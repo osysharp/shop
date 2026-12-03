@@ -1,0 +1,18 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+/// Something that is not here, in the boutique's serif.
+component BoutiqueNotFound(string message, string linkLabel = "", string to = "") : NotFound {
+  render {
+    BoutiqueSection {
+      Stack(gap: 3, py: 20) {
+        Text(message, fontSize: FontSize.Hero, fontWeight: FontWeight.Light);
+        if (linkLabel != "" && to != "") {
+          Row { Link(href: to, label: linkLabel) { Text(linkLabel + " →", color: Colors.TextSecondary); } }
+        }
+      }
+    }
+  }
+}

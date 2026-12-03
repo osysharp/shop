@@ -1,0 +1,46 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Ui;
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+/// What the bag panel holds: each piece with its size, the total, and the way to check out.
+[Composable]
+[AllowAnonymous]
+internal component BoutiqueBag() {
+  string visitId = Visitor.Id;
+  live var bag = Bag.Include(b => b.Lines.Variant.Product.Images).SingleOrDefault(b => b.VisitId == visitId);
+  live var shop = ShopSettings.FirstOrDefault();
+
+  action Remove(BagLine line) { RemoveFromBag(line); }
+  action Pay() { Navigation.Go("/checkout"); }
+
+  render {
+    Stack(gap: 5, p: 5) {
+      if (bag == null || bag.Lines.Count() == 0) {
+        Text("Nothing in the bag yet.", color: Colors.TextSecondary);
+      } else {
+        foreach (var line in bag.Lines) {
+          Row(gap: 4, align: Align.Center, label: line.Variant.Product.Name) {
+            Image(src: File.Url(line.Variant.Product.Images.OrderBy(c => c.Rank).Select(c => c.Path).FirstOrDefault() ?? ""),
+                  alt: line.Variant.Product.Name, w: "76px", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover, rounded: Radius.Md);
+            Stack(gap: 1, grow: 1, minW: "0") {
+              Text(line.Variant.Product.Name, fontWeight: FontWeight.Semibold);
+              ShopLineNote(line);
+              Text($"{LookSizeName(line.Variant)} · {line.Quantity} ×", fontSize: FontSize.Label, color: Colors.TextMuted);
+              Text(LookPrice((line.Variant.Price ?? line.Variant.Product.Price) * line.Quantity, shop));
+            }
+            IconButton("Remove " + line.Variant.Product.Name, () => Remove(line)) { Icon(Icons.Close); }
+          }
+        }
+        Row(justify: Justify.Between, align: Align.Baseline, pt: 3, borderTW: 1, border: Colors.Border) {
+          Text("Subtotal", color: Colors.TextMuted);
+          Text(LookPrice(bag.Lines.Sum(l => (l.Variant.Price ?? l.Variant.Product.Price) * l.Quantity), shop), fontFamily: Font.Display,
+               fontSize: FontSize.Title);
+        }
+        Button("Check out", onPress: Pay, tone: Tone.Primary, size: Size.Lg);
+        Text("Free delivery over 1 000 kr · returns within 30 days.", fontSize: FontSize.Label, color: Colors.TextMuted);
+      }
+    }
+  }
+}

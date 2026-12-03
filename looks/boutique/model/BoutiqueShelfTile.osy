@@ -1,0 +1,20 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Ui;
+
+/// A shelf as a rounded photograph with its name on it.
+[Composable]
+internal component BoutiqueShelfTile(string name, string to, string photo) {
+  variants { base { Display = Display.Block; Color = Colors.OnImage; TextDecoration = TextDecoration.None; Transition = Motion.Lift;
+                    Hover { TranslateY = "-4px"; } } }
+  render {
+    Link(href: to, label: name) {
+      Box(position: Position.Relative, overflow: Overflow.Hidden, rounded: Radius.Card) {
+        Image(src: File.Url(photo), alt: name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover);
+        Box(position: Position.Absolute, inset: "0", bgImage: "linear-gradient(180deg, rgb(0 0 0 / 0) 55%, rgb(0 0 0 / 0.45) 100%)");
+        Text(name, position: Position.Absolute, left: "20px", bottom: "16px", fontFamily: Font.Display, fontSize: FontSize.Title,
+             color: Colors.OnImage);
+      }
+    }
+  }
+}

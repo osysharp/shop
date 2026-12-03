@@ -1,0 +1,23 @@
+namespace Osysharp.Shop.Looks.Boutique;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of the boutique: a hello and two pieces side by side, what is new, and the three shelves as rounded tiles.
+// It is a region staff arrange — what is written here is how it stands until they do.
+
+[AllowAnonymous]
+component BoutiqueFront() : FrontPage {
+  render {
+    Stack(gap: 0) {
+      Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery]) {
+        Hero(title: "Hej! Knit season is here.",
+             words: "Cardigans to live in, a dress for the dark evenings and a sneaker that goes with all of it. Try it on at home — returns are free for 30 days.",
+             photo: "/_osy/files/public/products/rib_knit_cardigan_1.jpg", second: "/_osy/files/public/products/cotton_cardigan_1.jpg",
+             button: "Shop knitwear", link: "/shop/knitwear");
+        ProductRow(title: "New in", count: 8, more: "Shop all", link: "/shop");
+        CategoryTiles(title: "The shelves");
+      }
+    }
+  }
+}

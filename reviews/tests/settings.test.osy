@@ -25,12 +25,12 @@ void staff_switch_reviews_to_go_up_at_once_and_it_holds_only_after_save() {
   Assert.Hidden("Changed by");
   Ui.Click("Publish new reviews at once");
   Assert.Visible("Unsaved changes");
-  runas (Desk) { Assert.False(ReviewsGoLiveAtOnce()); }               // nothing is saved before Save
+  runas (Desk) { Assert.False(ReviewSettings.GoLiveAtOnce()); }               // nothing is saved before Save
   Ui.Shot("reviews-settings-unsaved");
   Ui.Click("Save");
   Assert.Visible("Reviews saved.");
   Assert.Visible("Changed by anna@shop.test", within: "Moderation");
-  runas (Desk) { Assert.True(ReviewsGoLiveAtOnce()); }
+  runas (Desk) { Assert.True(ReviewSettings.GoLiveAtOnce()); }
 
   Ui.Viewport(390, 844);
   Ui.Visit("/settings/reviews");
@@ -40,7 +40,7 @@ void staff_switch_reviews_to_go_up_at_once_and_it_holds_only_after_save() {
 
   // …and it decides: the next review goes straight up.
   MajaBoughtBeans();
-  runas (Maja) { WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
   runas (Desk) { Assert.Equal(ReviewState.Published, ProductReview.Single().State); }
 }
 

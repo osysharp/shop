@@ -1,0 +1,111 @@
+# restructure.plan — Osysharp.Shop.Reviews
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 27 declarations: 17 given a home (4 as instance members, 1 beside their type), 0 tied, 0 with no home, 10 stay.
+# names: 12 renamed, 0 need a name, 4 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/grounds-and-grapes  app
+
+## docs — 1 page read, 2 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+# left untouched, does not parse as Osy#: README.md:25
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:177: WriteReview
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:178: WriteReview
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:181: WriteReview
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:184: WriteReview
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:39: HideReview
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Reviews.osy:40: HideReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:182: WriteReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:183: WriteReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:186: WriteReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:189: WriteReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:39: HideReview
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Reviews.osy:40: HideReview
+
+## homes — name, kind, home, as; why; how many references name it
+ApproveReview           function  -> ProductReview       instance (review)   # first parameter · 11 references in 4 files
+BoughtIt                function  -> ProductReview       static              # its users · 4 references in 3 files
+HasBought               policy    -> ProductReview       policy              # named in ProductReview's security · 1 reference in 1 file
+HideReview              function  -> ProductReview       instance (review)   # first parameter · 4 references in 2 files
+MyReview                function  -> ProductReview       static              # returns its type · 8 references in 2 files
+PublishedReviews        function  -> ProductReview       static              # returns its type · 15 references in 3 files
+RatingTotals            class     -> ProductReview       nested class        # its one caller · 1 reference in 1 file
+ReviewProblem           function  -> ProductReview       static              # its users · 2 references in 1 file
+ReviewSummary           class     -> ProductReview       nested class        # its users · 5 references in 2 files
+ReviewSummaryOf         function  -> ProductReview       static              # returns its type · 13 references in 4 files
+ReviewsGoLiveAtOnce     function  -> ReviewSettings      static              # names it most · 3 references in 2 files
+ReviseReview            function  -> ProductReview       instance (review)   # first parameter · 4 references in 2 files
+Reword                  function  -> ProductReview       instance (review)   # first parameter · 3 references in 1 file
+SetReviewsGoLiveAtOnce  function  -> ReviewSettings      static              # names it most · 2 references in 2 files
+SignatureOf             function  -> ProductReview       static              # its users · 1 reference in 1 file
+WriteReview             function  -> ProductReview       static              # returns its type · 24 references in 5 files
+
+## beside — a workflow stays its own type, in its tracked entity's file
+ReviewLifecycle         workflow  -> ProductReview       # it tracks ProductReview; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ReviewState             enum      -> model/ReviewState.osy     # from model/Reviews.osy
+ReviewSettings          entity    -> model/ReviewSettings.osy  # from model/Reviews.osy
+ProductReview           entity    -> model/ProductReview.osy   # from model/Reviews.osy
+ProductReviews          class     -> model/ProductReviews.osy  # from model/Reviews.osy
+ReviewLifecycle         workflow  -> model/ProductReview.osy   # from model/Reviews.osy
+ProductReviewsPanel     component -> model/ProductReviewsPanel.osy # from model/ReviewsOnPages.osy
+StarChoice              component -> model/StarChoice.osy      # from model/ReviewsOnPages.osy
+ReviewEntry             component -> model/ReviewEntry.osy     # from model/ReviewsOnPages.osy
+DeskReviews             component -> model/DeskReviews.osy     # from model/ReviewsOnPages.osy
+
+## stays
+DeskReviews             component # a type of its own
+ProductReview           entity    # a type of its own
+ProductReviews          class     # a class with behaviour stays its own type
+ProductReviewsPanel     component # a type of its own
+ReviewEntry             component # a type of its own
+ReviewSettings          entity    # a type of its own
+ReviewState             enum      # an enum keeps its name and place (it may type a stored field)
+ReviewsDeskPage         component # a type of its own
+ShopAccount             entity    # a part of a type stays with it
+StarChoice              component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ReviewProblem
+Reword
+SignatureOf
+
+## pins
+private ReviewProblem
+internal Reword
+internal SignatureOf
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+ApproveReview           review.ApproveReview                   review.Approve                         # yours
+BoughtIt                ProductReview.BoughtIt                 ProductReview.CallerHasBought          # yours
+HasBought               ProductReview.HasBought                ProductReview.HasBought
+HideReview              review.HideReview                      review.Hide                            # yours
+MyReview                ProductReview.MyReview                 ProductReview.Mine                     # yours
+PublishedReviews        ProductReview.PublishedReviews         ProductReview.PublishedFor             # yours
+RatingTotals            ProductReview.RatingTotals             ProductReview.RatingTotals
+ReviewProblem           ProductReview.ReviewProblem            ProductReview.Problem                  # needs a name: one word (candidate `Problem`); yours
+ReviewSummary           ProductReview.ReviewSummary            ProductReview.Summary                  # needs a name: one word (candidate `Summary`); yours
+ReviewSummaryOf         ProductReview.SummaryOf                ProductReview.SummaryOf
+ReviewsGoLiveAtOnce     ReviewSettings.ReviewsGoLiveAtOnce     ReviewSettings.GoLiveAtOnce            # yours
+ReviseReview            review.ReviseReview                    review.Revise                          # yours
+Reword                  review.Reword                          review.Reword
+SetReviewsGoLiveAtOnce  ReviewSettings.SetReviewsGoLiveAtOnce  ReviewSettings.SetGoLiveAtOnce         # yours
+SignatureOf             ProductReview.SignatureOf              ProductReview.SignatureOf
+WriteReview             ProductReview.WriteReview              ProductReview.Write                    # yours

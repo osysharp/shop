@@ -38,8 +38,8 @@ void a_buyer_writes_a_review_staff_publish_it_and_it_shows_with_the_average() {
 [Test(Shop)]
 void a_customer_who_did_not_buy_it_sees_the_reviews_and_no_form() {
   MajaBoughtBeans();
-  runas (Maja) { WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
-  runas (Desk) { ApproveReview(ProductReview.Single()); }
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
+  runas (Desk) { ProductReview.Single().Approve(); }
   Ui.SignInAs(Olle);
   Ui.Visit("/p/beans");
   Assert.Visible("5 out of 5 · 1 review");
@@ -51,7 +51,7 @@ void a_customer_who_did_not_buy_it_sees_the_reviews_and_no_form() {
 [Test(Shop)]
 void staff_hide_a_review_with_a_reason_its_author_reads() {
   MajaBoughtBeans();
-  runas (Maja) { WriteReview(Beans(), 2, "Late", "The bag came a week late."); }
+  runas (Maja) { ProductReview.Write(Beans(), 2, "Late", "The bag came a week late."); }
   Ui.SignInAs(Desk);
   Ui.Visit("/reviews");
   Ui.Click("Hide…", within: "Beans: Late");

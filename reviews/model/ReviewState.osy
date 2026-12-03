@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Reviews;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum ReviewState {
+  [Label("Waiting")] Waiting,
+  [Label("Published")] Published,
+  [Label("Hidden")] Hidden,
+}

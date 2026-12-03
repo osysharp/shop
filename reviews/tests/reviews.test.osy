@@ -59,27 +59,27 @@ void MajaBoughtBeans() {
 void a_buyer_writes_a_review_that_waits_until_staff_publish_it() {
   MajaBoughtBeans();
   runas (Maja) {
-    var mine = WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
+    var mine = ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
     Assert.Equal(ReviewState.Waiting, mine.State);
     Assert.Equal("Maja B.", mine.ShownAs);                             // signed by the workflow, never typed
-    Assert.Equal("Bright and sweet", MyReview(Beans()).Title);        // she sees her own while it waits
+    Assert.Equal("Bright and sweet", ProductReview.Mine(Beans()).Title);        // she sees her own while it waits
   }
-  Assert.Equal(0, PublishedReviews(Beans()).Count);                  // nobody else does yet
+  Assert.Equal(0, ProductReview.PublishedFor(Beans()).Count);                  // nobody else does yet
   Assert.Equal(0, ProductReview.Count());
-  Assert.Equal(0, ReviewSummaryOf(Beans()).Count);
-  runas (Desk) { ApproveReview(ProductReview.Single()); }
-  var shown = PublishedReviews(Beans());
+  Assert.Equal(0, ProductReview.SummaryOf(Beans()).Count);
+  runas (Desk) { ProductReview.Single().Approve(); }
+  var shown = ProductReview.PublishedFor(Beans());
   Assert.Equal(1, shown.Count);
   Assert.Equal("Like blackcurrant jam on toast.", shown[0].Text);
-  Assert.Equal(5m, ReviewSummaryOf(Beans()).Average);
+  Assert.Equal(5m, ProductReview.SummaryOf(Beans()).Average);
   Assert.NotNull(shown[0].PublishedAt);
 }
 
 [Test(Shop)]
 void a_customer_who_did_not_buy_it_is_refused() {
   runas (Olle) {
-    Assert.False(BoughtIt(Beans()));
-    Assert.Contains("customers who bought it", Assert.Throws<Exception>(() => WriteReview(Beans(), 5, "Great", "Never tried it.")).Message);
+    Assert.False(ProductReview.CallerHasBought(Beans()));
+    Assert.Contains("customers who bought it", Assert.Throws<Exception>(() => ProductReview.Write(Beans(), 5, "Great", "Never tried it.")).Message);
     // …and the entity refuses it however the row arrives, not only through the function.
     Assert.Denied(() => {
       new ProductReview { Product = Beans(), Author = ShopAccount.Single(a => a.Email == "olle@example.test"), Rating = 5,
@@ -91,12 +91,12 @@ void a_customer_who_did_not_buy_it_is_refused() {
   var unpaid = "";
   runas (Olle) { unpaid = Order("v-olle", Beans()); }
   runas (Olle) {
-    Assert.False(BoughtIt(Beans()));
-    Assert.Throws<Exception>(() => WriteReview(Beans(), 4, "Good", "Still waiting for it."));
+    Assert.False(ProductReview.CallerHasBought(Beans()));
+    Assert.Throws<Exception>(() => ProductReview.Write(Beans(), 4, "Good", "Still waiting for it."));
   }
   // Maja paid for the beans, not the tea.
   MajaBoughtBeans();
-  runas (Maja) { Assert.Throws<Exception>(() => WriteReview(Tea(), 3, "Fine", "I had the beans.")); }
+  runas (Maja) { Assert.Throws<Exception>(() => ProductReview.Write(Tea(), 3, "Fine", "I had the beans.")); }
   runas (Desk) { Assert.Equal(0, ProductReview.Count()); }
 }
 
@@ -122,46 +122,46 @@ void nobody_writes_in_another_customers_name() {
 void a_customer_cannot_publish_their_own_review() {
   MajaBoughtBeans();
   runas (Maja) {
-    var mine = WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
+    var mine = ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
     Assert.Denied(() => ReviewLifecycle.RaiseApprove(mine));   // the event is staff's
-    Assert.Denied(() => ApproveReview(mine));                  // …and so is the function
+    Assert.Denied(() => mine.Approve());                  // …and so is the function
   }
   runas (Desk) { Assert.Equal(ReviewState.Waiting, ProductReview.Single().State); }
-  Assert.Equal(0, PublishedReviews(Beans()).Count);
+  Assert.Equal(0, ProductReview.PublishedFor(Beans()).Count);
 }
 
 [Test(Shop)]
 void another_customer_cannot_change_it_and_its_author_only_through_revise() {
   MajaBoughtBeans();
-  runas (Maja) { WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
-  runas (Desk) { ApproveReview(ProductReview.Single()); }
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
+  runas (Desk) { ProductReview.Single().Approve(); }
   runas (Olle) {
-    var hers = PublishedReviews(Beans()).Single();                        // he can read it: it is published
+    var hers = ProductReview.PublishedFor(Beans()).Single();                        // he can read it: it is published
     Assert.Denied(() => { hers.Title = "Awful"; UnitOfWork.Commit(); });
-    Assert.Denied(() => ReviewLifecycle.RaiseRevise(PublishedReviews(Beans()).Single(), 1, "Awful", "Not his to say."));
-    Assert.Denied(() => ReviseReview(PublishedReviews(Beans()).Single(), 1, "Awful", "Not his to say."));
+    Assert.Denied(() => ReviewLifecycle.RaiseRevise(ProductReview.PublishedFor(Beans()).Single(), 1, "Awful", "Not his to say."));
+    Assert.Denied(() => ProductReview.PublishedFor(Beans()).Single().Revise(1, "Awful", "Not his to say."));
   }
   runas (Maja) {
     // Not even the author rewrites an approved review past the moderation…
-    Assert.Denied(() => { var mine = MyReview(Beans()); mine.Title = "Changed quietly"; UnitOfWork.Commit(); });
+    Assert.Denied(() => { var mine = ProductReview.Mine(Beans()); mine.Title = "Changed quietly"; UnitOfWork.Commit(); });
     // …she revises it, and it waits for staff again.
-    ReviseReview(MyReview(Beans()), 4, "Still good", "A little flatter in the second week.");
-    Assert.Equal(ReviewState.Waiting, MyReview(Beans()).State);
+    ProductReview.Mine(Beans()).Revise(4, "Still good", "A little flatter in the second week.");
+    Assert.Equal(ReviewState.Waiting, ProductReview.Mine(Beans()).State);
   }
-  Assert.Equal(0, PublishedReviews(Beans()).Count);
-  runas (Desk) { ApproveReview(ProductReview.Single()); }
-  Assert.Equal("Still good", PublishedReviews(Beans()).Single().Title);
-  Assert.Equal(4m, ReviewSummaryOf(Beans()).Average);
+  Assert.Equal(0, ProductReview.PublishedFor(Beans()).Count);
+  runas (Desk) { ProductReview.Single().Approve(); }
+  Assert.Equal("Still good", ProductReview.PublishedFor(Beans()).Single().Title);
+  Assert.Equal(4m, ProductReview.SummaryOf(Beans()).Average);
 }
 
 [Test(Shop)]
 void one_review_each_and_its_words_are_bounded() {
   MajaBoughtBeans();
   runas (Maja) {
-    Assert.Contains("one to five", Assert.Throws<Exception>(() => WriteReview(Beans(), 6, "Too good", "Six stars.")).Message);
-    Assert.Contains("title", Assert.Throws<Exception>(() => WriteReview(Beans(), 4, " ", "No title.")).Message);
-    WriteReview(Beans(), 4, "Good", "Solid.");
-    Assert.Contains("already", Assert.Throws<Exception>(() => WriteReview(Beans(), 5, "Again", "Twice.")).Message);
+    Assert.Contains("one to five", Assert.Throws<Exception>(() => ProductReview.Write(Beans(), 6, "Too good", "Six stars.")).Message);
+    Assert.Contains("title", Assert.Throws<Exception>(() => ProductReview.Write(Beans(), 4, " ", "No title.")).Message);
+    ProductReview.Write(Beans(), 4, "Good", "Solid.");
+    Assert.Contains("already", Assert.Throws<Exception>(() => ProductReview.Write(Beans(), 5, "Again", "Twice.")).Message);
   }
   runas (Desk) { Assert.Equal(1, ProductReview.Count()); }
 }
@@ -172,20 +172,20 @@ void staff_hide_a_review_with_a_reason_and_the_average_counts_published_ones_onl
   var ines = "";
   runas (Ines) { ines = Order("v-ines", Beans()); }
   Paid(ines);
-  runas (Maja) { WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
-  runas (Ines) { WriteReview(Beans(), 2, "Not for me", "Too sour, and the bag was late."); }
-  runas (Desk) { foreach (var r in ProductReview.ToList()) { ApproveReview(r); } }
-  Assert.Equal(3.5m, ReviewSummaryOf(Beans()).Average);
-  Assert.Equal(2, ReviewSummaryOf(Beans()).Count);
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
+  runas (Ines) { ProductReview.Write(Beans(), 2, "Not for me", "Too sour, and the bag was late."); }
+  runas (Desk) { foreach (var r in ProductReview.ToList()) { r.Approve(); } }
+  Assert.Equal(3.5m, ProductReview.SummaryOf(Beans()).Average);
+  Assert.Equal(2, ProductReview.SummaryOf(Beans()).Count);
   runas (Desk) {
     var late = ProductReview.Single(r => r.Title == "Not for me");
-    Assert.Contains("Say why", Assert.Throws<Exception>(() => HideReview(late, " ")).Message);
-    HideReview(late, "It is about the delivery — we have written to her.");
+    Assert.Contains("Say why", Assert.Throws<Exception>(() => late.Hide(" ")).Message);
+    late.Hide("It is about the delivery — we have written to her.");
   }
-  Assert.Equal(5m, ReviewSummaryOf(Beans()).Average);
-  Assert.Equal(1, ReviewSummaryOf(Beans()).Count);
+  Assert.Equal(5m, ProductReview.SummaryOf(Beans()).Average);
+  Assert.Equal(1, ProductReview.SummaryOf(Beans()).Count);
   runas (Ines) {
-    var mine = MyReview(Beans());
+    var mine = ProductReview.Mine(Beans());
     Assert.Equal(ReviewState.Hidden, mine.State);
     Assert.Contains("delivery", mine.HiddenReason);                        // she is told why
   }
@@ -193,17 +193,17 @@ void staff_hide_a_review_with_a_reason_and_the_average_counts_published_ones_onl
 
 [Test(Shop)]
 void a_shop_that_publishes_at_once_needs_no_approval_and_can_still_hide_one() {
-  runas (Desk) { SetReviewsGoLiveAtOnce(true); }
+  runas (Desk) { ReviewSettings.SetGoLiveAtOnce(true); }
   MajaBoughtBeans();
   runas (Maja) {
-    var mine = WriteReview(Beans(), 4, "Good", "Solid.");
+    var mine = ProductReview.Write(Beans(), 4, "Good", "Solid.");
     Assert.Equal(ReviewState.Published, mine.State);
   }
-  Assert.Equal(1, PublishedReviews(Beans()).Count);
-  runas (Desk) { HideReview(ProductReview.Single(), "Off topic."); }
+  Assert.Equal(1, ProductReview.PublishedFor(Beans()).Count);
+  runas (Desk) { ProductReview.Single().Hide("Off topic."); }
   runas (Maja) {
-    ReviseReview(MyReview(Beans()), 4, "Good coffee", "On topic now.");       // an edit does not undo the hiding
-    Assert.Equal(ReviewState.Hidden, MyReview(Beans()).State);
+    ProductReview.Mine(Beans()).Revise(4, "Good coffee", "On topic now.");       // an edit does not undo the hiding
+    Assert.Equal(ReviewState.Hidden, ProductReview.Mine(Beans()).State);
   }
 }
 
@@ -214,10 +214,10 @@ void the_products_structured_data_carries_the_published_average() {
   var ines = "";
   runas (Ines) { ines = Order("v-ines", Beans()); }
   Paid(ines);
-  runas (Maja) { WriteReview(Beans(), 5, "Bright", "Jam."); }
-  runas (Ines) { WriteReview(Beans(), 4, "Good", "Solid."); }
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright", "Jam."); }
+  runas (Ines) { ProductReview.Write(Beans(), 4, "Good", "Solid."); }
   Assert.DoesNotContain("AggregateRating", ProductStructuredData(Beans()).ToJson());   // waiting ones do not count
-  runas (Desk) { foreach (var r in ProductReview.ToList()) { ApproveReview(r); } }
+  runas (Desk) { foreach (var r in ProductReview.ToList()) { r.Approve(); } }
   var json = ProductStructuredData(Beans()).ToJson();
   Assert.Contains("\"aggregateRating\"", json);
   Assert.Contains("\"ratingValue\":4.5", json);
@@ -227,9 +227,9 @@ void the_products_structured_data_carries_the_published_average() {
 [Test(Shop)]
 void an_erased_customers_reviews_go_with_them() {
   MajaBoughtBeans();
-  runas (Maja) { WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
+  runas (Maja) { ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast."); }
   runas (Desk) {
-    ApproveReview(ProductReview.Single());
+    ProductReview.Single().Approve();
     var order = Order.Single();                                           // it arrived: nothing left to deliver
     MarkSent(order, "PostNord 1");
     Workflow.Settle(order);
@@ -241,23 +241,23 @@ void an_erased_customers_reviews_go_with_them() {
     Workflow.Settle(ShopErasure.Single());
     Assert.Equal(0, ProductReview.Count());
   }
-  Assert.Equal(0, ReviewSummaryOf(Beans()).Count);
+  Assert.Equal(0, ProductReview.SummaryOf(Beans()).Count);
 }
 
-/// A second review of one product by one customer, written past `WriteReview`'s own check — refused by the table itself.
+/// A second review of one product by one customer, written past `ProductReview.Write`'s own check — refused by the table itself.
 void ASecondReviewByHand() {
   var me = ShopAccount.Single(a => a.Email == "maja@example.test");
   new ProductReview { Product = Beans(), Author = me, Rating = 4, Title = "Again", Text = "Twice.", WrittenAt = DateTime.UtcNow };
   UnitOfWork.Commit();
 }
 
-/// ⭐ ONE REVIEW A CUSTOMER AND PRODUCT IS THE TABLE'S RULE (`[Unique(Product, Author)]`), not only `WriteReview`'s: a write
+/// ⭐ ONE REVIEW A CUSTOMER AND PRODUCT IS THE TABLE'S RULE (`[Unique(Product, Author)]`), not only `ProductReview.Write`'s: a write
 /// that goes around the function is refused too.
 [Test(Shop)]
 void the_table_holds_one_review_a_customer_and_product() {
   MajaBoughtBeans();
   runas (Maja) {
-    WriteReview(Beans(), 5, "Great", "Lovely beans.");
+    ProductReview.Write(Beans(), 5, "Great", "Lovely beans.");
     Assert.Throws<Exception>(() => ASecondReviewByHand());
   }
   runas (Desk) { Assert.Equal(1, ProductReview.Count(r => r.Product == Beans())); }

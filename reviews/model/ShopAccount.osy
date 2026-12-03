@@ -1,0 +1,6 @@
+namespace Osysharp.Shop.Reviews;
+
+using Osysharp.Shop;
+
+/// A customer's reviews, as a list on the shop's own account (an extension member) — what an erasure removes.
+partial entity ShopAccount { [ForeignKey(Author)] ProductReview[] Reviews; }

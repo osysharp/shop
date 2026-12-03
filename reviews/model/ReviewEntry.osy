@@ -1,0 +1,18 @@
+namespace Osysharp.Shop.Reviews;
+
+using Osysharp.Ui;
+
+/// A published review: its stars and title, what it says, who wrote it and when.
+[Composable]
+[AllowAnonymous]
+public component ReviewEntry(ProductReview review) {
+  render {
+    Stack(gap: 2, py: 5, borderTW: 1, border: Colors.Border, label: review.Title) {
+      Text("★★★★★".Substring(0, review.Rating) + "☆☆☆☆☆".Substring(0, 5 - review.Rating), label: $"{review.Rating} out of 5");
+      Text(review.Title, fontFamily: Font.Display, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+      Text(review.Text, lineHeight: "1.6");
+      Text($"{review.ShownAs ?? "A customer"} · {(review.PublishedAt ?? review.WrittenAt).ToString("d MMMM yyyy")}",
+           fontSize: FontSize.Label, color: Colors.TextMuted);
+    }
+  }
+}

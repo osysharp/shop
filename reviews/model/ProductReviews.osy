@@ -1,0 +1,21 @@
+namespace Osysharp.Shop.Reviews;
+
+using Osysharp.Shop;
+using Osysharp.Seo;
+
+/// The add-on, found by the shop: rates a product for its structured data, and forgets an erased customer's reviews.
+public class ProductReviews : IShopAddOn {
+  public string Key() { return "reviews"; }
+
+  /// schema.org `aggregateRating` from the published reviews — none when there are none (a rating of nothing is
+  /// not a rating a search engine may show).
+  public SeoRating? Rating(Product product) {
+    var summary = ProductReview.SummaryOf(product);
+    return summary.Count == 0 ? null : new SeoRating { Value = summary.Average, Count = summary.Count };
+  }
+
+  /// A customer's words are theirs: erased with them.
+  public void CustomerErased(ShopAccount account) {
+    foreach (var r in account.Reviews.ToList()) { r.Delete(); }
+  }
+}

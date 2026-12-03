@@ -2,10 +2,11 @@
 // product, moderated by staff, averaged on the product page and in its search-engine data. The shop finds it: an app's
 // `use` line is all.
 package Osysharp.Shop.Reviews {
-  version     "0.7.0";
-  minPlatform "0.22.0";
+  version     "1.0.0";
+  minPlatform "0.27.1";
   summary     "product reviews for the shop — verified buyers only, moderated by staff, averaged for search engines.";
   model "model/**/*.osy";
+  layout "Osysharp.Shop.Reviews" members;
   use Osysharp.Shop@1;
   // A shop's staff hold the shop's roles in Osysharp.Identity's grants.
   use Osysharp.Identity@0;

@@ -1,0 +1,66 @@
+namespace Osysharp.Shop.Reviews;
+
+using Osysharp.Shop;
+using Osysharp.Ui;
+
+/// The reviews, for staff: every one waiting first, each with Publish and Hide, and whether new ones go live at once.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskReviews() {
+  // The waiting first, then the newest — five hundred; the older ones are the product page's to show.
+  live var reviews = ProductReview.Include(r => r.Product).OrderBy(r => r.State).ThenByDescending(r => r.WrittenAt).Take(500).ToList();
+  bool atOnce = false;
+  ProductReview? hiding = null;
+  string reason = "";
+  string problem = "";
+
+  on mount { atOnce = ReviewSettings.GoLiveAtOnce(); }
+
+  action SetAtOnce() { ReviewSettings.SetGoLiveAtOnce(atOnce); }
+  action Publish(ProductReview r) { r.Approve(); }
+  action AskHide(ProductReview r) { hiding = r; reason = ""; problem = ""; }
+  action CloseHide() { hiding = null; }
+  action Hide() {
+    problem = "";
+    try { hiding!.Hide(reason); hiding = null; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 4) {
+      Switch("Publish new reviews at once", value: atOnce, onToggle: SetAtOnce);
+      Text(atOnce ? "Reviews go up as they are written; hide one if it should not be there."
+                  : "Reviews wait here until you publish them.", fontSize: FontSize.Label, color: Colors.TextMuted);
+      if (reviews.Count == 0) { Text("No reviews yet.", color: Colors.TextMuted); }
+      foreach (var r in reviews) {
+        Row(justify: Justify.Between, align: Align.Start, gap: 4, py: 3, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap,
+            label: $"{r.Product.Name}: {r.Title}") {
+          Stack(gap: 1, basis: "420px", grow: 1) {
+            Text($"{r.Product.Name} · {r.Rating} of 5 · {r.State.Label}", fontSize: FontSize.Label, color: Colors.TextMuted);
+            Strong(r.Title);
+            Text(r.Text);
+            Text($"{r.ShownAs ?? "A customer"} · {r.WrittenAt.ToString("d MMM yyyy")}"
+                 + (r.HiddenReason == null ? "" : $" · hidden: {r.HiddenReason}"),
+                 fontSize: FontSize.Label, color: Colors.TextMuted);
+          }
+          Row(gap: 2) {
+            if (r.State != ReviewState.Published) { Button("Publish", onPress: () => Publish(r), tone: Tone.Primary, size: Size.Sm); }
+            if (r.State != ReviewState.Hidden) { Button("Hide…", onPress: () => AskHide(r), size: Size.Sm); }
+          }
+        }
+      }
+    }
+    if (hiding != null) {
+      Dialog("Hide this review", onDismiss: CloseHide, subtitle: "It comes off the product page. Its author sees why.") {
+        Stack(gap: 4) {
+          Field("Why", value: reason, placeholder: "It is about the delivery, not the coffee");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Not now", onPress: CloseHide);
+            Button("Hide it", onPress: Hide, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

@@ -39,12 +39,12 @@ Product Called(string slug) { return Product.Single(p => p.Slug == slug); }
 void the_average_reads_the_same_however_many_reviews_a_product_has() {
   var tea = Called("tea");
   var beans = Called("beans");
-  ReviewSummaryOf(Called("cake"));   // the first read sets up what every later one reuses — not what this compares
+  ProductReview.SummaryOf(Called("cake"));   // the first read sets up what every later one reuses — not what this compares
   var mark = Cost.Mark();
-  var two = ReviewSummaryOf(tea);
+  var two = ProductReview.SummaryOf(tea);
   var twoRows = Cost.RowsReadSince(mark);
   mark = Cost.Mark();
-  var thirty = ReviewSummaryOf(beans);
+  var thirty = ProductReview.SummaryOf(beans);
   var thirtyRows = Cost.RowsReadSince(mark);
   Log.Information("The average: " + twoRows + " rows read for two reviews, " + thirtyRows + " for thirty");
   Assert.Equal(2, two.Count);
@@ -60,16 +60,16 @@ void the_average_reads_the_same_however_many_reviews_a_product_has() {
 void the_product_page_reads_a_page_of_reviews_however_many_there_are() {
   var cake = Called("cake");
   var beans = Called("beans");
-  PublishedReviews(Called("tea"));
+  ProductReview.PublishedFor(Called("tea"));
   var mark = Cost.Mark();
-  var some = PublishedReviews(cake);
+  var some = ProductReview.PublishedFor(cake);
   var someRows = Cost.RowsReadSince(mark);
   mark = Cost.Mark();
-  var more = PublishedReviews(beans);
+  var more = ProductReview.PublishedFor(beans);
   var moreRows = Cost.RowsReadSince(mark);
   Log.Information("A page of reviews: " + someRows + " rows read of twenty-one, " + moreRows + " of thirty");
   Assert.Equal(20, some.Count);
   Assert.Equal(20, more.Count);
   Assert.Equal(someRows, moreRows);
-  Assert.Equal(30, PublishedReviews(beans, 40).Count);   // …and the rest are there to ask for
+  Assert.Equal(30, ProductReview.PublishedFor(beans, 40).Count);   // …and the rest are there to ask for
 }

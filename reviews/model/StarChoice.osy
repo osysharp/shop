@@ -1,0 +1,15 @@
+namespace Osysharp.Shop.Reviews;
+
+/// One star of the rating a customer is giving — filled up to the one they chose.
+[Composable]
+internal component StarChoice(int stars, bool lit, bool chosen, Action onPress) {
+  variants {
+    base { Px = 1; Py = 1; Cursor = Cursor.Pointer; Bg = "transparent"; BorderW = 0;
+           Focus { OutlineW = 2; OutlineColor = Colors.OnBg; OutlineOffset = "2px"; OutlineStyle = OutlineStyle.Solid; } }
+  }
+  render {
+    Pressable(onClick: onPress, label: stars == 1 ? "1 star" : $"{stars} stars", role: UiRole.Radio, checked: chosen) {
+      Text(lit ? "★" : "☆", fontSize: FontSize.Title, lineHeight: "1");
+    }
+  }
+}

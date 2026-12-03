@@ -1,0 +1,36 @@
+namespace Osysharp.Shop.Reviews;
+
+using Osysharp.Shop;
+
+/// The shop's say over reviews. One row, made the first time the settings page or the desk asks for it; none means
+/// "wait". A SETTINGS SECTION: the settings area lists "Reviews" for the shop's staff and draws its
+/// page at `/settings/reviews` from the fields below — `ReviewSettingsPage`, which an app takes over by name.
+[Settings("Reviews", Route = "/settings/reviews", Group = "Shop", Order = 70, Icon = Icons.Star, Authorize = IsShopStaff,
+          Hint = "Whether a new review waits for staff to read it, or goes up at once.",
+          Description = "What happens to a review a customer writes. Only a customer who paid for the product can write one, and staff can hide any review with a reason its author reads.",
+          Saved = "Reviews saved.")]
+[SettingsGroup("Moderation", "Whether a new review, or a change to one, waits for somebody to read it before it is on the product page.")]
+public entity ReviewSettings {
+  /// New reviews (and edits) go live without staff reading them first. Staff can still hide one. An organisation that
+  /// requires every review to be read first may set it for every shop it runs.
+  [Setting("Publish new reviews at once", Group = "Moderation",
+           Hint = "Off, a review waits in the desk until somebody publishes it. On, it goes up as it is written — hide one if it should not be there.")]
+  [OrgPolicy(OrgPolicyMode.Lock, Name = "Reviews published without moderation")] bool PublishAtOnce = false;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when IsShopStaff;
+  }
+
+  /// Whether the shop publishes reviews without reading them first.
+  [AllowAnonymous]
+  public static bool GoLiveAtOnce() { return ReviewSettings.Any(s => s.PublishAtOnce); }
+
+  /// Staff choose whether reviews wait for them or go live at once.
+  [Authorize(IsShopStaff)]
+  public static void SetGoLiveAtOnce(bool atOnce) {
+    var settings = ReviewSettings.FirstOrDefault();
+    if (settings == null) { new ReviewSettings { PublishAtOnce = atOnce }; }
+    else { settings.PublishAtOnce = atOnce; }
+    UnitOfWork.Commit();
+  }
+}

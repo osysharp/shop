@@ -12,7 +12,7 @@ page and the desk list on a staff page.
   the review's state belongs to its workflow, and publishing is an event only staff may raise.
 - **An edit goes back for reading** — a published review its author changes waits for staff again (unless the shop
   publishes at once). Nobody else can change it.
-- **The average counts published reviews only** — `ReviewSummaryOf(product)`: the average to one decimal and how many.
+- **The average counts published reviews only** — `ProductReview.SummaryOf(product)`: the average to one decimal and how many.
 - **A page at a time** — the product page shows the newest twenty reviews and a "Show more reviews" button for the rest,
   so a product with thousands of reviews opens as fast as one with three.
 - **In the search result** — the product's structured data (`ProductStructuredData`) carries schema.org
@@ -25,7 +25,7 @@ page and the desk list on a staff page.
 // app.osy
 use Osysharp.Shop@1 { egress "api.resend.com"; secret "ResendApiKey"; }
 use Osysharp.Resend@0 { egress "api.resend.com"; }
-use Osysharp.Shop.Reviews@0;
+use Osysharp.Shop.Reviews@1;
 ```
 
 That `use` line is all: the shop finds the add-on (`ProductReviews`) for every product's rating.
@@ -43,14 +43,14 @@ The panel is written in the theme's tokens — `Font.Display` for its heading an
 `Colors.Surface` behind the customer's own review, `Colors.Border` between reviews — so a store's theme dresses it. A
 store that wants its own composition builds it from the same functions.
 
-From code: `WriteReview(product, rating, title, text)`, `ReviseReview(review, rating, title, text)`, `MyReview(product)`,
-`BoughtIt(product)`, `PublishedReviews(product, take = 20)` (newest first), `ReviewSummaryOf(product)`; for staff `ApproveReview(review)`,
-`HideReview(review, reason)`, `SetReviewsGoLiveAtOnce(bool)`.
+From code: `ProductReview.Write(product, rating, title, text)`, `review.Revise(rating, title, text)`, `ProductReview.Mine(product)`,
+`ProductReview.CallerHasBought(product)`, `ProductReview.PublishedFor(product, take = 20)` (newest first), `ProductReview.SummaryOf(product)`; for staff `review.Approve()`,
+`review.Hide(reason)`, `ReviewSettings.SetGoLiveAtOnce(bool)`.
 
 ## How it is built
 
 `ProductReview` is one row per customer and product (`[Unique(Product, Author)]`). Its `security { }` lets a customer
-create only their own review of a product they bought (`HasBought`), and nothing else: its `State` is tracked by
+create only their own review of a product they bought (`ProductReview.HasBought`), and nothing else: its `State` is tracked by
 `ReviewLifecycle` — Waiting, Published, Hidden — whose `Approve` and `Hide` only staff may raise and whose `Revise`
 only the author may. `ProductReviews` is an ordinary `IShopAddOn`, found by the shop: `Rating(product)` answers the aggregate for the
 structured data and `CustomerErased(account)` removes the customer's reviews.
@@ -68,12 +68,12 @@ using Osysharp.Shop;
 void the_average_reads_the_same_however_many_reviews_a_product_has() {
   var tea = Called("tea");
   var beans = Called("beans");
-  ReviewSummaryOf(Called("cake"));   // the first read sets up what every later one reuses — not what this compares
+  ProductReview.SummaryOf(Called("cake"));   // the first read sets up what every later one reuses — not what this compares
   var mark = Cost.Mark();
-  var two = ReviewSummaryOf(tea);
+  var two = ProductReview.SummaryOf(tea);
   var twoRows = Cost.RowsReadSince(mark);
   mark = Cost.Mark();
-  var thirty = ReviewSummaryOf(beans);
+  var thirty = ProductReview.SummaryOf(beans);
   var thirtyRows = Cost.RowsReadSince(mark);
   Log.Information("The average: " + twoRows + " rows read for two reviews, " + thirtyRows + " for thirty");
   Assert.Equal(2, two.Count);
@@ -96,19 +96,19 @@ using Osysharp.Workflow;
 void a_buyer_writes_a_review_that_waits_until_staff_publish_it() {
   MajaBoughtBeans();
   runas (Maja) {
-    var mine = WriteReview(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
+    var mine = ProductReview.Write(Beans(), 5, "Bright and sweet", "Like blackcurrant jam on toast.");
     Assert.Equal(ReviewState.Waiting, mine.State);
     Assert.Equal("Maja B.", mine.ShownAs);                             // signed by the workflow, never typed
-    Assert.Equal("Bright and sweet", MyReview(Beans()).Title);        // she sees her own while it waits
+    Assert.Equal("Bright and sweet", ProductReview.Mine(Beans()).Title);        // she sees her own while it waits
   }
-  Assert.Equal(0, PublishedReviews(Beans()).Count);                  // nobody else does yet
+  Assert.Equal(0, ProductReview.PublishedFor(Beans()).Count);                  // nobody else does yet
   Assert.Equal(0, ProductReview.Count());
-  Assert.Equal(0, ReviewSummaryOf(Beans()).Count);
-  runas (Desk) { ApproveReview(ProductReview.Single()); }
-  var shown = PublishedReviews(Beans());
+  Assert.Equal(0, ProductReview.SummaryOf(Beans()).Count);
+  runas (Desk) { ProductReview.Single().Approve(); }
+  var shown = ProductReview.PublishedFor(Beans());
   Assert.Equal(1, shown.Count);
   Assert.Equal("Like blackcurrant jam on toast.", shown[0].Text);
-  Assert.Equal(5m, ReviewSummaryOf(Beans()).Average);
+  Assert.Equal(5m, ProductReview.SummaryOf(Beans()).Average);
   Assert.NotNull(shown[0].PublishedAt);
 }
 ```

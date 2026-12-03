@@ -1,0 +1,6 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Shop.BankIdAgeCheck.BankIdFailed -> Osysharp.Shop.BankIdAgeCheck.BankIdAgeCheck.FailureMessage
+Osysharp.Shop.BankIdAgeCheck.BankIdWaiting -> Osysharp.Shop.BankIdAgeCheck.BankIdAgeCheck.WaitingMessage
+Osysharp.Shop.BankIdAgeCheck.BirthDateOfPersonalNumber -> Osysharp.Shop.BankIdAgeCheck.BankIdAgeCheck.BirthDateOfPersonalNumber
+Osysharp.Shop.BankIdAgeCheck.LuhnHolds -> Osysharp.Shop.BankIdAgeCheck.BankIdAgeCheck.LuhnHolds

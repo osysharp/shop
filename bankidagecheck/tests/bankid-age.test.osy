@@ -21,37 +21,37 @@ HttpResponse Collected(string status, string hint, string personalNumber) {
 
 [Test]
 void twelve_digits_as_bankid_gives_them_are_a_date() {
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("199001012385", Day(2026, 9, 29)));
-  Assert.Equal(Day(2000, 1, 1), BirthDateOfPersonalNumber("200001019876", Day(2026, 9, 29)));
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("19900101-2385", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("199001012385", Day(2026, 9, 29)));
+  Assert.Equal(Day(2000, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("200001019876", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("19900101-2385", Day(2026, 9, 29)));
 }
 
 [Test]
 void ten_digits_take_their_century_from_the_separator() {
   // `-` under 100 years old; `+` 100 or older. The same six digits, a century apart.
-  Assert.Equal(Day(2012, 12, 12), BirthDateOfPersonalNumber("121212-1212", Day(2026, 9, 29)));
-  Assert.Equal(Day(1912, 12, 12), BirthDateOfPersonalNumber("121212+1212", Day(2026, 9, 29)));
+  Assert.Equal(Day(2012, 12, 12), BankIdAgeCheck.BirthDateOfPersonalNumber("121212-1212", Day(2026, 9, 29)));
+  Assert.Equal(Day(1912, 12, 12), BankIdAgeCheck.BirthDateOfPersonalNumber("121212+1212", Day(2026, 9, 29)));
   // A date later this century than today is last century's.
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("900101-2385", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("900101-2385", Day(2026, 9, 29)));
 }
 
 [Test]
 void a_coordination_number_carries_the_day_plus_sixty() {
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("199001611236", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("199001611236", Day(2026, 9, 29)));
 }
 
 [Test]
 void an_unknown_day_is_the_last_it_could_be_because_a_guess_must_guess_young() {
   // Day 60 in a coordination number: the day is not known. The 30th of April is the youngest the person could be.
-  Assert.Equal(Day(1990, 4, 30), BirthDateOfPersonalNumber("199004601234", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 4, 30), BankIdAgeCheck.BirthDateOfPersonalNumber("199004601234", Day(2026, 9, 29)));
 }
 
 [Test]
 void a_number_that_is_not_one_gives_no_date() {
-  Assert.Null(BirthDateOfPersonalNumber("199001012384", Day(2026, 9, 29)));    // the check digit does not add up
-  Assert.Null(BirthDateOfPersonalNumber("198602301239", Day(2026, 9, 29)));    // the 30th of February
-  Assert.Null(BirthDateOfPersonalNumber("19900101238", Day(2026, 9, 29)));     // eleven digits
-  Assert.Null(BirthDateOfPersonalNumber("", Day(2026, 9, 29)));
+  Assert.Null(BankIdAgeCheck.BirthDateOfPersonalNumber("199001012384", Day(2026, 9, 29)));    // the check digit does not add up
+  Assert.Null(BankIdAgeCheck.BirthDateOfPersonalNumber("198602301239", Day(2026, 9, 29)));    // the 30th of February
+  Assert.Null(BankIdAgeCheck.BirthDateOfPersonalNumber("19900101238", Day(2026, 9, 29)));     // eleven digits
+  Assert.Null(BankIdAgeCheck.BirthDateOfPersonalNumber("", Day(2026, 9, 29)));
 }
 
 // ── the check, against BankID ───────────────────────────────────────────────────────────────────────────────────

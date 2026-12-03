@@ -54,7 +54,7 @@ publishes for it — the [BankId kit](https://osyrin.com/templates/kits/bankid/)
 ## What is kept, and what is not
 
 BankID answers a completed order with the person's **personal identity number** and name. `BankIdAgeCheck.Collect`
-turns the number into a date of birth (`BirthDateOfPersonalNumber`: twelve or ten digits, the `-`/`+` century rule,
+turns the number into a date of birth (`BankIdAgeCheck.BirthDateOfPersonalNumber`: twelve or ten digits, the `-`/`+` century rule,
 the check digit, a coordination number's day + 60, an unknown day read as the youngest the person could be) and hands
 the shop only that date. The shop compares it with the bag's age and keeps **only that the buyer is at least that
 old, when, and by whom** — no number, no name, no date of birth. That is all selling the goods, booking the parcel or
@@ -94,9 +94,9 @@ using Osysharp.Shop.BankIdAgeCheck;
 
 [Test]
 void twelve_digits_as_bankid_gives_them_are_a_date() {
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("199001012385", Day(2026, 9, 29)));
-  Assert.Equal(Day(2000, 1, 1), BirthDateOfPersonalNumber("200001019876", Day(2026, 9, 29)));
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("19900101-2385", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("199001012385", Day(2026, 9, 29)));
+  Assert.Equal(Day(2000, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("200001019876", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("19900101-2385", Day(2026, 9, 29)));
 }
 ```
 
@@ -110,10 +110,10 @@ using Osysharp.Shop.BankIdAgeCheck;
 [Test]
 void ten_digits_take_their_century_from_the_separator() {
   // `-` under 100 years old; `+` 100 or older. The same six digits, a century apart.
-  Assert.Equal(Day(2012, 12, 12), BirthDateOfPersonalNumber("121212-1212", Day(2026, 9, 29)));
-  Assert.Equal(Day(1912, 12, 12), BirthDateOfPersonalNumber("121212+1212", Day(2026, 9, 29)));
+  Assert.Equal(Day(2012, 12, 12), BankIdAgeCheck.BirthDateOfPersonalNumber("121212-1212", Day(2026, 9, 29)));
+  Assert.Equal(Day(1912, 12, 12), BankIdAgeCheck.BirthDateOfPersonalNumber("121212+1212", Day(2026, 9, 29)));
   // A date later this century than today is last century's.
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("900101-2385", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("900101-2385", Day(2026, 9, 29)));
 }
 ```
 
@@ -126,7 +126,7 @@ using Osysharp.Shop.BankIdAgeCheck;
 
 [Test]
 void a_coordination_number_carries_the_day_plus_sixty() {
-  Assert.Equal(Day(1990, 1, 1), BirthDateOfPersonalNumber("199001611236", Day(2026, 9, 29)));
+  Assert.Equal(Day(1990, 1, 1), BankIdAgeCheck.BirthDateOfPersonalNumber("199001611236", Day(2026, 9, 29)));
 }
 ```
 

@@ -1,0 +1,87 @@
+# restructure.plan — Osysharp.Shop.BankIdAgeCheck
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 5 declarations: 4 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 1 stay.
+# names: 2 renamed, 0 need a name, 2 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/grounds-and-grapes  app
+
+## docs — 1 page read, 1 osy sample: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# locales/ar.osy:11: BankIdFailed
+# locales/ar.osy:12: BankIdFailed
+# locales/ar.osy:14: BankIdFailed
+# locales/ar.osy:15: BankIdFailed
+# locales/ar.osy:17: BankIdFailed
+# locales/ar.osy:18: BankIdFailed
+# locales/ar.osy:20: BankIdFailed
+# locales/ar.osy:21: BankIdFailed
+# locales/ar.osy:24: BankIdWaiting
+# locales/ar.osy:25: BankIdWaiting
+# locales/ar.osy:26: BankIdWaiting
+# locales/ar.osy:28: BankIdWaiting
+# locales/ar.osy:29: BankIdWaiting
+# locales/ar.osy:31: BankIdWaiting
+# locales/ar.osy:32: BankIdWaiting
+# locales/ar.osy:7: BankIdFailed
+# locales/ar.osy:8: BankIdFailed
+# locales/ar.osy:9: BankIdFailed
+# locales/sv.osy:11: BankIdFailed
+# locales/sv.osy:12: BankIdFailed
+# locales/sv.osy:14: BankIdFailed
+# locales/sv.osy:15: BankIdFailed
+# locales/sv.osy:17: BankIdFailed
+# locales/sv.osy:18: BankIdFailed
+# locales/sv.osy:20: BankIdFailed
+# locales/sv.osy:21: BankIdFailed
+# locales/sv.osy:24: BankIdWaiting
+# locales/sv.osy:25: BankIdWaiting
+# locales/sv.osy:26: BankIdWaiting
+# locales/sv.osy:28: BankIdWaiting
+# locales/sv.osy:29: BankIdWaiting
+# locales/sv.osy:31: BankIdWaiting
+# locales/sv.osy:32: BankIdWaiting
+# locales/sv.osy:7: BankIdFailed
+# locales/sv.osy:8: BankIdFailed
+# locales/sv.osy:9: BankIdFailed
+
+## homes — name, kind, home, as; why; how many references name it
+BankIdFailed               function  -> BankIdAgeCheck      static              # its users · 1 reference in 1 file
+BankIdWaiting              function  -> BankIdAgeCheck      static              # its users · 1 reference in 1 file
+BirthDateOfPersonalNumber  function  -> BankIdAgeCheck      static              # its users · 13 references in 2 files
+LuhnHolds                  function  -> BankIdAgeCheck      static              # its users · 1 reference in 1 file
+
+## stays
+BankIdAgeCheck             class     # a class with behaviour stays its own type
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+BankIdFailed
+BankIdWaiting
+LuhnHolds
+
+## pins
+private BankIdFailed
+private BankIdWaiting
+private LuhnHolds
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+BankIdFailed               BankIdAgeCheck.BankIdFailed               BankIdAgeCheck.FailureMessage             # needs a name: one word (candidate `Failed`); yours
+BankIdWaiting              BankIdAgeCheck.BankIdWaiting              BankIdAgeCheck.WaitingMessage             # needs a name: one word (candidate `Waiting`); yours
+BirthDateOfPersonalNumber  BankIdAgeCheck.BirthDateOfPersonalNumber  BankIdAgeCheck.BirthDateOfPersonalNumber
+LuhnHolds                  BankIdAgeCheck.LuhnHolds                  BankIdAgeCheck.LuhnHolds

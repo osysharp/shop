@@ -1,0 +1,74 @@
+# restructure.plan — Osysharp.Shop.Looks.Index
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 19 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 19 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+IndexFrame              component -> model/IndexFrame.osy    # from model/frame.osy
+IndexFooterWords        component -> model/IndexFooterWords.osy # from model/frame.osy
+IndexSection            component -> model/IndexSection.osy  # from model/frame.osy
+IndexNotFound           component -> model/IndexNotFound.osy # from model/frame.osy
+IndexFront              component -> model/IndexFront.osy    # from model/front.osy
+IndexHero               component -> model/IndexHero.osy     # from model/front.osy
+IndexEveryPiece         component -> model/IndexEveryPiece.osy # from model/front.osy
+IndexProductRow         component -> model/IndexProductRow.osy # from model/front.osy
+IndexListing            component -> model/IndexListing.osy  # from model/listing.osy
+IndexGrid               component -> model/IndexGrid.osy     # from model/listing.osy
+IndexCard               component -> model/IndexCard.osy     # from model/listing.osy
+IndexSecondPhoto        component -> model/IndexSecondPhoto.osy # from model/listing.osy
+IndexTag                component -> model/IndexTag.osy      # from model/listing.osy
+IndexSectionHead        component -> model/IndexSectionHead.osy # from model/listing.osy
+IndexProductPage        component -> model/IndexProductPage.osy # from model/product.osy
+IndexSizeChip           component -> model/IndexSizeChip.osy # from model/product.osy
+IndexSpecLine           component -> model/IndexSpecLine.osy # from model/product.osy
+IndexGallery            component -> model/IndexGallery.osy  # from model/product.osy
+IndexGalleryPhoto       component -> model/IndexGalleryPhoto.osy # from model/product.osy
+
+## stays
+IndexCard               component # a type of its own
+IndexEveryPiece         component # a type of its own
+IndexFooterWords        component # a type of its own
+IndexFrame              component # a type of its own
+IndexFront              component # a type of its own
+IndexGallery            component # a type of its own
+IndexGalleryPhoto       component # a type of its own
+IndexGrid               component # a type of its own
+IndexHero               component # a type of its own
+IndexListing            component # a type of its own
+IndexNotFound           component # a type of its own
+IndexProductPage        component # a type of its own
+IndexProductRow         component # a type of its own
+IndexSecondPhoto        component # a type of its own
+IndexSection            component # a type of its own
+IndexSectionHead        component # a type of its own
+IndexSizeChip           component # a type of its own
+IndexSpecLine           component # a type of its own
+IndexTag                component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

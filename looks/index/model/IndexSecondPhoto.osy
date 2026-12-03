@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks.Index;
+
+/// The second photograph, laid over the first and shown under the pointer.
+[Composable]
+internal component IndexSecondPhoto(string photo, string alt) {
+  variants { base { Position = Position.Absolute; Inset = "0"; Opacity = 0; Transition = Motion.Fade;
+                    inside IndexCard.Hover { Opacity = 1; } } }
+  render { Box { Image(src: File.Url(photo), alt: alt, w: "100%", h: "100%", objectFit: ObjectFit.Cover); } }
+}

@@ -1,7 +1,3 @@
-// The frame — the kit's CatalogueShell: the whole shelf tree open in a column beside the page, the bag at its
-// foot. The menu, the strip across the top and the words in the footer are the
-// store's to arrange at the page desk; what is written here is what they show until staff do.
-
 namespace Osysharp.Shop.Looks.Index;
 
 using Osysharp.Ui;
@@ -10,6 +6,10 @@ using Osysharp.PageBuilder;
 using Osysharp.Shop;
 using Osysharp.Shop.Looks;
 using Osysharp.Site.Looks;
+
+// The frame — the kit's CatalogueShell: the whole shelf tree open in a column beside the page, the bag at its
+// foot. The menu, the strip across the top and the words in the footer are the
+// store's to arrange at the page desk; what is written here is what they show until staff do.
 
 [Composable]
 component IndexFrame() : ShopFrame {
@@ -61,32 +61,6 @@ component IndexFrame() : ShopFrame {
           }
         }
         Box(px: 6, pb: 6) { ShopPolicyLinks(); }
-      }
-    }
-  }
-}
-
-/// The footer's words, set as the editorial footer sets a blurb — a paragraph a size up, never wider than a column.
-[Composable]
-component IndexFooterWords(string words) : FooterWords {
-  render { Text(words, fontSize: FontSize.Subhead, lineHeight: "1.6", maxW: "420px"); }
-}
-
-/// A page's content column — generous side margins that shrink on a phone.
-component IndexSection() : ShopSection {
-  variants { base { W = "100%"; Px = 5; Laptop { Px = 8; } } }
-  render { Box { Slot; } }
-}
-
-/// Something that is not here.
-component IndexNotFound(string message, string linkLabel = "", string to = "") : NotFound {
-  render {
-    IndexSection {
-      Stack(gap: 3, py: 20) {
-        Text(message, fontSize: FontSize.Hero, fontWeight: FontWeight.Semibold);
-        if (linkLabel != "" && to != "") {
-          Row { Link(href: to, label: linkLabel) { Text(linkLabel + " →", color: Colors.TextSecondary); } }
-        }
       }
     }
   }

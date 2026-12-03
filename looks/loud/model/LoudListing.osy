@@ -1,0 +1,39 @@
+namespace Osysharp.Shop.Looks.Loud;
+
+using Osysharp.Shop;
+using Osysharp.Shop.Looks;
+
+// The listings: a shelf's name at poster size, its sub-shelves as a quiet row of links, and the grid — three across on
+// a wide screen, two on a phone; each piece with its label and price in mono, its second photograph under the pointer.
+
+component LoudListing(string title, string lead, List<Product> products, List<Category> shelves, string current) : ListingPage {
+  render {
+    LoudSection {
+      Stack(gap: 0, pt: 14, pb: 20) {
+        Stack(gap: 3, pb: 8, animation: LoudRiseIn) {
+          Text(title, fontFamily: Font.Display, fontSize: FontSize.Hero, lineHeight: "0.9", textTransform: TextTransform.Uppercase);
+          if (lead != "") { Text(lead, fontSize: FontSize.Lead, color: Colors.TextSecondary, maxW: "560px"); }
+        }
+        Row(gap: 5, wrap: Wrapping.Wrap, pb: 8, borderBW: 1, border: Colors.Border, label: "Shelves") {
+          foreach (var s in shelves) {
+            Link(href: "/shop/" + s.Slug, label: s.Name) {
+              Text(s.Name, fontSize: FontSize.Body, color: s.Slug == current ? Colors.OnBg : Colors.TextMuted, pb: 3);
+            }
+          }
+          Text($"{products.Count} {(products.Count == 1 ? "piece" : "pieces")}", fontSize: FontSize.Label,
+               color: Colors.TextMuted, ml: "auto");
+        }
+        Box(pt: 8) {
+          if (products.Count == 0) {
+            Stack(gap: 3, py: 12) {
+              Text("Nothing here right now.", fontSize: FontSize.Title, fontWeight: FontWeight.Semibold);
+              Slot("empty");
+            }
+          } else {
+            LoudGrid(products);
+          }
+        }
+      }
+    }
+  }
+}

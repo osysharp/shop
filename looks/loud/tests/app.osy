@@ -15,7 +15,7 @@ app LoudLookTests {
   use Osysharp.Blocks;
   use Osysharp.PageBuilder@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.Shop.Looks.Loud@0;
+  use Osysharp.Shop.Looks.Loud@1;
   use Osysharp.Workflow;
   use Osysharp.Ui;
   use Osysharp.Storage;

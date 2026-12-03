@@ -1,0 +1,21 @@
+namespace Osysharp.Shop.Looks.Loud;
+
+using Osysharp.Shop.Looks;
+using Osysharp.Site.Looks;
+
+// The front of Loud: one line and a count, then every piece in the shop, newest first — the catalogue IS the page.
+// It is a region staff arrange — what is written here is how it stands until they do.
+
+[AllowAnonymous]
+component LoudFront() : FrontPage {
+  render {
+    LoudSection {
+      Stack(gap: 0, pt: 10, pb: 16) {
+        Region("front", allow: [Hero, ProductRow, CategoryTiles, PictureWithWords, Quote, SignUp, Banner, PhotoGallery, LoudEveryPiece]) {
+          Hero(title: "One of each", words: "Sixteen finds. When it is gone, it is gone.", button: "", link: "/shop");
+          LoudEveryPiece();
+        }
+      }
+    }
+  }
+}

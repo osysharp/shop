@@ -1,0 +1,74 @@
+# restructure.plan — Osysharp.Shop.Looks.Loud
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 19 declarations: 0 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 19 stay.
+# names: 0 renamed, 0 need a name, 0 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/thrift-store/second-round  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## homes — name, kind, home, as; why; how many references name it
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+LoudFrame               component -> model/LoudFrame.osy     # from model/frame.osy
+LoudFooterWords         component -> model/LoudFooterWords.osy # from model/frame.osy
+LoudSection             component -> model/LoudSection.osy   # from model/frame.osy
+LoudNotFound            component -> model/LoudNotFound.osy  # from model/frame.osy
+LoudFront               component -> model/LoudFront.osy     # from model/front.osy
+LoudHero                component -> model/LoudHero.osy      # from model/front.osy
+LoudEveryPiece          component -> model/LoudEveryPiece.osy # from model/front.osy
+LoudProductRow          component -> model/LoudProductRow.osy # from model/front.osy
+LoudListing             component -> model/LoudListing.osy   # from model/listing.osy
+LoudGrid                component -> model/LoudGrid.osy      # from model/listing.osy
+LoudCard                component -> model/LoudCard.osy      # from model/listing.osy
+LoudSecondPhoto         component -> model/LoudSecondPhoto.osy # from model/listing.osy
+LoudTag                 component -> model/LoudTag.osy       # from model/listing.osy
+LoudSectionHead         component -> model/LoudSectionHead.osy # from model/listing.osy
+LoudProductPage         component -> model/LoudProductPage.osy # from model/product.osy
+LoudSizeChip            component -> model/LoudSizeChip.osy  # from model/product.osy
+LoudSpecLine            component -> model/LoudSpecLine.osy  # from model/product.osy
+LoudGallery             component -> model/LoudGallery.osy   # from model/product.osy
+LoudGalleryPhoto        component -> model/LoudGalleryPhoto.osy # from model/product.osy
+
+## stays
+LoudCard                component # a type of its own
+LoudEveryPiece          component # a type of its own
+LoudFooterWords         component # a type of its own
+LoudFrame               component # a type of its own
+LoudFront               component # a type of its own
+LoudGallery             component # a type of its own
+LoudGalleryPhoto        component # a type of its own
+LoudGrid                component # a type of its own
+LoudHero                component # a type of its own
+LoudListing             component # a type of its own
+LoudNotFound            component # a type of its own
+LoudProductPage         component # a type of its own
+LoudProductRow          component # a type of its own
+LoudSecondPhoto         component # a type of its own
+LoudSection             component # a type of its own
+LoudSectionHead         component # a type of its own
+LoudSizeChip            component # a type of its own
+LoudSpecLine            component # a type of its own
+LoudTag                 component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+
+## pins
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.

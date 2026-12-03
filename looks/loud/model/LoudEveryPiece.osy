@@ -1,0 +1,13 @@
+namespace Osysharp.Shop.Looks.Loud;
+
+using Osysharp.Shop;
+
+/// Every piece in the shop, newest first — the catalogue as the page. Loud's own block.
+[Block("Every piece")]
+[AllowAnonymous]
+component LoudEveryPiece() {
+  // The first two hundred by rank — a page of a catalogue is not the whole of it; the search reaches the rest.
+  live var all = Product.Include(p => p.Images).Include(p => p.Variants)
+    .Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).OrderBy(p => p.Rank).Take(200).ToList();
+  render { Box(pt: 6, label: "Every piece") { LoudGrid(all); } }
+}

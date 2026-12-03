@@ -8,7 +8,7 @@ using Osysharp.Shop;
 using Osysharp.Workflow;
 
 /// Klarna's answer for one of its orders — what a stubbed `GetOrder` reads.
-HttpResponse KlarnaOrder(string reference, long amount, string status) {
+HttpResponse KlarnaOrderAnswer(string reference, long amount, string status) {
   return new HttpResponse { StatusCode = 200,
     Body = "{\"order_id\":\"k-1\",\"status\":\"" + status + "\",\"fraud_status\":\"ACCEPTED\",\"order_amount\":"
       + Convert.ToString(amount) + ",\"merchant_reference1\":\"" + reference + "\"}" };
@@ -40,9 +40,9 @@ void choosing_klarna_sends_the_orders_lines_and_reference_to_klarnas_hosted_page
 void the_return_from_klarna_pays_the_order_klarna_confirms_and_only_that_one() {
   Http.Post.Stub((url, body) => AHostedPage());
   var reference = BuyWith("v-kr", "Chelsea", "38", 1, "klarna");
-  Http.Get.Stub((url, headers) => KlarnaOrder("KT-9999", 19000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer("KT-9999", 19000, "AUTHORIZED"));
   Assert.False(CheckPayment(LinkOf(reference), "klarna-k-1").Paid);          // somebody else's Klarna order
-  Http.Get.Stub((url, headers) => KlarnaOrder(reference, 19000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(reference, 19000, "AUTHORIZED"));
   Assert.True(CheckPayment(LinkOf(reference), "klarna-k-1").Paid);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -57,7 +57,7 @@ void the_return_from_klarna_pays_the_order_klarna_confirms_and_only_that_one() {
 void sending_a_klarna_order_charges_it_and_a_refused_capture_leaves_it_unsent() {
   Http.Post.Stub((url, body) => AHostedPage());
   var reference = BuyWith("v-ks", "Chelsea", "38", 1, "klarna");
-  Http.Get.Stub((url, headers) => KlarnaOrder(reference, 19000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(reference, 19000, "AUTHORIZED"));
   Assert.True(CheckPayment(LinkOf(reference), "klarna-k-1").Paid);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -80,7 +80,7 @@ void sending_a_klarna_order_charges_it_and_a_refused_capture_leaves_it_unsent() 
 void refunding_an_unsent_klarna_order_cancels_it_and_a_sent_one_is_refunded() {
   Http.Post.Stub((url, body) => AHostedPage());
   var unsent = BuyWith("v-k1", "Chelsea", "38", 1, "klarna");
-  Http.Get.Stub((url, headers) => KlarnaOrder(unsent, 19000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(unsent, 19000, "AUTHORIZED"));
   Assert.True(CheckPayment(LinkOf(unsent), "klarna-k-1").Paid);
   var urls = new List<string>();
   Http.Post.Stub((url, body) => { urls.Add(url); return new HttpResponse { StatusCode = 201, Body = "{}" }; });
@@ -95,7 +95,7 @@ void refunding_an_unsent_klarna_order_cancels_it_and_a_sent_one_is_refunded() {
 
   Http.Post.Stub((url, body) => AHostedPage());
   var sent = BuyWith("v-k2", "Loafer", "38", 1, "klarna");
-  Http.Get.Stub((url, headers) => KlarnaOrder(sent, 12000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(sent, 12000, "AUTHORIZED"));
   Assert.True(CheckPayment(LinkOf(sent), "klarna-k-2").Paid);
   Http.Post.Stub((url, body) => { urls.Add(url); return new HttpResponse { StatusCode = 201, Body = "{}" }; });
   runas (Desk) {
@@ -103,7 +103,7 @@ void refunding_an_unsent_klarna_order_cancels_it_and_a_sent_one_is_refunded() {
     Workflow.Settle(b);
     MarkSent(b, "");
     Workflow.Settle(b);
-    Http.Get.Stub((url, headers) => KlarnaOrder(sent, 12000, "CAPTURED"));
+    Http.Get.Stub((url, headers) => KlarnaOrderAnswer(sent, 12000, "CAPTURED"));
     RefundOrder(b, "Damaged", false);
     Workflow.Settle(b);
     Assert.Equal(OrderStatus.Refunded, b.Status);
@@ -116,7 +116,7 @@ void a_returned_line_of_a_klarna_order_is_refunded_for_what_that_line_cost() {
   var reference = "";
   Http.Post.Stub((url, body) => AHostedPage());
   runas (Maja) { reference = BuyWith("v-kret", "Loafer", "38", 2, "klarna"); }
-  Http.Get.Stub((url, headers) => KlarnaOrder(reference, 24000, "AUTHORIZED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(reference, 24000, "AUTHORIZED"));
   Assert.True(CheckPayment(LinkOf(reference), "klarna-k-1").Paid);
   var posted = new List<string>();
   var urls = new List<string>();
@@ -128,7 +128,7 @@ void a_returned_line_of_a_klarna_order_is_refunded_for_what_that_line_cost() {
     Workflow.Settle(order);
   }
   runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too small"); }
-  Http.Get.Stub((url, headers) => KlarnaOrder(reference, 24000, "CAPTURED"));
+  Http.Get.Stub((url, headers) => KlarnaOrderAnswer(reference, 24000, "CAPTURED"));
   runas (Desk) {
     var ret = ReturnRequest.Single();
     ReceiveReturn(ret, true);

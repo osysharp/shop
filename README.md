@@ -96,7 +96,7 @@ app MyShop {
   use Osysharp.UserAccounts@2;
   use Osysharp.Mail@0;
   use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }
-  use Osysharp.Payments.Klarna@0 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
+  use Osysharp.Payments.Klarna@1 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
   use Osysharp.Resend@0 { egress "api.resend.com"; }
   model "model/**/*.osy";
 }
@@ -454,7 +454,7 @@ Z report are a cash register's job.
 - **Add-ons — another kit that prices a basket.** Discount codes (`Osysharp.Shop.Discounts`), subscriptions
   (`.Subscriptions`) and reviews (`.Reviews`) implement `IShopAddOn`: what comes off a basket (`Adjust`), why one may
   not be ordered (`Refuses`), a product's rating, what to forget of an erased customer. **The shop finds every add-on
-  in the app — its `use` line is the whole of installing one** (`use Osysharp.Shop.Discounts@0 { without DiscountCodes; }`
+  in the app — its `use` line is the whole of installing one** (`use Osysharp.Shop.Discounts@1 { without DiscountCodes; }`
   leaves one out). Write your own the same way, in your app or a kit of your own.
 - **A writer of descriptions.** Implement `IProductWriter` (`Name`, `IsOn`, `Write`, `State`, `TurnOn`, `TurnOff`) in
   a kit of your own, and the product editor offers its drafts and the desk's Settings switch it on and off. The shop

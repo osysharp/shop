@@ -19,7 +19,7 @@ app ShopKitTests {
   use Osysharp.Seo@0;
   // Analytics to Plausible under a reserved domain (model/shop.osy): sales are noted for it, and nothing is ever sent.
   use Osysharp.WebAnalytics@0 { egress browser "plausible.io"; }
-  use Osysharp.Payments.Klarna@0 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
+  use Osysharp.Payments.Klarna@1 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
   use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }
   use Osysharp.Resend@0 { egress "api.resend.com"; }
   // The tests stub `Http.Post`/`Http.Get`, and a stub needs the capability named here.

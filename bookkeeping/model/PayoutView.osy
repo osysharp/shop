@@ -1,0 +1,29 @@
+namespace Osysharp.Shop.Bookkeeping;
+
+using Osysharp.Payments;
+using Osysharp.Shop;
+
+/// One payout, reconciled.
+public class PayoutView {
+  /// The provider's label — "Card", "Klarna".
+  public string Provider = "";
+  public string Id = "";
+  public DateTime PaidAt;
+  public string Currency = "";
+  /// Major units.
+  public decimal Net = 0;
+  public decimal Fees = 0;
+  /// What the payout's sales in another currency were booked at, less what they settled at, in the shop's own money —
+  /// positive a loss, negative a gain. 0 when every sale in it was in the shop's own currency.
+  public decimal CurrencyDifference = 0;
+  /// Net and fees in the shop's own money (the same as `Net` and `Fees` for a payout in it), and how a payout in
+  /// another currency was converted — "" otherwise.
+  public decimal NetInShop = 0;
+  public decimal FeesInShop = 0;
+  public string Converted = "";
+  /// The orders its payments belong to, by reference.
+  public List<string> Orders = [];
+  /// Payments in it the shop has no order for — to be looked into.
+  public List<string> Unmatched = [];
+}
+

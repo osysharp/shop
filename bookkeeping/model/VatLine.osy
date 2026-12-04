@@ -1,0 +1,13 @@
+namespace Osysharp.Shop.Bookkeeping;
+
+/// The VAT for one rate over a period: what was sold at it and what was given back, both VAT included.
+public class VatLine {
+  /// Whose VAT — the shop's home country, or the destination's under OSS.
+  public string Country = "";
+  public decimal Percent = 0;
+  public decimal Sales = 0;
+  public decimal Credited = 0;
+  /// Net of credits, VAT included.
+  public decimal Gross = 0;
+  public decimal Vat = 0;
+}

@@ -30,12 +30,12 @@ void an_invoice_on_terms_is_owed_until_it_is_paid() {
     var o = Order.Single(x => x.Reference == reference);
     Workflow.Settle(o);
     Assert.Equal(1000m, o.Total);                                               // 1250 less 20 %
-    var sold = Verifications(Today(), Today()).Single();
+    var sold = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(0m, sold.Postings.Sum(p => p.Amount));
     Assert.Equal(1000m, sold.Postings.Single(p => p.Account == "1510").Amount); // owed, not in the bank
     Assert.False(sold.Postings.Any(p => p.Account == "1930"));
     MarkInvoicePaid(o, "Bank transfer");
-    var days = Verifications(Today(), Today());
+    var days = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     Assert.Equal(2, days.Count);
     var paid = days.Single(d => d.Text.Contains("paid"));
     Assert.Equal(1000m, paid.Postings.Single(p => p.Account == "1930").Amount);

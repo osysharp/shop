@@ -1,0 +1,187 @@
+# restructure.plan — Osysharp.Shop.Bookkeeping
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 38 declarations: 30 given a home (0 as instance members, 0 beside their type), 0 tied, 0 with no home, 8 stay.
+# names: 1 renamed, 0 need a name, 29 keep theirs.
+
+## dependents — 2 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/fashion-store/vall  app
+../../Apps/rust-and-chrome     app
+
+## docs — 1 page read, 1 osy sample: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+# left untouched, does not parse as Osy#: README.md:55
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# README.md:48: Accounts
+
+## homes — name, kind, home, as; why; how many references name it
+Accounts                function  -> BookkeepingAccounts static              # pinned · 7 references in 5 files
+Amount                  function  -> Books               static              # pinned · 25 references in 3 files
+Balance                 function  -> Books               static              # pinned · 3 references in 1 file
+CardOwes                function  -> Books               static              # pinned · 4 references in 1 file
+CardRateOf              function  -> Books               static              # pinned · 4 references in 1 file
+CardShopMoney           function  -> Books               static              # pinned · 4 references in 1 file
+Csv                     function  -> Books               static              # pinned · 5 references in 1 file
+CsvLink                 function  -> Books               static              # pinned · 1 reference in 1 file
+CsvText                 function  -> Books               static              # pinned · 10 references in 6 files
+ForeignCredit           function  -> Books               static              # pinned · 1 reference in 1 file
+ForeignSale             function  -> Books               static              # pinned · 1 reference in 1 file
+InOtherCurrency         function  -> Books               static              # pinned · 5 references in 2 files
+InvoicePaid             function  -> Books               static              # pinned · 1 reference in 1 file
+MoneyAccount            function  -> Books               static              # pinned · 4 references in 1 file
+PayoutVerifications     function  -> Books               static              # pinned · 4 references in 3 files
+Pc8                     function  -> Books               static              # pinned · 2 references in 2 files
+Post                    function  -> Books               static              # pinned · 37 references in 2 files
+Quoted                  function  -> Books               static              # pinned · 3 references in 1 file
+RateOf                  function  -> Books               static              # pinned · 2 references in 1 file
+RateText                function  -> Books               static              # pinned · 2 references in 1 file
+Reconciliation          function  -> Books               static              # pinned · 5 references in 4 files
+ReissuedCard            function  -> Books               static              # pinned · 1 reference in 1 file
+SalesAccount            function  -> Books               static              # pinned · 5 references in 1 file
+SieLink                 function  -> Books               static              # pinned · 2 references in 2 files
+SieText                 function  -> Books               static              # pinned · 11 references in 5 files
+SinglePurposeSales      function  -> Books               static              # pinned · 4 references in 1 file
+VatAccount              function  -> Books               static              # pinned · 4 references in 1 file
+VatLineFor              function  -> Books               static              # pinned · 2 references in 1 file
+VatReport               function  -> Books               static              # pinned · 16 references in 6 files
+Verifications           function  -> Books               static              # pinned · 24 references in 8 files
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+Posting                 class     -> model/Posting.osy              # from model/BookkeepingAccounts.osy
+Verification            class     -> model/Verification.osy         # from model/BookkeepingAccounts.osy
+VatLine                 class     -> model/VatLine.osy              # from model/BookkeepingAccounts.osy
+
+## stays
+BookkeepingAccounts     entity    # a type of its own
+Books                   class     # a class with behaviour stays its own type
+BooksPage               component # a type of its own
+DeskBookkeeping         component # a type of its own
+PayoutView              class     # kept a type of its own: your `keep` line
+Posting                 class     # kept a type of its own: your `keep` line
+VatLine                 class     # kept a type of its own: your `keep` line
+Verification            class     # kept a type of its own: your `keep` line
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+Balance
+CardOwes
+CardRateOf
+CardShopMoney
+Csv
+ForeignCredit
+ForeignSale
+InOtherCurrency
+InvoicePaid
+MoneyAccount
+Post
+Quoted
+RateOf
+RateText
+ReissuedCard
+SalesAccount
+SinglePurposeSales
+VatAccount
+VatLineFor
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+
+## pins
+pin Accounts -> BookkeepingAccounts
+pin Amount -> Books
+pin Balance -> Books
+pin CardOwes -> Books
+pin CardRateOf -> Books
+pin CardShopMoney -> Books
+pin Csv -> Books
+pin CsvLink -> Books
+pin CsvText -> Books
+pin ForeignCredit -> Books
+pin ForeignSale -> Books
+pin InOtherCurrency -> Books
+pin InvoicePaid -> Books
+pin MoneyAccount -> Books
+pin PayoutVerifications -> Books
+pin Pc8 -> Books
+pin Post -> Books
+pin Quoted -> Books
+pin RateOf -> Books
+pin RateText -> Books
+pin Reconciliation -> Books
+pin ReissuedCard -> Books
+pin SalesAccount -> Books
+pin SieLink -> Books
+pin SieText -> Books
+pin SinglePurposeSales -> Books
+pin VatAccount -> Books
+pin VatLineFor -> Books
+pin VatReport -> Books
+pin Verifications -> Books
+keep PayoutView
+keep Posting
+keep VatLine
+keep Verification
+internal Amount
+private Balance
+private CardOwes
+private CardRateOf
+private CardShopMoney
+private Csv
+private ForeignCredit
+private ForeignSale
+private InOtherCurrency
+private InvoicePaid
+private MoneyAccount
+private Post
+private Quoted
+private RateOf
+private RateText
+private ReissuedCard
+private SalesAccount
+private SinglePurposeSales
+private VatAccount
+private VatLineFor
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+Accounts                BookkeepingAccounts.Accounts  BookkeepingAccounts.Current   # yours
+Amount                  Books.Amount                  Books.Amount
+Balance                 Books.Balance                 Books.Balance
+CardOwes                Books.CardOwes                Books.CardOwes
+CardRateOf              Books.CardRateOf              Books.CardRateOf
+CardShopMoney           Books.CardShopMoney           Books.CardShopMoney
+Csv                     Books.Csv                     Books.Csv
+CsvLink                 Books.CsvLink                 Books.CsvLink
+CsvText                 Books.CsvText                 Books.CsvText
+ForeignCredit           Books.ForeignCredit           Books.ForeignCredit
+ForeignSale             Books.ForeignSale             Books.ForeignSale
+InOtherCurrency         Books.InOtherCurrency         Books.InOtherCurrency
+InvoicePaid             Books.InvoicePaid             Books.InvoicePaid
+MoneyAccount            Books.MoneyAccount            Books.MoneyAccount
+PayoutVerifications     Books.PayoutVerifications     Books.PayoutVerifications
+Pc8                     Books.Pc8                     Books.Pc8
+Post                    Books.Post                    Books.Post
+Quoted                  Books.Quoted                  Books.Quoted
+RateOf                  Books.RateOf                  Books.RateOf
+RateText                Books.RateText                Books.RateText
+Reconciliation          Books.Reconciliation          Books.Reconciliation
+ReissuedCard            Books.ReissuedCard            Books.ReissuedCard
+SalesAccount            Books.SalesAccount            Books.SalesAccount
+SieLink                 Books.SieLink                 Books.SieLink
+SieText                 Books.SieText                 Books.SieText
+SinglePurposeSales      Books.SinglePurposeSales      Books.SinglePurposeSales
+VatAccount              Books.VatAccount              Books.VatAccount
+VatLineFor              Books.VatLineFor              Books.VatLineFor
+VatReport               Books.VatReport               Books.VatReport
+Verifications           Books.Verifications           Books.Verifications

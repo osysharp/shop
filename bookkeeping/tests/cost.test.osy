@@ -41,18 +41,18 @@ void Sales(string token, int sales) {
 ///   sizes compare what the read costs, never what was already answered.
 [Test(Books)]
 void the_verifications_read_the_same_however_many_sales_the_period_has() {
-  runas (Desk) { Verifications(Today(), Today()); }   // sets up what every later read reuses — not what this compares
+  runas (Desk) { Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()); }   // sets up what every later read reuses — not what this compares
   Sales("a", 2);
   var two = 0;
   runas (Desk) {
     var mark = Cost.Mark();
-    Verifications(Today(), Today());
+    Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     two = Cost.StatementsSince(mark);
   }
   Sales("b", 4);
   runas (Desk) {
     var mark = Cost.Mark();
-    var day = Verifications(Today(), Today()).Single();
+    var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     var six = Cost.StatementsSince(mark);
     Log.Information("Verifications: " + two + " statements for two sales, " + six + " for six");
     Assert.Equal(0m, day.Postings.Sum(p => p.Amount));   // still balanced
@@ -65,25 +65,25 @@ void the_verifications_read_the_same_however_many_sales_the_period_has() {
 /// the CSV — so what the CSV reuses from the report is the same for two sales and for six.
 [Test(Books)]
 void the_vat_report_and_the_csv_read_the_same_however_many_sales_the_period_has() {
-  runas (Desk) { VatReport(Today(), Today()); CsvText(Today(), Today()); }   // sets up what every later read reuses
+  runas (Desk) { Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()); Osysharp.Shop.Bookkeeping.Books.CsvText(Today(), Today()); }   // sets up what every later read reuses
   Sales("c", 2);
   var vatTwo = 0;
   var csvTwo = 0;
   runas (Desk) {
     var mark = Cost.Mark();
-    VatReport(Today(), Today());
+    Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today());
     vatTwo = Cost.StatementsSince(mark);
     mark = Cost.Mark();
-    CsvText(Today(), Today());
+    Osysharp.Shop.Bookkeeping.Books.CsvText(Today(), Today());
     csvTwo = Cost.StatementsSince(mark);
   }
   Sales("d", 4);
   runas (Desk) {
     var mark = Cost.Mark();
-    var lines = VatReport(Today(), Today());
+    var lines = Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today());
     var vatSix = Cost.StatementsSince(mark);
     mark = Cost.Mark();
-    var csv = CsvText(Today(), Today());
+    var csv = Osysharp.Shop.Bookkeeping.Books.CsvText(Today(), Today());
     var csvSix = Cost.StatementsSince(mark);
     Log.Information("VAT report: " + vatTwo + " / " + vatSix + " statements; CSV: " + csvTwo + " / " + csvSix + ", two sales / six");
     Assert.Equal(3750m, lines.Single(l => l.Percent == 25m).Sales);   // three lamps sold, 1250 each

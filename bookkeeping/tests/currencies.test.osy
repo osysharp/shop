@@ -45,22 +45,22 @@ void a_sale_in_euros_is_booked_in_kronor_at_its_invoices_rate_with_the_rate_name
     Assert.Equal("EUR", order.Currency);
     Assert.Equal(110m, order.Total);
     Assert.Equal(22m, order.Vat);
-    var sale = Verifications(Today(), Today()).Single();
+    var sale = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(0m, sale.Postings.Sum(p => p.Amount));
     // €110 / 0.08833532 = 1,245.26 kr; €88 net = 996.21 kr; €22 VAT = 249.05 kr.
     Assert.Equal(1245.26m, sale.Postings.Single(p => p.Account == "1580").Amount);
     Assert.Equal(-996.21m, sale.Postings.Single(p => p.Account == "3001").Amount);
     Assert.Equal(-249.05m, sale.Postings.Single(p => p.Account == "2611").Amount);
     Assert.Contains($"sale {reference}, EUR 110.00 at 11.3205 SEK/EUR (European Central Bank, ", sale.Text);
-    var sie = SieText(Today(), Today());
+    var sie = Osysharp.Shop.Bookkeeping.Books.SieText(Today(), Today());
     Assert.Contains("#TRANS 3001 {} -996.21", sie);
     Assert.Contains("#TRANS 2611 {} -249.05", sie);
     Assert.Contains("EUR 110.00 at 11.3205 SEK/EUR", sie);
     // The VAT return is in kronor, and so is the CSV — with the currency, the euro amount and the rate beside it.
-    var standard = VatReport(Today(), Today()).Single();
+    var standard = Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()).Single();
     Assert.Equal(1245.26m, standard.Sales);
     Assert.Equal(249.05m, standard.Vat);
-    Assert.Contains(",25.00,1245.26,996.21,249.05,,EUR,110.00,11.3205", CsvText(Today(), Today()));
+    Assert.Contains(",25.00,1245.26,996.21,249.05,,EUR,110.00,11.3205", Osysharp.Shop.Bookkeeping.Books.CsvText(Today(), Today()));
   }
 }
 
@@ -69,16 +69,16 @@ void a_payout_the_provider_converted_books_the_currency_loss_against_the_rate_it
   SellingInEuros();
   var reference = SoldInEuros("v-eur-2", "card");
   runas (Desk) {
-    var payout = Reconciliation(Today(), Today()).Single(p => p.Id == "po_1");
+    var payout = Osysharp.Shop.Bookkeeping.Books.Reconciliation(Today(), Today()).Single(p => p.Id == "po_1");
     Assert.Contains(reference, payout.Orders);
     // Booked at 1,245.26 kr; Stripe-like settled €110 at 11.20: 1,232.00 kr — 13.26 kr less.
     Assert.Equal(13.26m, payout.CurrencyDifference);
-    var booked = PayoutVerifications(Today(), Today()).Single(v => v.Text.Contains("po_1"));
+    var booked = Osysharp.Shop.Bookkeeping.Books.PayoutVerifications(Today(), Today()).Single(v => v.Text.Contains("po_1"));
     Assert.Equal(0m, booked.Postings.Sum(p => p.Amount));
     Assert.Equal(1239.50m, booked.Postings.Single(p => p.Account == "1930").Amount);   // 1,232 + 10 − 2.50
     Assert.Equal(-1255.26m, booked.Postings.Single(p => p.Account == "1580").Amount);  // 1,245.26 + 10: all it held
     Assert.Equal(13.26m, booked.Postings.Single(p => p.Account == "7960").Amount);
-    var sie = SieText(Today(), Today());
+    var sie = Osysharp.Shop.Bookkeeping.Books.SieText(Today(), Today());
     Assert.Contains("#KONTO 7960 \"Valutakursförluster på fordringar och skulder av rörelsekaraktär\"", sie);
     Assert.Contains("#TRANS 7960 {} 13.26", sie);
   }
@@ -89,14 +89,14 @@ void a_payout_in_euros_is_booked_at_the_ecb_rate_of_its_day_and_the_difference_i
   SellingInEuros();
   var reference = SoldInEuros("v-eur-3", "eurocard");
   runas (Desk) {
-    var payout = Reconciliation(Today(), Today()).Single(p => p.Id == "po_eur");
+    var payout = Osysharp.Shop.Bookkeeping.Books.Reconciliation(Today(), Today()).Single(p => p.Id == "po_eur");
     Assert.Equal("EUR", payout.Currency);
     Assert.Contains("EUR at 11.2360 SEK/EUR (European Central Bank, ", payout.Converted);
     // €109 net and €1 fee at tomorrow's 0.089: 1,224.72 kr and 11.24 kr; the sale was booked at 1,245.26 kr.
     Assert.Equal(1224.72m, payout.NetInShop);
     Assert.Equal(11.24m, payout.FeesInShop);
     Assert.Equal(9.30m, payout.CurrencyDifference);
-    var booked = PayoutVerifications(Today(), Today().AddDays(1)).Single(v => v.Text.Contains("po_eur"));
+    var booked = Osysharp.Shop.Bookkeeping.Books.PayoutVerifications(Today(), Today().AddDays(1)).Single(v => v.Text.Contains("po_eur"));
     Assert.Equal(0m, booked.Postings.Sum(p => p.Amount));
     Assert.Equal(1224.72m, booked.Postings.Single(p => p.Account == "1930").Amount);
     Assert.Equal(11.24m, booked.Postings.Single(p => p.Account == "6570").Amount);
@@ -113,13 +113,13 @@ void a_credit_note_in_euros_is_converted_at_its_invoices_rate_so_the_vat_given_b
     var order = Order.Single(o => o.Reference == reference);
     RefundOrder(order, "Scratched", true);
     Workflow.Settle(order);
-    var days = Verifications(Today(), Today());
+    var days = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     var back = days.Single(d => d.Text.Contains("credit note"));
     Assert.Equal(0m, back.Postings.Sum(p => p.Amount));
     Assert.Equal(-1245.26m, back.Postings.Single(p => p.Account == "1580").Amount);
     Assert.Equal(996.21m, back.Postings.Single(p => p.Account == "3001").Amount);
     Assert.Equal(249.05m, back.Postings.Single(p => p.Account == "2611").Amount);
-    var standard = VatReport(Today(), Today()).Single();
+    var standard = Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()).Single();
     Assert.Equal(0m, standard.Vat);
   }
 }
@@ -151,7 +151,7 @@ void a_card_reissued_in_kronor_moves_what_is_owed_and_books_no_sale() {
     Workflow.Settle(card);
     Workflow.Settle(again);
     Assert.Equal(497.54m, again.Amount);                                         // €43.95 / 0.08833532
-    var days = Verifications(Today(), Today());
+    var days = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     var moved = days.Single(d => d.Text.Contains("reissued in SEK"));
     Assert.Contains($"gift card …{card.Last4}, EUR 43.95 sold at 1 EUR = 11.3205 SEK, reissued in SEK as …{again.Last4}", moved.Text);
     Assert.Equal(["2421", "2421"], moved.Postings.Select(p => p.Account).ToList());
@@ -159,8 +159,8 @@ void a_card_reissued_in_kronor_moves_what_is_owed_and_books_no_sale() {
     Assert.Equal(-497.54m, moved.Postings.Single(p => p.Amount < 0).Amount);     // the new one owes the same
     // Nothing earned, given, written off or converted anywhere that day beyond the sale itself.
     Assert.False(days.SelectMany(d => d.Postings).Any(p => p.Account == "3990" || p.Account == "5990" || p.Account == "3960" || p.Account == "7960"));
-    Assert.Empty(VatReport(Today(), Today()));                                   // a multi-purpose card: no VAT
-    var sie = SieText(Today(), Today());
+    Assert.Empty(Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()));                                   // a multi-purpose card: no VAT
+    var sie = Osysharp.Shop.Bookkeeping.Books.SieText(Today(), Today());
     Assert.Contains("#TRANS 2421 {} 497.54", sie);
     Assert.Contains("#TRANS 2421 {} -497.54", sie);
     Assert.Contains($"reissued in SEK as …{again.Last4}", sie);

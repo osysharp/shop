@@ -1,0 +1,32 @@
+# restructure.map — written by `osy restructure --apply`: old key -> new key, one line per moved declaration.
+# Read by the deploy and by repository checks that key by name. Keep it until the deployed move has passed them.
+Osysharp.Shop.Bookkeeping.Accounts -> Osysharp.Shop.Bookkeeping.BookkeepingAccounts.Current
+Osysharp.Shop.Bookkeeping.Amount -> Osysharp.Shop.Bookkeeping.Books.Amount
+Osysharp.Shop.Bookkeeping.Balance -> Osysharp.Shop.Bookkeeping.Books.Balance
+Osysharp.Shop.Bookkeeping.CardOwes -> Osysharp.Shop.Bookkeeping.Books.CardOwes
+Osysharp.Shop.Bookkeeping.CardRateOf -> Osysharp.Shop.Bookkeeping.Books.CardRateOf
+Osysharp.Shop.Bookkeeping.CardShopMoney -> Osysharp.Shop.Bookkeeping.Books.CardShopMoney
+Osysharp.Shop.Bookkeeping.Csv -> Osysharp.Shop.Bookkeeping.Books.Csv
+Osysharp.Shop.Bookkeeping.CsvLink -> Osysharp.Shop.Bookkeeping.Books.CsvLink
+Osysharp.Shop.Bookkeeping.CsvText -> Osysharp.Shop.Bookkeeping.Books.CsvText
+Osysharp.Shop.Bookkeeping.ForeignCredit -> Osysharp.Shop.Bookkeeping.Books.ForeignCredit
+Osysharp.Shop.Bookkeeping.ForeignSale -> Osysharp.Shop.Bookkeeping.Books.ForeignSale
+Osysharp.Shop.Bookkeeping.InOtherCurrency -> Osysharp.Shop.Bookkeeping.Books.InOtherCurrency
+Osysharp.Shop.Bookkeeping.InvoicePaid -> Osysharp.Shop.Bookkeeping.Books.InvoicePaid
+Osysharp.Shop.Bookkeeping.MoneyAccount -> Osysharp.Shop.Bookkeeping.Books.MoneyAccount
+Osysharp.Shop.Bookkeeping.PayoutVerifications -> Osysharp.Shop.Bookkeeping.Books.PayoutVerifications
+Osysharp.Shop.Bookkeeping.Pc8 -> Osysharp.Shop.Bookkeeping.Books.Pc8
+Osysharp.Shop.Bookkeeping.Post -> Osysharp.Shop.Bookkeeping.Books.Post
+Osysharp.Shop.Bookkeeping.Quoted -> Osysharp.Shop.Bookkeeping.Books.Quoted
+Osysharp.Shop.Bookkeeping.RateOf -> Osysharp.Shop.Bookkeeping.Books.RateOf
+Osysharp.Shop.Bookkeeping.RateText -> Osysharp.Shop.Bookkeeping.Books.RateText
+Osysharp.Shop.Bookkeeping.Reconciliation -> Osysharp.Shop.Bookkeeping.Books.Reconciliation
+Osysharp.Shop.Bookkeeping.ReissuedCard -> Osysharp.Shop.Bookkeeping.Books.ReissuedCard
+Osysharp.Shop.Bookkeeping.SalesAccount -> Osysharp.Shop.Bookkeeping.Books.SalesAccount
+Osysharp.Shop.Bookkeeping.SieLink -> Osysharp.Shop.Bookkeeping.Books.SieLink
+Osysharp.Shop.Bookkeeping.SieText -> Osysharp.Shop.Bookkeeping.Books.SieText
+Osysharp.Shop.Bookkeeping.SinglePurposeSales -> Osysharp.Shop.Bookkeeping.Books.SinglePurposeSales
+Osysharp.Shop.Bookkeeping.VatAccount -> Osysharp.Shop.Bookkeeping.Books.VatAccount
+Osysharp.Shop.Bookkeeping.VatLineFor -> Osysharp.Shop.Bookkeeping.Books.VatLineFor
+Osysharp.Shop.Bookkeeping.VatReport -> Osysharp.Shop.Bookkeeping.Books.VatReport
+Osysharp.Shop.Bookkeeping.Verifications -> Osysharp.Shop.Bookkeeping.Books.Verifications

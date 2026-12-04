@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Bookkeeping;
+
+/// A day's postings — balanced, so its amounts add up to zero.
+public class Verification {
+  public DateTime Date;
+  public string Text = "";
+  public List<Posting> Postings = [];
+}

@@ -55,15 +55,16 @@ An add-on to [Osysharp.Shop](https://osyrin.com/templates/kits/shop/): `use` it,
 // app.osy
 use Osysharp.Shop@1 { egress "api.resend.com"; secret "ResendApiKey"; }
 use Osysharp.Resend@0 { egress "api.resend.com"; }
-use Osysharp.Shop.Bookkeeping@0;
+use Osysharp.Shop.Bookkeeping@1;
 ```
 
 That is all: the books are the kit's own page, `/staff/books` (`BooksPage`), standing in the store's staff frame
 (`WorkspaceShell`) and listed in its navigation (`[Nav]`). The panel itself is `DeskBookkeeping()`, for a page of your
 own; the chart of accounts is a section of the store's settings.
 
-From code: `Verifications(from, to)`, `VatReport(from, to)`, `SieText(from, to)` / `SieLink(from, to)`,
-`CsvText(from, to)` / `CsvLink(from, to)` — periods are `DateOnly`, both ends included.
+From code, on `Books`: `Books.Verifications(from, to)`, `Books.VatReport(from, to)`, `Books.Reconciliation(from, to)`,
+`Books.SieText(from, to)` / `Books.SieLink(from, to)`, `Books.CsvText(from, to)` / `Books.CsvLink(from, to)` — periods
+are `DateOnly`, both ends included. The chart of accounts is `BookkeepingAccounts.Current()`.
 
 The books read the shop's invoices and credit notes, never its orders: an order changes, a document does not, so an
 export of a period comes out the same whenever it is made.
@@ -88,7 +89,7 @@ void a_days_sales_are_one_balanced_verification_per_rate() {
       MarkPaid(o, "");
       Workflow.Settle(o);
     }
-    var day = Verifications(Today(), Today()).Single();
+    var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(0m, day.Postings.Sum(p => p.Amount));                          // balanced
     Assert.Equal(1474m, day.Postings.Single(p => p.Account == "1930").Amount);  // paid by hand → the bank
     Assert.Equal(-1000m, day.Postings.Single(p => p.Account == "3001").Amount); // 1250 incl. 25 %
@@ -109,18 +110,18 @@ using Osysharp.Workflow;
 
 [Test(Books)]
 void the_verifications_read_the_same_however_many_sales_the_period_has() {
-  runas (Desk) { Verifications(Today(), Today()); }   // sets up what every later read reuses — not what this compares
+  runas (Desk) { Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()); }   // sets up what every later read reuses — not what this compares
   Sales("a", 2);
   var two = 0;
   runas (Desk) {
     var mark = Cost.Mark();
-    Verifications(Today(), Today());
+    Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     two = Cost.StatementsSince(mark);
   }
   Sales("b", 4);
   runas (Desk) {
     var mark = Cost.Mark();
-    var day = Verifications(Today(), Today()).Single();
+    var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     var six = Cost.StatementsSince(mark);
     Log.Information("Verifications: " + two + " statements for two sales, " + six + " for six");
     Assert.Equal(0m, day.Postings.Sum(p => p.Amount));   // still balanced
@@ -150,7 +151,7 @@ void a_card_on_the_counters_terminal_is_a_sale_that_waits_in_clearing() {
     var o = Order.Single(x => x.Reference == reference);
     Workflow.Settle(o);
     Assert.Equal(OrderStatus.Delivered, o.Status);
-    var sold = Verifications(Today(), Today()).Single();
+    var sold = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(0m, sold.Postings.Sum(p => p.Amount));
     Assert.Equal(o.Total, sold.Postings.Single(p => p.Account == "1580").Amount);   // with the card acquirer
     Assert.False(sold.Postings.Any(p => p.Account == "1930"));                     // not in the bank yet

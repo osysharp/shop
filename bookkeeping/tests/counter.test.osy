@@ -19,7 +19,7 @@ void a_card_on_the_counters_terminal_is_a_sale_that_waits_in_clearing() {
     var o = Order.Single(x => x.Reference == reference);
     Workflow.Settle(o);
     Assert.Equal(OrderStatus.Delivered, o.Status);
-    var sold = Verifications(Today(), Today()).Single();
+    var sold = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(0m, sold.Postings.Sum(p => p.Amount));
     Assert.Equal(o.Total, sold.Postings.Single(p => p.Account == "1580").Amount);   // with the card acquirer
     Assert.False(sold.Postings.Any(p => p.Account == "1930"));                     // not in the bank yet

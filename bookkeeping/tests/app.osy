@@ -3,7 +3,7 @@
 app BookkeepingKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.Shop.Bookkeeping@0;
+  use Osysharp.Shop.Bookkeeping@1;
   use Osysharp.Shop@1 { egress "api.resend.com"; secret "ResendApiKey"; }
   use Osysharp.Resend@0 { egress "api.resend.com"; }
   use Osysharp.Identity@0;

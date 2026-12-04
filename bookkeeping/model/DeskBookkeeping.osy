@@ -19,10 +19,10 @@ public component DeskBookkeeping() {
   string note = "";
 
   on mount { Load(); }
-  // `Accounts()` makes the row with the BAS defaults the first time; the live read above then holds it.
-  action Load() { vat = VatReport(from, to); payouts = Reconciliation(from, to); Accounts(); sie = ""; csv = ""; }
-  action Sie() { sie = SieLink(from, to); }
-  action Csv() { csv = CsvLink(from, to); }
+  // `BookkeepingAccounts.Current()` makes the row with the BAS defaults the first time; the live read above then holds it.
+  action Load() { vat = Books.VatReport(from, to); payouts = Books.Reconciliation(from, to); BookkeepingAccounts.Current(); sie = ""; csv = ""; }
+  action Sie() { sie = Books.SieLink(from, to); }
+  action Csv() { csv = Books.CsvLink(from, to); }
   action SaveAccounts() { UnitOfWork.Commit(); note = "Saved."; }
 
   render {
@@ -47,8 +47,8 @@ public component DeskBookkeeping() {
         foreach (var l in vat) {
           Row(justify: Justify.Between, gap: 3, py: 1, borderTW: 1, border: Colors.Border, label: $"VAT {l.Percent:0.##} %") {
             Text(l.Country == "" ? $"{l.Percent:0.##} %" : $"{l.Country} · {l.Percent:0.##} %");
-            Text($"sold {Amount(l.Sales)} · credited {Amount(l.Credited)}", color: Colors.TextMuted);
-            Strong($"VAT {Amount(l.Vat)}");
+            Text($"sold {Books.Amount(l.Sales)} · credited {Books.Amount(l.Credited)}", color: Colors.TextMuted);
+            Strong($"VAT {Books.Amount(l.Vat)}");
           }
         }
       }
@@ -59,9 +59,9 @@ public component DeskBookkeeping() {
           Stack(gap: 1, py: 1, borderTW: 1, border: Colors.Border, label: $"{p.Provider} {p.Id}") {
             Row(justify: Justify.Between, gap: 3) {
               Text($"{p.Provider} · {p.Id} · {p.PaidAt.ToString("d MMM")}");
-              Strong($"{Amount(p.Net)} {p.Currency}");
+              Strong($"{Books.Amount(p.Net)} {p.Currency}");
             }
-            Text($"fees {Amount(p.Fees)} · {p.Orders.Count} orders: {string.Join(", ", p.Orders)}", color: Colors.TextMuted);
+            Text($"fees {Books.Amount(p.Fees)} · {p.Orders.Count} orders: {string.Join(", ", p.Orders)}", color: Colors.TextMuted);
             if (p.Unmatched.Count > 0) { Text($"Not matched to an order: {string.Join(", ", p.Unmatched)}", color: Colors.Danger); }
           }
         }

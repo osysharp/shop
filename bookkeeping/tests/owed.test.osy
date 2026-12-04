@@ -41,14 +41,14 @@ void a_gift_card_sold_is_owed_not_earned_and_what_it_buys_is_a_sale_with_its_vat
       MarkPaid(o, "");
       Workflow.Settle(o);
       foreach (var c in GiftCard.ToList()) { Workflow.Settle(c); }
-      var day = Verifications(Today(), Today()).Single();
+      var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(0m, day.Postings.Sum(p => p.Amount));
       Assert.Equal(500m, day.Postings.Single(p => p.Account == "1930").Amount);
       Assert.Equal(-500m, day.Postings.Single(p => p.Account == "2421").Amount);   // owed, not a sale
       Assert.False(day.Postings.Any(p => p.Account.StartsWith("30") || p.Account.StartsWith("26")));
-      Assert.Empty(VatReport(Today(), Today()));                                   // nothing for the VAT return
-      Assert.Contains(",voucher,500.00,500.00,0.00,gift card, no VAT", CsvText(Today(), Today()));
-      Assert.Contains("#KONTO 2421 \"Ej inlösta presentkort\"", SieText(Today(), Today()));
+      Assert.Empty(Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()));                                   // nothing for the VAT return
+      Assert.Contains(",voucher,500.00,500.00,0.00,gift card, no VAT", Osysharp.Shop.Bookkeeping.Books.CsvText(Today(), Today()));
+      Assert.Contains("#KONTO 2421 \"Ej inlösta presentkort\"", Osysharp.Shop.Bookkeeping.Books.SieText(Today(), Today()));
     }
     // Spent on a lamp of 1250: 500 of it out of what is owed, 750 in money — and the lamp is a sale with ALL its VAT.
     var code = CardCodeMailedTo("maja@example.test");
@@ -59,13 +59,13 @@ void a_gift_card_sold_is_owed_not_earned_and_what_it_buys_is_a_sale_with_its_vat
       var o = Order.Single(x => x.Reference == lamp);
       MarkPaid(o, "");
       Workflow.Settle(o);
-      var day = Verifications(Today(), Today()).Single();
+      var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(0m, day.Postings.Sum(p => p.Amount));
       Assert.False(day.Postings.Any(p => p.Account == "2421"));                    // sold 500, spent 500: owed nothing now
       Assert.Equal(1250m, day.Postings.Single(p => p.Account == "1930").Amount);   // 500 for the card, 750 for the lamp
       Assert.Equal(-1000m, day.Postings.Single(p => p.Account == "3001").Amount);
       Assert.Equal(-250m, day.Postings.Single(p => p.Account == "2611").Amount);   // VAT on the whole 1250
-      Assert.Equal(250m, VatReport(Today(), Today()).Single().Vat);
+      Assert.Equal(250m, Osysharp.Shop.Bookkeeping.Books.VatReport(Today(), Today()).Single().Vat);
     }
   }
 }
@@ -88,7 +88,7 @@ void what_goes_back_onto_a_card_or_into_credit_is_owed_again_and_what_staff_give
       Workflow.Settle(o);
       RefundOrder(o, "Broken", true);
       Workflow.Settle(o);
-      var day = Verifications(Today(), Today()).Single();
+      var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(0m, day.Postings.Sum(p => p.Amount));
       Assert.Equal(1350m, day.Postings.Single(p => p.Account == "5990").Amount);   // the prize and the credit, given away
       Assert.Equal(-1250m, day.Postings.Single(p => p.Account == "2421").Amount);  // the card holds it again
@@ -109,7 +109,7 @@ void a_card_that_expires_is_written_off_as_income_without_vat() {
     var card = GiftCard.Single();
     Workflow.Settle(card);
     Assert.Equal(GiftCardStatus.Expired, card.Status);
-    var day = Verifications(Today(), Today()).Single();
+    var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Equal(200m, day.Postings.Single(p => p.Account == "2421").Amount);   // owed no longer
     Assert.Equal(-200m, day.Postings.Single(p => p.Account == "3990").Amount);
     Assert.False(day.Postings.Any(p => p.Account.StartsWith("26")));

@@ -30,13 +30,13 @@ void staff_change_the_bank_account_and_it_holds_only_after_save() {
   Assert.Value("Bank", "1930");
   Ui.Fill("Bank", "1940");
   Assert.Visible("Unsaved changes");
-  runas (Desk) { Assert.Equal("1930", Accounts().Bank); }             // nothing is saved before Save
+  runas (Desk) { Assert.Equal("1930", BookkeepingAccounts.Current().Bank); }             // nothing is saved before Save
   Ui.Shot("bookkeeping-settings-wide");
   Ui.Click("Save");
   Assert.Visible("Accounts saved.");
   Assert.Visible("Changed by anna@shop.test", within: "Money");
   Assert.Hidden("Changed by", within: "Sales");
-  runas (Desk) { Assert.Equal("1940", Accounts().Bank); }
+  runas (Desk) { Assert.Equal("1940", BookkeepingAccounts.Current().Bank); }
   Ui.Shot("bookkeeping-settings-saved-wide");
   Ui.Theme("dark");
   Ui.Shot("bookkeeping-settings-saved-wide-dark");
@@ -62,5 +62,5 @@ void a_customer_is_refused_the_chart_of_accounts_page() {
   Ui.SignInAs(Maja);
   Ui.Visit("/settings/bookkeeping");
   Assert.Hidden("Bank");
-  runas (Maja) { Assert.Throws<NotAuthorized>(() => Accounts()); }
+  runas (Maja) { Assert.Throws<NotAuthorized>(() => BookkeepingAccounts.Current()); }
 }

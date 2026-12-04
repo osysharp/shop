@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Bookkeeping;
+
+using Osysharp.Shop;
+
+/// One line of a verification: an account and an amount — debit positive, credit negative.
+public class Posting {
+  public string Account = "";
+  public decimal Amount = 0;
+}

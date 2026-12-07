@@ -6,8 +6,8 @@
 // every page, the front page, the listings, a piece's page, and the hero, product row and shelves staff arrange. It
 // carries NO data and NO logic of its own — a store installs it beside others and staff pick it per version of the site.
 package Osysharp.Shop.Looks.Atelier {
-  version     "1.0.0";
-  minPlatform "0.27.1";
+  version     "1.1.0";
+  minPlatform "0.28.1";
   summary     "a shop look — the gallery wall: white, one light grotesk, full-bleed photographs, hairlines, an oxblood accent.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Looks.Atelier" members;
@@ -16,7 +16,7 @@ package Osysharp.Shop.Looks.Atelier {
   use Osysharp.Storage;
   use Osysharp.Shop@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.PageBuilder@1;
+  use Osysharp.PageBuilder@2;
   // The frame sends a customer to the bag, which is the store's own page.
   appPage "/bag";
   // The producer's test project: a store that wears the look, and the page the look asks it to serve.

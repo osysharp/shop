@@ -4,8 +4,8 @@ Selling on a cadence, for software and for goods alike — an add-on to [Osyshar
 
 - **Plans and add-ons, priced per interval** — every two or four weeks, monthly, yearly. A yearly price below twelve
   monthly ones is how a yearly discount is written: data, not code.
-- **What a plan grants** — features (`feature.ha`) and amounts of a unit (`unit.storage-gb`: 10). `EntitlementsOf`
-  answers what a customer has, limits summed over plans and add-ons; `IsEntitled` answers one key. This is what another
+- **What a plan grants** — features (`feature.ha`) and amounts of a unit (`unit.storage-gb`: 10). `Subscription.EntitlementsOf`
+  answers what a customer has, limits summed over plans and add-ons; `Subscription.IsEntitled` answers one key. This is what another
   system asks to unlock features.
 - **Changes priced to the day** — an upgrade or an add-on mid-period charges the difference for the days left; removing
   one credits them; a downgrade can wait for the renewal instead.
@@ -13,9 +13,9 @@ Selling on a cadence, for software and for goods alike — an add-on to [Osyshar
   downgrade applied), or the subscription ends when it was set to.
 - **A ledger of charges** — renewals and changes, each with what it was for: what an invoice and a payment are made from.
 - **Per currency** — a plan has its price in the shop's own currency and, for a currency the shop SELLS in besides
-  its own (Osysharp.Shop's "Sell in EUR"), a price of its own there (`PlanPrice.Currency`, set with `SchedulePriceIn`
-  or a plan import's `PlanStartingPrice.Currency`); without one, its own price converted at the day's rate and rounded
-  by the currency's rule, as a variant's (`PlanAmountIn`). A subscription is bought in the visit's currency and
+  its own (Osysharp.Shop's "Sell in EUR"), a price of its own there (`PlanPrice.Currency`, set with `PlanPrice.ScheduleIn`
+  or a plan import's `SubscriptionPlan.StartingPrice.Currency`); without one, its own price converted at the day's rate and rounded
+  by the currency's rule, as a variant's (`SubscriptionPlan.AmountIn`). A subscription is bought in the visit's currency and
   RENEWS in it (`Subscription.Currency`): renewal orders, their invoices and books (each at its own invoice's rate),
   the kept card's charge and every price notice are in it. A converted price is fixed when agreed and moves only when
   the shop moves its own price (told first, `SubscriptionItem.NextUnitPrice`); a renewal whose currency is not sold
@@ -37,13 +37,13 @@ subscribers keep it until they change.
 
 ## Paid, shipped and self-served
 
-- **Started at the checkout** — a customer chooses a plan in the shop (`ChooseSubscription`), and its first period is
-  an ordinary order; staff or another system can start one too (`Subscribe`).
+- **Started at the checkout** — a customer chooses a plan in the shop (`SubscriptionSignUp.ChooseSubscription`), and its first period is
+  an ordinary order; staff or another system can start one too (`Subscription.Subscribe`).
 - **Charged to the kept card** — every period and every priced change is placed as an order, so its invoice and books
   are the shop's own, and paid with the card the customer asked the shop to keep. A refused payment is tried again
   every few days; paid, the subscription is active again, and an order that lapses unpaid ends it.
 - **Shipped plans** — a plan that sells goods is a delivery each period, and the customer can change how many.
-- **Self-service** — a customer asks (`AskAboutSubscription`) to cancel at the end of the period, keep renewing,
+- **Self-service** — a customer asks (`Subscription.AskAbout`) to cancel at the end of the period, keep renewing,
   pause, resume, change plan or cadence at renewal, skip the next one, or change the quantity. They never write the
   subscription; the shop applies the ask by its own rules and keeps it with its answer.
 - **Notices to another system** — every period drawn (paid or refused), every start, change, pause and end is posted
@@ -56,11 +56,11 @@ subscribers keep it until they change.
 in its staff navigation like the shop's desk pages — a store writes nothing to have it. It lists every subscription:
 who, which plans, what a period costs in the subscription's own currency, where it stands (Active, Ending, Paused, Past
 due, Cancelled), when the next period starts, what the subscriber last asked, and — for one moving currency — when and
-at what price. Staff act on one from its row: **Pause** and **Resume** (`PauseSubscription`, `ResumeSubscription`),
-**Stop at period end** and **Keep it going** (`CancelSubscription(sub, true)`, `KeepSubscription`), **Stop now**. Above
+at what price. Staff act on one from its row: **Pause** and **Resume** (`Subscription.Pause`, `Subscription.Resume`),
+**Stop at period end** and **Keep it going** (`sub.Cancel(true)`, `Subscription.Keep`), **Stop now**. Above
 the list, **Change a price** schedules a plan's price from a date, in the shop's currency or one it sells in, telling
-its subscribers or keeping them on what they pay (`SchedulePriceIn`). To tailor the page, take it over by name; to
-leave it out, `use Osysharp.Shop.Subscriptions@0 { without SubscriptionsDeskPage; }`; to place the desk on a page of
+its subscribers or keeping them on what they pay (`PlanPrice.ScheduleIn`). To tailor the page, take it over by name; to
+leave it out, `use Osysharp.Shop.Subscriptions@1 { without SubscriptionsDeskPage; }`; to place the desk on a page of
 your own, `SubscriptionsDesk()`.
 
 Plans are priced per interval. Metered usage and prepaid top-ups are not part of the kit.
@@ -79,14 +79,14 @@ void what_a_customer_may_use_reads_the_same_however_many_items_they_hold() {
   runas (Ops) {
     var one = NewCustomer("one@example.test");
     var three = NewCustomer("three@example.test");
-    Subscribe(one, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    Subscribe(three, "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    EntitlementsOf(Customer());   // the first read sets up what every later one reuses — not what this compares
+    Subscription.Subscribe(one, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Subscription.Subscribe(three, "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Subscription.EntitlementsOf(Customer());   // the first read sets up what every later one reuses — not what this compares
     var mark = Cost.Mark();
-    var few = EntitlementsOf(one);
+    var few = Subscription.EntitlementsOf(one);
     var oneCost = Cost.StatementsSince(mark);
     mark = Cost.Mark();
-    var many = EntitlementsOf(three);
+    var many = Subscription.EntitlementsOf(three);
     var threeCost = Cost.StatementsSince(mark);
     Log.Information("EntitlementsOf: " + oneCost + " statements for one item, " + threeCost + " for three");
     Assert.Equal(10, few.Single(e => e.Key == "unit.storage-gb").Limit);
@@ -140,8 +140,8 @@ using Osysharp.Workflow;
 [Test(Catalogue)]
 void a_customer_cannot_pause_anyone_elses_subscription() {
   Subscription? sub = null;
-  runas (Ops) { sub = Subscribe(ShopAccount.Single(s => s.Email == "olle@example.test"), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
-  runas (Maja) { Assert.Throws<Exception>(() => PauseSubscription(sub!)); }
+  runas (Ops) { sub = Subscription.Subscribe(ShopAccount.Single(s => s.Email == "olle@example.test"), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
+  runas (Maja) { Assert.Throws<Exception>(() => sub!.Pause()); }
   // Asked as staff: a call is refused before its body runs when its caller cannot read the row it is handed, and
   // nobody is signed in here (no page was visited).
   runas (Ops) { Assert.Equal(SubscriptionStatus.Active, StatusOf(sub!)); }

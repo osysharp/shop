@@ -1,0 +1,82 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Ui;
+using Osysharp.Shop;
+
+/// The desk itself, for a store that places it on a page of its own.
+[Composable]
+[Authorize(IsShopStaff)]
+public component SubscriptionsDesk() {
+  // The newest two hundred, and how many there are counted over every one.
+  live var subs = Subscription.Include(s => s.Items.Plan).Include(s => s.Customer).Include(s => s.NextPlan)
+    .OrderByDescending(s => s.StartedAt).Take(200).ToList();
+  live var activeCount = Subscription.Count(s => s.Status == SubscriptionStatus.Active);
+  live var pausedCount = Subscription.Count(s => s.Status == SubscriptionStatus.Paused);
+  live var subIds = subs.Select(s => s.Id).ToList();
+  live var asked = SubscriptionRequest.Include(r => r.Subscription).Where(r => subIds.Contains(r.Subscription.Id))
+    .OrderByDescending(r => r.At).ToList();
+  live var shop = ShopSettings.FirstOrDefault();
+  string said = "";
+  bool refused = false;
+
+  action Pause(Subscription sub) { var p = sub.Pause(); refused = p != ""; said = refused ? p : $"{sub.SubscriberName()}: paused."; }
+  action Resume(Subscription sub) { var p = sub.Resume(); refused = p != ""; said = refused ? p : $"{sub.SubscriberName()}: resumed."; }
+  action StopLater(Subscription sub) { sub.Cancel(true); refused = false; said = $"{sub.SubscriberName()}: stops when this period ends."; }
+  action KeepGoing(Subscription sub) { sub.Keep(); refused = false; said = $"{sub.SubscriberName()}: keeps going."; }
+  action StopNow(Subscription sub) { sub.Cancel(false); refused = false; said = $"{sub.SubscriberName()}: stopped."; }
+
+  render {
+    Stack(gap: 5) {
+      SubscriptionPriceChanger();
+      Text($"{activeCount} active, {pausedCount} paused",
+           color: Colors.TextMuted);
+      if (said != "") { Text(said, role: UiRole.Status, color: refused ? Colors.Danger : Colors.TextSecondary); }
+      if (subs.Count == 0) {
+        Text("Nobody has subscribed yet.", color: Colors.TextMuted, py: 6);
+      } else {
+        // Six columns do not fit a phone: the table keeps its width and scrolls sideways there, never crushed.
+        Box(overflowX: Overflow.Auto, w: "100%") {
+          Stack(gap: 0, minW: "960px") {
+            Box(display: Display.Grid, cols: SubscriptionDeskColumns(), gap: 5, pb: 2) {
+              SubscriptionDeskLabel("Customer"); SubscriptionDeskLabel("Plan"); SubscriptionDeskLabel("Standing");
+              SubscriptionDeskLabel("Next period"); SubscriptionDeskLabel("Last ask"); Box(decorative: true) { }
+            }
+            foreach (var sub in subs) {
+              Box(display: Display.Grid, cols: SubscriptionDeskColumns(), gap: 5, py: 4, borderTW: 1, border: Colors.Border,
+                  align: Align.Center, label: sub.Customer.Email) {
+                Stack(gap: 1, minW: "0") {
+                  Text(sub.SubscriberName(), fontWeight: FontWeight.Semibold);
+                  Text(sub.Customer.Email, fontSize: FontSize.Label, color: Colors.TextMuted);
+                }
+                Stack(gap: 1, minW: "0") {
+                  foreach (var item in sub.Items) { Text(item.Plan.Name); }
+                  Text(sub.PriceText(shop), fontSize: FontSize.Label, color: Colors.TextMuted);
+                  if (sub.RenewalWaits != "") { Text(sub.RenewalWaits, fontSize: FontSize.Label, color: Colors.Danger); }
+                  if (sub.MoveText(shop) != "") {
+                    Text(sub.MoveText(shop), fontSize: FontSize.Label, color: Colors.TextSecondary);
+                  }
+                  if (sub.NextPlan != null) { Text("then " + sub.NextPlan.Name, fontSize: FontSize.Label, color: Colors.TextMuted); }
+                }
+                Text(sub.Standing(), fontWeight: FontWeight.Semibold);
+                Text(sub.Status == SubscriptionStatus.Active ? sub.PeriodEnd.ToString("d MMM yyyy") : "", color: Colors.TextSecondary);
+                Text(asked.Where(r => r.Subscription.Id == sub.Id).Select(r => r.Kind.Label + (r.State == RequestState.Refused ? " (refused)" : "")).FirstOrDefault() ?? "",
+                     fontSize: FontSize.Label, color: Colors.TextMuted);
+                Row(gap: 2, wrap: Wrapping.Wrap, justify: Justify.End) {
+                  if (sub.Status == SubscriptionStatus.Active) {
+                    Button("Pause", onPress: () => Pause(sub), size: Size.Sm);
+                    if (sub.CancelAtPeriodEnd) { Button("Keep it going", onPress: () => KeepGoing(sub), size: Size.Sm); }
+                    else { Button("Stop at period end", onPress: () => StopLater(sub), size: Size.Sm); }
+                  }
+                  if (sub.Status == SubscriptionStatus.Paused) { Button("Resume", onPress: () => Resume(sub), size: Size.Sm); }
+                  if (sub.Status != SubscriptionStatus.Cancelled) {
+                    Button("Stop now", onPress: () => StopNow(sub), size: Size.Sm, tone: Tone.Danger);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

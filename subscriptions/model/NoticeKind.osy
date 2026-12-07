@@ -1,0 +1,23 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum NoticeKind {
+  [Label("Started")] Started,
+  /// A new period was drawn and paid.
+  [Label("Renewed")] Renewed,
+  /// A new period could not be drawn — the subscription is past due.
+  [Label("Payment failed")] PaymentFailed,
+  /// What was owed is paid — active again.
+  [Label("Recovered")] Recovered,
+  /// The plan or its add-ons changed.
+  [Label("Changed")] Changed,
+  [Label("Paused")] Paused,
+  [Label("Resumed")] Resumed,
+  [Label("Cancelled")] Cancelled,
+  /// A period passed with nothing ordered or charged — the customer skipped it.
+  [Label("Skipped")] Skipped,
+  /// The plan's price changes from a date — `NewPrice`, `From`.
+  [Label("Price changing")] PriceChanging,
+  /// The shop stopped selling in the subscription's currency: from `From` it renews in `NewCurrency`, at `NewPrice`.
+  [Label("Currency moving")] CurrencyMoving,
+}

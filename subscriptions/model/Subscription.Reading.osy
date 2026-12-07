@@ -1,0 +1,225 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+using Osysharp.Payments;
+
+partial entity Subscription {
+  // What a subscription says and grants: a currency move, the words the desk shows, its entitlements and its notices.
+
+  /// The shop stops selling in `rate`'s currency: every subscription in it that has not ended is told it moves to the
+  /// shop's own currency — each item's price converted at `rate` (that day's) and rounded by the shop's own rule — from its
+  /// first renewal on or after the price notice's lead time. One already moving is left as it is. Answers how many were
+  /// told. The caller commits.
+  [SuppressWarning("cost-unbounded-read")]   // every live subscription in the currency the shop stops selling — each must be told
+  internal static int MoveOutOf(ExchangeRate rate) {
+    var code = rate.Currency;
+    var shop = TheShop();
+    var on = DateTime.UtcNow.AddDays(App.Setting<SubscriptionSetup>().PriceNoticeDays);
+    var told = 0;
+    foreach (var sub in Subscription.Where(s => s.Currency == code && s.Status != SubscriptionStatus.Cancelled && s.MovesOn == null)
+                          .Include(s => s.Items.Plan).Include(s => s.Customer).ToList()) {
+      decimal before = 0m;
+      decimal after = 0m;
+      foreach (var item in sub.Items.ToList()) {
+        var now = sub.PriceBeforeMove(item);
+        // Converted at the day's rate; a rate never fetched (none to convert at) falls back to the plan's own price.
+        item.MovedPrice = rate.PerUnit > 0 ? NicePrice(now / rate.PerUnit, shop.Rounding) : item.Plan.AmountAt(sub.Interval, on);
+        before = before + now * item.Quantity;
+        after = after + item.MovedPrice!.Value * item.Quantity;
+      }
+      sub.MovesOn = on;
+      Mail(sub.Customer.Email, SubscriptionCurrencyMoveMail(sub, code, before, after, rate.PerUnit));
+      sub.Notify(NoticeKind.CurrencyMoving, null, after, on, shop.Currency);
+      told = told + 1;
+    }
+    return told;
+  }
+
+  /// What `item` costs per period in the subscription's currency as it stands — the price this subscriber keeps, else
+  /// the plan's own price there in force today, else the converted price agreed (or the next one, once its day came).
+  internal decimal PriceBeforeMove(SubscriptionItem item) {
+    if (item.KeptPrice != null) { return item.KeptPrice!.Value; }
+    var code = SubscriptionPlan.OwnOrNull(this.Currency);
+    var now = DateTime.UtcNow;
+    if (code != null) {
+      var listed = item.Plan.PriceInForce(this.Interval, now, code);
+      if (listed != null) { return listed.Amount; }
+    }
+    if (item.NextUnitPrice != null && item.NextPriceFrom != null && item.NextPriceFrom!.Value <= now) { return item.NextUnitPrice!.Value; }
+    return item.UnitPrice;
+  }
+
+  /// The day has come: `sub` is in the shop's own currency from this renewal on, each item at its moved price, fixed
+  /// until the shop moves the plan's own. A renewal that waited for the day starts its period today.
+  internal void ApplyCurrencyMove(DateTime now) {
+    this.MovedFrom = this.Currency;
+    this.MovedAt = now;
+    this.Currency = null;
+    this.MovesOn = null;
+    foreach (var item in this.Items.ToList()) {
+      var price = item.MovedPrice ?? item.UnitPrice;
+      item.UnitPrice = price;
+      if (item.KeptPrice != null) { item.KeptPrice = price; }
+      item.PriceFixed = true;
+      item.MovedPrice = null;
+      item.NextUnitPrice = null;
+      item.NextPriceFrom = null;
+    }
+    // The days it waited were the shop's doing — the currency it stopped selling — so they are not charged.
+    if (this.RenewalWaits != "" && this.PeriodEnd < now) { this.PeriodEnd = now; }
+    this.RenewalWaits = "";
+    UnitOfWork.Commit();
+  }
+
+  /// What the desk says of a subscription's currency — "Moves to SEK on 29 October 2026: 153 kr", "Moved from EUR on
+  /// 29 October 2026", or "".
+  public string CurrencyMoveText() {
+    var shop = TheShop();
+    if (this.MovesOn != null) {
+      var after = this.Items.ToList().Sum(i => (i.MovedPrice ?? i.UnitPrice) * i.Quantity);
+      return $"Moves to {shop.Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}: {MoneyIn(after, shop.Currency, shop)}";
+    }
+    if (this.MovedFrom != null && this.MovedAt != null) {
+      return $"Moved from {this.MovedFrom} on {this.MovedAt!.Value.ToString("d MMMM yyyy")}";
+    }
+    return "";
+  }
+
+  // ── what the desk reads while it renders — pure, over the rows it holds, so they run in the browser ─────────────────
+
+  /// Who subscribes — their name, else their address.
+  internal string SubscriberName() {
+    return ShopNameOf(this.Customer);
+  }
+
+  /// Where a subscription stands, in a word or two — "Ending" for one set to stop when its period ends.
+  public string Standing() {
+    if (this.Status == SubscriptionStatus.Active && this.CancelAtPeriodEnd) { return "Ending"; }
+    return this.Status.Label;
+  }
+
+  /// What a period costs and how often, in the subscription's own currency — "€100, every four weeks".
+  internal string PriceText(ShopSettings? shop) {
+    var amount = this.Items.Sum(i => i.UnitPrice * i.Quantity);
+    var money = shop == null ? $"{amount:N0}" : MoneyIn(amount, this.Currency, shop!);
+    return $"{money}, {this.Interval.Label.ToLower()}";
+  }
+
+  /// The subscription's move into the shop's own currency, when the shop stopped selling in its own — "Moves to SEK on 29
+  /// Oct 2026: 153 kr, every four weeks", "Moved from EUR on 29 Oct 2026" — or "".
+  internal string MoveText(ShopSettings? shop) {
+    if (shop == null) { return ""; }
+    // Named locals, so a translator reads `{currency}`, `{day}`, `{price}`, `{interval}` rather than the expressions.
+    if (this.MovesOn != null) {
+      var currency = shop!.Currency;
+      var day = this.MovesOn!.Value.ToString("d MMM yyyy");
+      var price = MoneyIn(this.Items.Sum(i => (i.MovedPrice ?? i.UnitPrice) * i.Quantity), currency, shop!);
+      var interval = this.Interval.Label.ToLower();
+      return $"Moves to {currency} on {day}: {price}, {interval}";
+    }
+    if (this.MovedFrom != null && this.MovedAt != null) {
+      var from = this.MovedFrom!;
+      var day = this.MovedAt!.Value.ToString("d MMM yyyy");
+      return $"Moved from {from} on {day}";
+    }
+    return "";
+  }
+
+  // What a customer HAS, from their active subscriptions — the question another system asks to unlock features.
+
+  /// One thing a customer is entitled to: a feature, or an amount of a unit (the plans' limits added up).
+  public class Entitlement {
+    public string Key = "";
+    /// Null: a feature, on or off. Otherwise how much of the unit.
+    public int? Limit;
+  }
+
+  /// Everything `customer`'s active and past-due subscriptions grant — a feature once, a unit's limits summed over items.
+  [SuppressWarning("cost-unbounded-read")]   // one customer's live subscriptions, and the grants of the plans they hold
+  public static List<Entitlement> EntitlementsOf(ShopAccount customer) {
+    List<Entitlement> all = [];
+    var subs = Subscription.Where(s => s.Customer == customer && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.PastDue))
+      .Include(s => s.Items.Plan).ToList();
+    var items = subs.SelectMany(s => s.Items.ToList()).ToList();
+    if (items.Count == 0) { return all; }
+    // Every plan's grants in one read — not one read per item.
+    var planIds = items.Select(i => i.Plan.Id).Distinct().ToList();
+    var grants = PlanEntitlement.Where(g => planIds.Contains(g.Plan.Id)).ToList();
+    foreach (var item in items) {
+      var plan = item.Plan;
+      foreach (var grant in grants.Where(g => g.Plan.Id == plan.Id).ToList()) {
+        var have = all.FirstOrDefault(e => e.Key == grant.Key);
+        int? amount = grant.Limit == null ? null : grant.Limit.Value * item.Quantity;
+        if (have == null) { all.Add(new Entitlement { Key = grant.Key, Limit = amount }); }
+        else if (have.Limit != null && amount != null) { have.Limit = have.Limit.Value + amount.Value; }
+      }
+    }
+    return all.OrderBy(e => e.Key).ToList();
+  }
+
+  /// Whether `customer` has `key` — a feature, or any amount of a unit.
+  public static bool IsEntitled(ShopAccount customer, string key) { return EntitlementsOf(customer).Any(e => e.Key == key); }
+
+  /// What a notice says: what happened, and the subscription as it stands after it.
+  public class NoticeBody {
+    public string Id = "";
+    public string Event = "";
+    public DateTime At;
+    public string Subscription = "";
+    public string Customer = "";
+    public string Status = "";
+    public string Interval = "";
+    /// The currency every amount here is in (ISO 4217) — the subscription's.
+    public string Currency = "";
+    public DateTime PeriodStart;
+    public DateTime PeriodEnd;
+    public bool CancelAtPeriodEnd = false;
+    public List<string> Plans = [];
+    public List<NoticeEntitlement> Entitlements = [];
+    /// For a period drawn: what it came to, and the order it is.
+    public decimal Amount = 0;
+    public string Order = "";
+    /// For a refusal: the provider's sentence.
+    public string Problem = "";
+    /// For a price change: the new price per period, and from when.
+    public decimal NewPrice = 0;
+    public DateTime? From;
+    /// For a currency move: the currency `NewPrice` is in, from `From` (ISO 4217) — "" otherwise.
+    public string NewCurrency = "";
+  }
+
+  public class NoticeEntitlement {
+    public string Key = "";
+    public int? Limit;
+  }
+
+  /// Records a notice about `sub` — sent at once and retried until taken. Nothing when the app sends none.
+  internal void Notify(NoticeKind kind, SubscriptionCharge? charge, decimal newPrice = 0, DateTime? from = null,
+              string newCurrency = "") {
+    if (App.Setting<SubscriptionSetup>().NoticeUrl == "") { return; }
+    var n = new SubscriptionNotice { Subscription = this, Kind = kind, At = DateTime.UtcNow, Body = "{}" };
+    var body = new NoticeBody {
+      Id = n.Id.ToString(), Event = kind.ToString(), At = n.At, Subscription = this.Id.ToString(), Customer = this.Customer.Email,
+      Status = (kind == NoticeKind.PaymentFailed ? SubscriptionStatus.PastDue
+              : kind == NoticeKind.Paused ? SubscriptionStatus.Paused
+              : kind == NoticeKind.Cancelled ? SubscriptionStatus.Cancelled
+              : kind == NoticeKind.Recovered || kind == NoticeKind.Resumed || kind == NoticeKind.Started ? SubscriptionStatus.Active
+              : this.Status).ToString(),
+      Interval = this.Interval.ToString(), Currency = this.Currency ?? TheShop().Currency, PeriodStart = this.PeriodStart, PeriodEnd = this.PeriodEnd,
+      CancelAtPeriodEnd = this.CancelAtPeriodEnd,
+      Plans = this.Items.ToList().Select(i => i.Plan.Key).ToList(),
+    };
+    foreach (var e in EntitlementsOf(this.Customer)) { body.Entitlements.Add(new NoticeEntitlement { Key = e.Key, Limit = e.Limit }); }
+    body.NewPrice = newPrice;
+    body.From = from;
+    body.NewCurrency = newCurrency;
+    if (charge != null) {
+      body.Amount = charge.Amount;
+      body.Order = charge.Order == null ? "" : charge.Order!.Reference;
+      body.Problem = charge.Problem;
+    }
+    n.Body = JsonSerializer.Serialize(body);
+  }
+
+  /// The end of a period that starts at `start`.
+}

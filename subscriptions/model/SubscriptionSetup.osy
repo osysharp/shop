@@ -1,0 +1,24 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// Telling another system what happened to a subscription: every period drawn (paid or refused), every start, change,
+// pause and end becomes a NOTICE — signed JSON posted to the endpoint the app names, retried until it is taken. The
+// system on the other end (a control plane unlocking features, a CRM) keeps its own state from these alone.
+//
+//     app.Subscriptions = new SubscriptionSetup {
+//       NoticeUrl = "https://control.example.com/hooks/subscriptions",
+//       NoticeSecret = Secret.SubscriptionNoticeSecret,        // osy secret set SubscriptionNoticeSecret
+//     };
+//
+// ⚑ Verify a notice on the receiving side: `X-Osy-Signature: t={unix seconds},v1={hex HMAC-SHA256(secret, "{t}.{body}")}`
+//   — reject a stale `t`, compare in constant time. Delivery is at-least-once: key your handling on `id`.
+
+/// Where the app sends notices. Unset (`NoticeUrl` ""), nothing is sent.
+[AppSetting("Subscriptions")]
+public class SubscriptionSetup {
+  public string NoticeUrl = "";
+  /// The shared secret the receiver checks the signature with — a `Secret.*`, never a literal.
+  public string NoticeSecret = "";
+  /// How long before a higher price applies its subscribers must hear of it — EU consumer law expects notice before
+  /// a price rise, and the chance to cancel first. An organisation's policy may set the least notice its apps give.
+  [OrgPolicy(OrgPolicyMode.Range, Name = "Price rise notice (days)")] public int PriceNoticeDays = 30;
+}

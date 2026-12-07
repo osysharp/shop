@@ -1,0 +1,57 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Ui;
+using Osysharp.Shop;
+
+/// A plan's price from a date — in the shop's own currency or one it sells in. Subscribers who pay in it are told now,
+/// or keep what they pay. A change in the shop's own currency reaches too those in a sold currency where the plan has
+/// no price of its own there.
+[Composable]
+[Authorize(IsShopStaff)]
+internal component SubscriptionPriceChanger() {
+  live var plans = SubscriptionPlan.Where(p => !p.IsAddOn && !p.Retired).OrderBy(p => p.Name).Take(200).ToList();
+  live var sold = ExchangeRate.Where(r => r.Sold).OrderBy(r => r.Currency).Take(200).ToList();
+  live var shop = ShopSettings.FirstOrDefault();
+  string currency = "";
+  SubscriptionPlan? plan = null;
+  BillingInterval interval = BillingInterval.EveryFourWeeks;
+  decimal amount = 0m;
+  DateOnly? from = null;
+  bool keep = false;
+  string said = "";
+  bool refused = false;
+
+  action Schedule() {
+    said = "";
+    if (plan == null || from == null) { refused = true; said = "Choose the plan and the day it starts."; return; }
+    try {
+      var done = PlanPrice.ScheduleIn(plan!.Key, interval, currency == "" ? (shop?.Currency ?? "") : currency, amount,
+                                 from!.Value.ToDateTime(TimeOnly.MinValue), keep);
+      refused = false;
+      said = keep ? $"Scheduled. {done.Kept} subscriber(s) keep what they pay." : $"Scheduled. {done.Told} subscriber(s) told by mail.";
+    }
+    catch (Exception ex) { refused = true; said = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 3, p: 5, borderW: 1, border: Colors.Border, label: "Change a price") {
+      Text("Change a price", fontWeight: FontWeight.Semibold);
+      Row(gap: 3, wrap: Wrapping.Wrap, align: Align.End) {
+        Box(minW: "180px") { Dropdown("Plan", value: plan, options: plans, placeholder: "Choose") { p => Text(p.Name); } }
+        Box(minW: "160px") { Dropdown("How often", value: interval); }
+        if (sold.Count > 0 && shop != null) {
+          Box(w: "120px") {
+            Dropdown("In", value: currency, options: new List<string> { "" }.Concat(sold.Select(r => r.Currency)).ToList()) {
+              c => Text(c == "" ? shop!.Currency : c);
+            }
+          }
+        }
+        Box(w: "130px") { DecimalField("New price", value: amount, min: 0m); }
+        Box(w: "170px") { DatePicker("From", value: from); }
+        Checkbox("Keep subscribers on what they pay", value: keep);
+        Button("Schedule", onPress: Schedule, tone: Tone.Primary);
+      }
+      if (said != "") { Text(said, role: UiRole.Status, color: refused ? Colors.Danger : Colors.TextSecondary); }
+    }
+  }
+}

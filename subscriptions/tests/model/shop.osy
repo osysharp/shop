@@ -21,8 +21,8 @@ app.Apis = [
     Route = "catalogue",
     Auth  = new ApiAuth { ApiKey = true },
     Endpoints = [
-      new Endpoint(UpsertPlan) { Method = HttpMethod.Post, Path = "/plans" },
-      new Endpoint(SchedulePrice) { Method = HttpMethod.Post, Path = "/prices" },
+      new Endpoint(SubscriptionPlan.Define) { Name = "UpsertPlan", Method = HttpMethod.Post, Path = "/plans" },
+      new Endpoint(PlanPrice.Schedule) { Name = "SchedulePrice", Method = HttpMethod.Post, Path = "/prices" },
     ],
   },
 ];

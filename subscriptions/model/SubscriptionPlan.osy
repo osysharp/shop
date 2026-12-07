@@ -1,0 +1,143 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+/// A plan or an add-on. Its `Key` is the contract — stable, what another system and the entitlements refer to.
+public entity SubscriptionPlan {
+  [Required, Unique, MaxLength(80)] string Key;
+  [Required, MaxLength(120), Translatable] string Name;
+  [MaxLength(500), Translatable] string? Description;
+  PlanKind Kind = PlanKind.Entitled;
+  /// Taken on top of a plan (HA, a domain), never alone.
+  bool IsAddOn = false;
+  /// No longer sold; subscribers who have it keep it until they change.
+  bool Retired = false;
+  /// What the plan is sold as on its orders and invoices — for a shipped plan, what each period sends (a refill), for
+  /// an entitled one a variant whose stock is not counted ("Pro plan"). Its product's VAT class is the plan's. Null: the
+  /// plan is charged but places no order.
+  Variant? Sells;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when IsShopStaff;
+  }
+
+  /// The price of `plan` per `interval` now — or the refusal to sell it on that interval.
+  public decimal Amount(BillingInterval interval) {
+    return this.AmountAt(interval, DateTime.UtcNow);
+  }
+
+  /// The price of `plan` per `interval` in force at `at`, in the shop's own currency: the latest row that has started.
+  internal decimal AmountAt(BillingInterval interval, DateTime at) {
+    var price = this.PriceInForce(interval, at, null);
+    if (price == null) { throw new Exception($"{this.Name} is not sold {interval.Label.ToLower()}."); }
+    return price.Amount;
+  }
+
+  /// The price of `plan` per `interval` at `at` in `currency` (null or the shop's own: `SubscriptionPlan.AmountAt`) — the plan's own
+  /// price there, else its own-currency price converted at the day's rate and rounded by the currency's rule. Throws
+  /// when the shop does not sell in `currency` now (not sold, or its rate is out of date).
+  public decimal AmountIn(BillingInterval interval, string? currency, DateTime at) {
+    var code = OwnOrNull(currency);
+    if (code == null) { return this.AmountAt(interval, at); }
+    var listed = this.PriceInForce(interval, at, code);
+    if (listed != null) { return listed.Amount; }
+    var rate = SaleRate(code);
+    if (rate == null) { throw new Exception($"{this.Name} cannot be priced in {code} just now — the shop does not sell in it, or its rate is out of date."); }
+    return NicePrice(this.AmountAt(interval, at) * rate.PerUnit, rate.Rounding);
+  }
+
+  /// Whether `plan` is sold per `interval` — its own price, or one in `currency`.
+  internal bool SoldEvery(BillingInterval interval, string? currency) {
+    var code = OwnOrNull(currency);
+    return PlanPrice.Any(p => p.Plan == this && p.Interval == interval
+                              && (p.Currency == null || p.Currency == "" || p.Currency == code));
+  }
+
+  /// A currency as a plan's prices name it: null for the shop's own (or none), else its code.
+  internal static string? OwnOrNull(string? currency) {
+    if (currency == null || currency.Trim() == "") { return null; }
+    return OwnIn(currency, TheShop().Currency);
+  }
+
+  /// `OwnOrNull` with the shop's own currency already in hand — what a loop asks, so it reads the shop's settings once
+  /// rather than once per row.
+  internal static string? OwnIn(string? currency, string own) {
+    if (currency == null || currency.Trim() == "") { return null; }
+    var code = currency.Trim().ToUpper();
+    return code == own ? null : code;
+  }
+
+  /// The row in force at `at` for `plan` per `interval` in `currency` (null: the shop's own).
+  internal PlanPrice? PriceInForce(BillingInterval interval, DateTime at, string? currency) {
+    var want = currency ?? "";
+    return PlanPrice.Where(p => p.Plan == this && p.Interval == interval).ToList()
+      .Where(p => (p.Currency ?? "") == want && (p.EffectiveFrom == null || p.EffectiveFrom <= at))
+      .OrderByDescending(p => p.EffectiveFrom ?? DateTime.MinValue).FirstOrDefault();
+  }
+
+  /// A plan as another system describes it — what it IS. Prices are set here only for an interval the plan has no price
+  /// for yet; after that they move through `PlanPrice.Schedule`, which owes subscribers notice.
+  public class Input {
+    public string Key = "";
+    public string Name = "";
+    public string? Description;
+    public PlanKind Kind = PlanKind.Entitled;
+    public bool IsAddOn = false;
+    public bool Retired = false;
+    public List<Grant> Grants = [];
+    public List<StartingPrice> Prices = [];
+  }
+
+  public class Grant {
+    public string Key = "";
+    public int? Limit;
+  }
+
+  public class StartingPrice {
+    public BillingInterval Interval;
+    public decimal Amount = 0;
+    /// ISO 4217 — "" (or the shop's own): the plan's own price; a currency the shop SELLS in: its price there.
+    public string Currency = "";
+  }
+
+  /// Creates the plan `input.Key` names, or brings it in line — name, kind, add-on, retired, and exactly the grants
+  /// given. An entitled plan with nothing to sell it as gets its own product (a variant whose stock is not counted), so
+  /// its periods are ordinary orders and invoices. Answers the plan.
+  [Authorize(IsShopStaff)]
+  [SuppressWarning("cost-unbounded-read")]   // one plan's grants, replaced whole
+  public static SubscriptionPlan Define(Input input) {
+    if (input.Key.Trim() == "") { throw new Exception("A plan needs a key."); }
+    if (input.Name.Trim() == "") { throw new Exception("A plan needs a name."); }
+    var plan = SubscriptionPlan.FirstOrDefault(p => p.Key == input.Key);
+    if (plan == null) { plan = new SubscriptionPlan { Key = input.Key, Name = input.Name }; }
+    plan.Name = input.Name;
+    plan.Description = input.Description;
+    plan.Kind = input.Kind;
+    plan.IsAddOn = input.IsAddOn;
+    plan.Retired = input.Retired;
+    var own = TheShop().Currency;
+    if (plan.Sells == null && input.Kind == PlanKind.Entitled) {
+      var first = input.Prices.FirstOrDefault(p => OwnIn(p.Currency, own) == null);
+      var product = new Product { Name = input.Name, Slug = SlugOf("plan-" + input.Key), Price = first == null ? 0m : first.Amount,
+                                  Status = ProductStatus.Draft };
+      plan.Sells = new Variant { Product = product, Unlimited = true };
+    }
+    foreach (var g in PlanEntitlement.Where(e => e.Plan == plan).ToList()) { g.Delete(); }
+    foreach (var g in input.Grants) { new PlanEntitlement { Plan = plan, Key = g.Key, Limit = g.Limit }; }
+    foreach (var p in input.Prices) {
+      var code = OwnIn(p.Currency, own);
+      if (code != null && !ExchangeRate.Any(r => r.Currency == code && r.Sold)) {
+        throw new Exception($"{input.Key}: the shop does not sell in {code} — sell in it first, then give the plan a price there.");
+      }
+      var interval = p.Interval;
+      var priced = code == null
+        ? PlanPrice.Any(x => x.Plan == plan && x.Interval == interval && (x.Currency == null || x.Currency == ""))
+        : PlanPrice.Any(x => x.Plan == plan && x.Interval == interval && x.Currency == code);
+      if (!priced) {
+        new PlanPrice { Plan = plan, Interval = p.Interval, Amount = p.Amount, Currency = code };
+      }
+    }
+    UnitOfWork.Commit();
+    return plan;
+  }
+}

@@ -1,0 +1,30 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+/// The add-on, found by the shop: refuses a guest's checkout of a plan, and moves what was agreed in a currency when the
+/// bag or the shop stops buying in it. What happens to the order is heard as events, below the class.
+public class SubscriptionsAddOn : IShopAddOn {
+  public string Key() { return "subscriptions"; }
+
+  /// A subscription is kept on an account, so a guest cannot check one out.
+  public string Refuses(Basket basket) {
+    if (basket.Bag == null || basket.Customer != null) { return ""; }
+    var bag = basket.Bag!;
+    return SubscriptionSignUp.Any(s => s.Bag == bag && s.State == SignUpState.InBag)
+      ? "Sign in to subscribe — the subscription is kept on your account." : "";
+  }
+
+  /// The bag is in another currency now: each plan chosen into it is agreed again in that currency, by its own workflow
+  /// (the agreed price is the shop's to write, and this runs as the customer who switched).
+  public void BagCurrencyChanged(Bag bag) {
+    foreach (var s in SubscriptionSignUp.Where(x => x.Bag == bag && x.State == SignUpState.InBag).ToList()) {
+      SignUpLife.RaiseReprice(s);
+    }
+  }
+
+  /// The shop stops selling in a currency: every subscription in it is told it moves to the shop's own (CurrencyMoves.osy).
+  public void CurrencyNoLongerSold(ExchangeRate rate) {
+    Subscription.MoveOutOf(rate);
+  }
+}

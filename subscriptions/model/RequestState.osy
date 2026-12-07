@@ -1,0 +1,7 @@
+namespace Osysharp.Shop.Subscriptions;
+
+public enum RequestState {
+  [Label("Waiting")] Waiting,
+  [Label("Done")] Done,
+  [Label("Refused")] Refused,
+}

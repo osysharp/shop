@@ -1,0 +1,353 @@
+# restructure.plan — Osysharp.Shop.Subscriptions
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 94 declarations: 68 given a home (38 as instance members, 4 beside their type), 0 tied, 1 with no home, 25 stay.
+# names: 18 renamed, 0 need a name, 46 keep theirs.
+
+## dependents — 1 project uses the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/grounds-and-grapes  app
+
+## docs — 1 page read, 0 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+README.md
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:13: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:14: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:168: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:169: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:170: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:173: PlaceLines
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:174: PlaceLines
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:178: PlanAmountAt
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:179: PlanAmountAt
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:184: PlanAmountIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:185: PlanAmountIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:190: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:191: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:192: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:195: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:196: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:200: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:204: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:207: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:210: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:211: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:215: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:218: ChangePlan
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:220: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:260: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:261: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:263: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:265: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:267: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:305: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:306: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:307: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:339: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:343: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:347: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:351: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:355: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:368: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:369: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:372: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:375: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:7: AddAddOn
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.Subscriptions.osy:8: AddAddOn
+# ../../Apps/grounds-and-grapes/locales/ar.osy:1048: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.osy:1049: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.osy:1052: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.osy:1056: Subscribe
+# ../../Apps/grounds-and-grapes/locales/ar.osy:1398: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:13: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:14: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:168: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:169: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:170: PauseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:173: PlaceLines
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:174: PlaceLines
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:178: PlanAmountAt
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:179: PlanAmountAt
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:184: PlanAmountIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:185: PlanAmountIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:190: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:191: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:192: ResumeSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:195: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:196: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:200: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:204: SchedulePriceIn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:207: ChooseSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:210: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:211: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:215: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:218: ChangePlan
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:220: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:260: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:261: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:263: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:265: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:267: SubscriptionMoveText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:305: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:306: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:307: SubscriptionStanding
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:339: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:343: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:347: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:351: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:355: SubscriberName
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:368: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:369: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:372: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:375: UpsertPlan
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:7: AddAddOn
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.Subscriptions.osy:8: AddAddOn
+# ../../Apps/grounds-and-grapes/locales/sv.osy:1159: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.osy:1160: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.osy:1163: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.osy:1167: Subscribe
+# ../../Apps/grounds-and-grapes/locales/sv.osy:1509: Subscribe
+# model/Requests.osy:2: ApplyRequest
+# tests/subscriptions.test.osy:524: SchedulePrice
+
+## homes — name, kind, home, as; why; how many references name it
+AddAddOn                      function  -> Subscription        instance (sub)      # first parameter · no references
+AddItem                       function  -> Subscription        instance (sub)      # first parameter · 6 references in 2 files
+ApplyCurrencyMove             function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+ApplyRequest                  function  -> SubscriptionRequest instance (r)        # first parameter · 1 reference in 1 file
+AskAboutSubscription          function  -> Subscription        instance (sub)      # first parameter · 20 references in 3 files
+BindTheSignUps                function  -> SubscriptionSignUp  static              # names it most · used by [On] OrderPlaced
+CancelSubscription            function  -> Subscription        instance (sub)      # first parameter · 3 references in 2 files
+ChangePlan                    function  -> Subscription        instance (sub)      # first parameter · 3 references in 1 file
+ChargeLine                    class     -> Subscription        nested class        # its users · 3 references in 1 file
+ChooseSubscription            function  -> SubscriptionSignUp  static              # returns its type · 12 references in 5 files
+Clip                          function  -> Subscription        static              # its users · 2 references in 1 file
+CurrencyMoveText              function  -> Subscription        instance (sub)      # first parameter · 2 references in 1 file
+CurrencyWait                  function  -> Subscription        instance (sub)      # first parameter · 2 references in 1 file
+Deliver                       function  -> SubscriptionNotice  instance (n)        # first parameter · 1 reference in 1 file
+Entitlement                   class     -> Subscription        nested class        # its users · 3 references in 1 file
+EntitlementsOf                function  -> Subscription        static              # returns its type · 9 references in 4 files
+IsEntitled                    function  -> Subscription        static              # pinned · 7 references in 1 file
+KeepSubscription              function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+KeptCardFor                   function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+LetTheSignUpsGo               function  -> SubscriptionSignUp  static              # names it most · used by [On] OrderCancelled
+MoveSubscriptionsOutOf        function  -> Subscription        static              # names it most · 1 reference in 1 file
+NoticeBody                    class     -> Subscription        nested class        # its users · 7 references in 3 files
+NoticeEntitlement             class     -> Subscription        nested class        # its users · 2 references in 1 file
+Notify                        function  -> Subscription        instance (sub)      # first parameter · 21 references in 5 files
+OwnIn                         function  -> SubscriptionPlan    static              # pinned · 5 references in 2 files
+OwnOrNull                     function  -> SubscriptionPlan    static              # pinned · 10 references in 5 files
+PauseSubscription             function  -> Subscription        instance (sub)      # first parameter · 2 references in 2 files
+PayWithSaved                  function  -> Subscription        instance (sub)      # first parameter · 5 references in 1 file
+PeriodAfter                   function  -> Subscription        static              # pinned · 4 references in 2 files
+PeriodLeft                    function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+PeriodTotal                   function  -> Subscription        instance (sub)      # first parameter · 3 references in 2 files
+PlaceAsOrder                  function  -> Subscription        instance (sub)      # first parameter · 2 references in 1 file
+PlaceLines                    function  -> Subscription        instance (sub)      # first parameter · 2 references in 1 file
+PlanAmount                    function  -> SubscriptionPlan    instance (plan)     # first parameter · 3 references in 1 file
+PlanAmountAt                  function  -> SubscriptionPlan    instance (plan)     # first parameter · 5 references in 3 files
+PlanAmountIn                  function  -> SubscriptionPlan    instance (plan)     # first parameter · 8 references in 3 files
+PlanGrant                     class     -> SubscriptionPlan    nested class        # its users · 4 references in 2 files
+PlanInput                     class     -> SubscriptionPlan    nested class        # its users · 5 references in 3 files
+PlanSoldEvery                 function  -> SubscriptionPlan    instance (plan)     # first parameter · 4 references in 2 files
+PlanStartingPrice             class     -> SubscriptionPlan    nested class        # its users · 6 references in 3 files
+PriceBeforeMove               function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+PriceChange                   class     -> PlanPrice           nested class        # its users · 3 references in 1 file
+PriceInForce                  function  -> SubscriptionPlan    instance (plan)     # first parameter · 5 references in 4 files
+PriceReach                    class     -> PlanPrice           nested class        # its one caller · 3 references in 1 file
+Prorate                       function  -> Subscription        instance (sub)      # first parameter · 3 references in 1 file
+PutPlanInBag                  function  -> SubscriptionSignUp  instance (s)        # first parameter · 1 reference in 1 file
+RemoveAddOn                   function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+RemoveLine                    function  -> SubscriptionSignUp  static              # its users · 1 reference in 1 file
+RenewIfDue                    function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+RenewalPrice                  function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+RepriceSignUp                 function  -> SubscriptionSignUp  instance (s)        # first parameter · 1 reference in 1 file
+ResumeSubscription            function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+RetryDays                     function  -> Subscription        static              # its users · 1 reference in 1 file
+SchedulePrice                 function  -> PlanPrice           static              # returns its type · 12 references in 4 files; used by new Endpoint(SchedulePrice)
+SchedulePriceIn               function  -> PlanPrice           static              # returns its type · 3 references in 3 files
+SettleIfOwed                  function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+StartFromOrder                function  -> SubscriptionSignUp  instance (s)        # first parameter · 1 reference in 1 file
+StartWhatWasPaidFor           function  -> SubscriptionSignUp  static              # pinned · used by [On] OrderPaid
+Subscribe                     function  -> Subscription        static              # returns its type · 36 references in 6 files
+SubscriberName                function  -> Subscription        instance (sub)      # first parameter · 6 references in 1 file
+SubscriptionMoveText          function  -> Subscription        instance (sub)      # first parameter · 2 references in 1 file
+SubscriptionPriceText         function  -> Subscription        instance (sub)      # first parameter · 1 reference in 1 file
+SubscriptionStanding          function  -> Subscription        instance (sub)      # first parameter · 2 references in 2 files
+UpsertPlan                    function  -> SubscriptionPlan    static              # returns its type · 6 references in 3 files; used by new Endpoint(UpsertPlan)
+
+## beside — a workflow stays its own type, in its tracked entity's file
+NoticeLife                    workflow  -> SubscriptionNotice  # it tracks SubscriptionNotice; a workflow stays its own type
+RequestLife                   workflow  -> SubscriptionRequest # it tracks SubscriptionRequest; a workflow stays its own type
+SignUpLife                    workflow  -> SubscriptionSignUp  # it tracks SubscriptionSignUp; a workflow stays its own type
+SubscriptionLife              workflow  -> Subscription        # it tracks Subscription; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+SubscriptionCurrencyMoveMail  component -> model/SubscriptionCurrencyMoveMail.osy # from model/CurrencyMoves.osy
+SubscriptionsDeskPage         component -> model/SubscriptionsDeskPage.osy # from model/Desk.osy
+SubscriptionsDesk             component -> model/SubscriptionsDesk.osy # from model/Desk.osy
+SubscriptionPriceChanger      component -> model/SubscriptionPriceChanger.osy # from model/Desk.osy
+SubscriptionDeskColumns       function  -> model/SubscriptionDeskColumns.osy # from model/Desk.osy
+SubscriptionDeskLabel         component -> model/SubscriptionDeskLabel.osy # from model/Desk.osy
+SubscriptionSetup             class     -> model/SubscriptionSetup.osy # from model/Notices.osy
+NoticeKind                    enum      -> model/NoticeKind.osy     # from model/Notices.osy
+NoticeState                   enum      -> model/NoticeState.osy    # from model/Notices.osy
+SubscriptionNotice            entity    -> model/SubscriptionNotice.osy # from model/Notices.osy
+NoticeLife                    workflow  -> model/SubscriptionNotice.osy # from model/Notices.osy
+BillingInterval               enum      -> model/BillingInterval.osy # from model/Plans.osy
+PlanKind                      enum      -> model/PlanKind.osy       # from model/Plans.osy
+SubscriptionPlan              entity    -> model/SubscriptionPlan.osy # from model/Plans.osy
+PlanPrice                     entity    -> model/PlanPrice.osy      # from model/Plans.osy
+PlanEntitlement               entity    -> model/PlanEntitlement.osy # from model/Plans.osy
+RequestKind                   enum      -> model/RequestKind.osy    # from model/Requests.osy
+RequestState                  enum      -> model/RequestState.osy   # from model/Requests.osy
+SubscriptionRequest           entity    -> model/SubscriptionRequest.osy # from model/Requests.osy
+RequestLife                   workflow  -> model/SubscriptionRequest.osy # from model/Requests.osy
+SignUpState                   enum      -> model/SignUpState.osy    # from model/SignUp.osy
+SubscriptionSignUp            entity    -> model/SubscriptionSignUp.osy # from model/SignUp.osy
+SubscriptionsAddOn            class     -> model/SubscriptionsAddOn.osy # from model/SignUp.osy
+SignUpLife                    workflow  -> model/SubscriptionSignUp.osy # from model/SignUp.osy
+SubscriptionStatus            enum      -> model/SubscriptionStatus.osy # from model/Subscriptions.osy
+ChargeKind                    enum      -> model/ChargeKind.osy     # from model/Subscriptions.osy
+Subscription                  entity    -> model/Subscription.osy   # from model/Subscriptions.osy
+SubscriptionItem              entity    -> model/SubscriptionItem.osy # from model/Subscriptions.osy
+SubscriptionCharge            entity    -> model/SubscriptionCharge.osy # from model/Subscriptions.osy
+SubscriptionLife              workflow  -> model/Subscription.osy   # from model/Subscriptions.osy
+
+## stays
+BillingInterval               enum      # an enum keeps its name and place (it may type a stored field)
+ChargeKind                    enum      # an enum keeps its name and place (it may type a stored field)
+NoticeKind                    enum      # an enum keeps its name and place (it may type a stored field)
+NoticeState                   enum      # an enum keeps its name and place (it may type a stored field)
+PlanEntitlement               entity    # a type of its own
+PlanKind                      enum      # an enum keeps its name and place (it may type a stored field)
+PlanPrice                     entity    # a type of its own
+RequestKind                   enum      # an enum keeps its name and place (it may type a stored field)
+RequestState                  enum      # an enum keeps its name and place (it may type a stored field)
+SignUpState                   enum      # an enum keeps its name and place (it may type a stored field)
+Subscription                  entity    # a type of its own
+SubscriptionCharge            entity    # a type of its own
+SubscriptionCurrencyMoveMail  component # a type of its own
+SubscriptionDeskLabel         component # a type of its own
+SubscriptionItem              entity    # a type of its own
+SubscriptionNotice            entity    # a type of its own
+SubscriptionPlan              entity    # a type of its own
+SubscriptionPriceChanger      component # a type of its own
+SubscriptionRequest           entity    # a type of its own
+SubscriptionSetup             class     # its full name is a stored key — `Osysharp.Shop.Subscriptions.SubscriptionSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+SubscriptionSignUp            entity    # a type of its own
+SubscriptionStatus            enum      # an enum keeps its name and place (it may type a stored field)
+SubscriptionsAddOn            class     # a class with behaviour stays its own type
+SubscriptionsDesk             component # a type of its own
+SubscriptionsDeskPage         component # a type of its own
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+SubscriptionDeskColumns       function  # 2 references in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads or a caller passes null, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ApplyCurrencyMove
+ApplyRequest
+Clip
+CurrencyWait
+Deliver
+KeptCardFor
+PeriodLeft
+PlaceAsOrder
+PlaceLines
+PriceBeforeMove
+Prorate
+PutPlanInBag
+RemoveLine
+RenewIfDue
+RenewalPrice
+RepriceSignUp
+RetryDays
+SettleIfOwed
+StartFromOrder
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+SubscriptionDeskLabel         # drawn only by SubscriptionsDesk
+
+## pins
+pin IsEntitled -> Subscription
+pin OwnIn -> SubscriptionPlan
+pin OwnOrNull -> SubscriptionPlan
+pin PeriodAfter -> Subscription
+pin StartWhatWasPaidFor -> SubscriptionSignUp
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AddAddOn                      sub.AddAddOn                            sub.AddAddOn
+AddItem                       sub.AddItem                             sub.AddItem
+ApplyCurrencyMove             sub.ApplyCurrencyMove                   sub.ApplyCurrencyMove
+ApplyRequest                  r.ApplyRequest                          r.ApplyRequest
+AskAboutSubscription          sub.AskAbout                            sub.AskAbout
+BindTheSignUps                SubscriptionSignUp.BindTheSignUps       SubscriptionSignUp.BindTheSignUps
+CancelSubscription            sub.CancelSubscription                  sub.Cancel                              # needs a name: one word (candidate `Cancel`); yours
+ChangePlan                    sub.ChangePlan                          sub.ChangePlan
+ChargeLine                    Subscription.ChargeLine                 Subscription.ChargeLine
+ChooseSubscription            SubscriptionSignUp.ChooseSubscription   SubscriptionSignUp.ChooseSubscription
+Clip                          Subscription.Clip                       Subscription.Clip
+CurrencyMoveText              sub.CurrencyMoveText                    sub.CurrencyMoveText
+CurrencyWait                  sub.CurrencyWait                        sub.CurrencyWait
+Deliver                       n.Deliver                               n.Deliver
+Entitlement                   Subscription.Entitlement                Subscription.Entitlement
+EntitlementsOf                Subscription.EntitlementsOf             Subscription.EntitlementsOf
+IsEntitled                    Subscription.IsEntitled                 Subscription.IsEntitled
+KeepSubscription              sub.KeepSubscription                    sub.Keep                                # needs a name: one word (candidate `Keep`); yours
+KeptCardFor                   sub.KeptCardFor                         sub.KeptCardFor
+LetTheSignUpsGo               SubscriptionSignUp.LetTheSignUpsGo      SubscriptionSignUp.LetTheSignUpsGo
+MoveSubscriptionsOutOf        Subscription.MoveOutOf                  Subscription.MoveOutOf
+NoticeBody                    Subscription.NoticeBody                 Subscription.NoticeBody
+NoticeEntitlement             Subscription.NoticeEntitlement          Subscription.NoticeEntitlement
+Notify                        sub.Notify                              sub.Notify
+OwnIn                         SubscriptionPlan.OwnIn                  SubscriptionPlan.OwnIn
+OwnOrNull                     SubscriptionPlan.OwnOrNull              SubscriptionPlan.OwnOrNull
+PauseSubscription             sub.PauseSubscription                   sub.Pause                               # needs a name: one word (candidate `Pause`); yours
+PayWithSaved                  sub.PayWithSaved                        sub.PayWithSaved
+PeriodAfter                   Subscription.PeriodAfter                Subscription.PeriodAfter
+PeriodLeft                    sub.PeriodLeft                          sub.PeriodLeft
+PeriodTotal                   sub.PeriodTotal                         sub.PeriodTotal
+PlaceAsOrder                  sub.PlaceAsOrder                        sub.PlaceAsOrder
+PlaceLines                    sub.PlaceLines                          sub.PlaceLines
+PlanAmount                    plan.PlanAmount                         plan.Amount                             # needs a name: one word (candidate `Amount`); yours
+PlanAmountAt                  plan.AmountAt                           plan.AmountAt
+PlanAmountIn                  plan.AmountIn                           plan.AmountIn
+PlanGrant                     SubscriptionPlan.PlanGrant              SubscriptionPlan.Grant                  # needs a name: one word (candidate `Grant`); yours
+PlanInput                     SubscriptionPlan.PlanInput              SubscriptionPlan.Input                  # needs a name: one word (candidate `Input`); yours
+PlanSoldEvery                 plan.SoldEvery                          plan.SoldEvery
+PlanStartingPrice             SubscriptionPlan.StartingPrice          SubscriptionPlan.StartingPrice
+PriceBeforeMove               sub.PriceBeforeMove                     sub.PriceBeforeMove
+PriceChange                   PlanPrice.PriceChange                   PlanPrice.Change                        # needs a name: one word (candidate `Change`); yours
+PriceInForce                  plan.PriceInForce                       plan.PriceInForce
+PriceReach                    PlanPrice.PriceReach                    PlanPrice.Reach                         # needs a name: one word (candidate `Reach`); yours
+Prorate                       sub.Prorate                             sub.Prorate
+PutPlanInBag                  s.PutPlanInBag                          s.PutPlanInBag
+RemoveAddOn                   sub.RemoveAddOn                         sub.RemoveAddOn
+RemoveLine                    SubscriptionSignUp.RemoveLine           SubscriptionSignUp.RemoveLine
+RenewIfDue                    sub.RenewIfDue                          sub.RenewIfDue
+RenewalPrice                  sub.RenewalPrice                        sub.RenewalPrice
+RepriceSignUp                 s.RepriceSignUp                         s.RepriceSignUp
+ResumeSubscription            sub.ResumeSubscription                  sub.Resume                              # needs a name: one word (candidate `Resume`); yours
+RetryDays                     Subscription.RetryDays                  Subscription.RetryDays
+SchedulePrice                 PlanPrice.SchedulePrice                 PlanPrice.SchedulePrice
+SchedulePriceIn               PlanPrice.SchedulePriceIn               PlanPrice.SchedulePriceIn
+SettleIfOwed                  sub.SettleIfOwed                        sub.SettleIfOwed
+StartFromOrder                s.StartFromOrder                        s.StartFromOrder
+StartWhatWasPaidFor           SubscriptionSignUp.StartWhatWasPaidFor  SubscriptionSignUp.StartWhatWasPaidFor
+Subscribe                     Subscription.Subscribe                  Subscription.Subscribe
+SubscriberName                sub.SubscriberName                      sub.SubscriberName
+SubscriptionMoveText          sub.MoveText                            sub.MoveText
+SubscriptionPriceText         sub.PriceText                           sub.PriceText
+SubscriptionStanding          sub.SubscriptionStanding                sub.Standing                            # needs a name: one word (candidate `Standing`); yours
+UpsertPlan                    SubscriptionPlan.UpsertPlan             SubscriptionPlan.UpsertPlan

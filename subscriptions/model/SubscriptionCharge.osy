@@ -1,0 +1,25 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+/// What a subscription has cost — the ledger an invoice and a payment are made from.
+public entity SubscriptionCharge {
+  [Required] Subscription Subscription;
+  ChargeKind Kind;
+  [Required, MaxLength(200)] string Description;
+  decimal Amount;
+  DateTime At;
+  /// Paid, or put on an invoice — set when the charge is settled.
+  bool Settled = false;
+  /// Why the kept way to pay was refused — "" once it went through.
+  [MaxLength(300)] string Problem = "";
+  /// When it was last tried — a refused one is tried again every few days while the subscription is past due.
+  DateTime? TriedAt;
+  /// The shop order it was placed as — invoiced, taxed and paid like any order.
+  Order? Order;
+  security {
+    allow read when IsAuthenticated where Subscription.Customer == user;
+    allow read when IsShopStaff;
+    allow create, update when IsShopStaff;
+  }
+}

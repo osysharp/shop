@@ -49,53 +49,53 @@ ShopAccount Customer() { return ShopAccount.Single(s => s.Email == "maja@example
 [Test(Catalogue)]
 void a_plan_with_an_add_on_is_charged_for_its_first_period_and_grants_what_both_give() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
     Assert.Equal(150m, sub.Charges.Single().Amount);                          // 100 + 50
     Assert.Equal(sub.StartedAt.AddDays(28), sub.PeriodEnd);
-    var has = EntitlementsOf(Customer());
+    var has = Subscription.EntitlementsOf(Customer());
     Assert.Equal(["feature.custom-domain", "feature.ha", "unit.storage-gb"], has.Select(e => e.Key).ToList());
     Assert.Equal(10, has.Single(e => e.Key == "unit.storage-gb").Limit);
-    Assert.True(IsEntitled(Customer(), "feature.ha"));
+    Assert.True(Subscription.IsEntitled(Customer(), "feature.ha"));
   }
 }
 
 [Test(Catalogue)]
 void a_yearly_price_is_data_so_two_months_free_is_a_row() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.Yearly, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.Yearly, "banktransfer", "");
     Assert.Equal(1000m, sub.Charges.Single().Amount);                         // not 13 × 100
-    Assert.Contains("not sold", Assert.Throws<Exception>(() => Subscribe(Customer(), "pro", [], BillingInterval.Monthly, "banktransfer", "")).Message);
+    Assert.Contains("not sold", Assert.Throws<Exception>(() => Subscription.Subscribe(Customer(), "pro", [], BillingInterval.Monthly, "banktransfer", "")).Message);
   }
 }
 
 [Test(Catalogue)]
 void an_upgrade_halfway_through_charges_the_difference_for_the_half_left() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
     TestClock.Advance(TimeSpan.FromDays(14));
-    ChangePlan(sub, "dedicated", false);
+    sub.ChangePlan("dedicated", false);
     var change = sub.Charges.Single(c => c.Kind == ChargeKind.Proration);
     Assert.Equal(200m, change.Amount);                                        // (500 − 100) × 14/28
     var order = change.Order!;                                                // an order at once, nothing to ship
     Assert.Equal(Fulfilment.Digital, order.Fulfilment);
     Assert.Equal(200m, order.Total);
     Assert.Equal("Dedicated, the rest of the period", order.Lines.Single().VariantLabel);
-    Assert.True(IsEntitled(Customer(), "feature.ha"));
-    Assert.Equal(100, EntitlementsOf(Customer()).Single(e => e.Key == "unit.storage-gb").Limit);
+    Assert.True(Subscription.IsEntitled(Customer(), "feature.ha"));
+    Assert.Equal(100, Subscription.EntitlementsOf(Customer()).Single(e => e.Key == "unit.storage-gb").Limit);
   }
 }
 
 [Test(Catalogue)]
 void removing_an_add_on_credits_the_days_left_and_adding_storage_adds_to_the_limit() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    Assert.Equal(20, EntitlementsOf(Customer()).Single(e => e.Key == "unit.storage-gb").Limit);   // 10 + 10
+    var sub = Subscription.Subscribe(Customer(), "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Assert.Equal(20, Subscription.EntitlementsOf(Customer()).Single(e => e.Key == "unit.storage-gb").Limit);   // 10 + 10
     TestClock.Advance(TimeSpan.FromDays(21));
-    RemoveAddOn(sub, "addon.ha");
+    sub.DropAddOn("addon.ha");
     var credit = sub.Charges.Single(c => c.Kind == ChargeKind.Proration);
     Assert.Equal(-12.5m, credit.Amount);                                                          // −50 × 7/28
     Assert.False(credit.Settled);                                                                 // owed until the renewal
-    Assert.False(IsEntitled(Customer(), "feature.ha"));
+    Assert.False(Subscription.IsEntitled(Customer(), "feature.ha"));
     TestClock.Advance(TimeSpan.FromDays(8));
     Workflow.Settle(sub);
     var renewal = sub.Charges.Single(c => c.Kind == ChargeKind.Renewal && c.At > sub.StartedAt).Order!;
@@ -108,15 +108,15 @@ void removing_an_add_on_credits_the_days_left_and_adding_storage_adds_to_the_lim
 [Test(Catalogue)]
 void a_downgrade_waits_for_the_renewal_which_charges_the_new_period_at_the_new_price() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "dedicated", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    ChangePlan(sub, "pro", true);
+    var sub = Subscription.Subscribe(Customer(), "dedicated", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.ChangePlan("pro", true);
     Assert.Equal(1, sub.Charges.Count());                                     // nothing charged now
-    Assert.True(IsEntitled(Customer(), "feature.ha"));                          // still Dedicated this period
+    Assert.True(Subscription.IsEntitled(Customer(), "feature.ha"));                          // still Dedicated this period
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     var renewal = sub.Charges.Single(c => c.Kind == ChargeKind.Renewal && c.Amount == 100m);
     Assert.Contains("Renewal", renewal.Description);
-    Assert.False(IsEntitled(Customer(), "feature.ha"));
+    Assert.False(Subscription.IsEntitled(Customer(), "feature.ha"));
     Assert.Equal(sub.StartedAt.AddDays(56), sub.PeriodEnd);
   }
 }
@@ -124,13 +124,13 @@ void a_downgrade_waits_for_the_renewal_which_charges_the_new_period_at_the_new_p
 [Test(Catalogue)]
 void a_subscription_cancelled_at_the_periods_end_keeps_what_it_grants_until_then() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    CancelSubscription(sub, true);
-    Assert.True(IsEntitled(Customer(), "feature.custom-domain"));
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.Cancel(true);
+    Assert.True(Subscription.IsEntitled(Customer(), "feature.custom-domain"));
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     Assert.Equal(SubscriptionStatus.Cancelled, sub.Status);
-    Assert.Empty(EntitlementsOf(Customer()));
+    Assert.Empty(Subscription.EntitlementsOf(Customer()));
     Assert.Equal(1, sub.Charges.Count());                                     // it did not renew
   }
 }
@@ -140,10 +140,10 @@ void a_retired_plan_is_not_sold_and_a_customer_cannot_subscribe_themselves_yet()
   runas (Ops) {
     SubscriptionPlan.Single(p => p.Key == "free").Retired = true;
     UnitOfWork.Commit();
-    Assert.Contains("no plan", Assert.Throws<Exception>(() => Subscribe(Customer(), "free", [], BillingInterval.EveryFourWeeks, "banktransfer", "")).Message);
+    Assert.Contains("no plan", Assert.Throws<Exception>(() => Subscription.Subscribe(Customer(), "free", [], BillingInterval.EveryFourWeeks, "banktransfer", "")).Message);
   }
   runas (Maja) {
-    Assert.Throws<Exception>(() => Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""));
+    Assert.Throws<Exception>(() => Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""));
   }
 }
 
@@ -151,7 +151,7 @@ void a_retired_plan_is_not_sold_and_a_customer_cannot_subscribe_themselves_yet()
 void a_software_plans_first_period_is_an_order_with_nothing_to_ship_taxed_where_the_customer_is() {
   runas (Ops) {
     TheShop().VatPercent = 25m; UnitOfWork.Commit();
-    var sub = Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
     var order = sub.Charges.Single().Order!;
     Assert.Equal(Fulfilment.Digital, order.Fulfilment);
     Assert.Equal(150m, order.Total);                                          // 100 + 50, at the subscription's prices
@@ -167,7 +167,7 @@ void a_software_plans_first_period_is_an_order_with_nothing_to_ship_taxed_where_
 [Test(Catalogue)]
 void a_coffee_refill_ships_each_period_at_the_subscriptions_price() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "coffee.refill", [], BillingInterval.EveryFourWeeks, "banktransfer", "flat");
+    var sub = Subscription.Subscribe(Customer(), "coffee.refill", [], BillingInterval.EveryFourWeeks, "banktransfer", "flat");
     var first = sub.Charges.Single().Order!;
     Assert.Equal(Fulfilment.Deliver, first.Fulfilment);
     Assert.Equal(135m, first.Lines.Single().Price);                           // the refill price, not the shelf's 150
@@ -181,9 +181,9 @@ void a_coffee_refill_ships_each_period_at_the_subscriptions_price() {
 [Test(Catalogue)]
 void a_credit_bigger_than_the_renewal_pays_all_of_it_and_the_rest_waits_for_the_next() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "dedicated", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "dedicated", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
     TestClock.Advance(TimeSpan.FromDays(14));
-    ChangePlan(sub, "pro", false);                                            // (100 − 500) × 14/28 = −200
+    sub.ChangePlan("pro", false);                                            // (100 − 500) × 14/28 = −200
     Assert.Null(sub.Charges.Single(c => c.Kind == ChargeKind.Proration).Order);   // a credit is no order
     TestClock.Advance(TimeSpan.FromDays(15));
     Workflow.Settle(sub);
@@ -214,8 +214,8 @@ void a_card_kept_at_checkout_pays_each_renewal_with_nobody_there() {
   runas (Ops) {
     var card = SavedPaymentMethod.Single(m => m.Account == Customer());
     Assert.Equal("Visa •••• 4242", card.Label);
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    PayWithSaved(sub, card);
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.PayWithSaved(card);
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     var renewal = sub.Charges.Single(c => c.Kind == ChargeKind.Renewal && c.At > sub.StartedAt);
@@ -237,21 +237,21 @@ void a_refused_renewal_is_past_due_until_a_card_that_works_pays_it() {
   runas (Ops) { Workflow.Settle(Order.Single(o => o.Reference == v_bad)); }
   runas (Ops) {
     var bad = SavedPaymentMethod.Single(m => m.Account == Customer());
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    PayWithSaved(sub, bad);
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.PayWithSaved(bad);
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     Assert.Equal(SubscriptionStatus.PastDue, sub.Status);
     var owed = sub.Charges.Single(c => c.Kind == ChargeKind.Renewal && c.At > sub.StartedAt);
     Assert.Contains("declined", owed.Problem);
-    Assert.True(IsEntitled(Customer(), "feature.custom-domain"));           // kept while it is owed
+    Assert.True(Subscription.IsEntitled(Customer(), "feature.custom-domain"));           // kept while it is owed
   }
   var v_good = "";
   runas (Maja) { v_good = KeepCard("v-good", "good"); }
   runas (Ops) { Workflow.Settle(Order.Single(o => o.Reference == v_good)); }
   runas (Ops) {
     var sub = Subscription.Single(s => s.Customer == Customer());
-    PayWithSaved(sub, SavedPaymentMethod.Single(m => m.Account == Customer() && m.Ref == "good"));
+    sub.PayWithSaved(SavedPaymentMethod.Single(m => m.Account == Customer() && m.Ref == "good"));
     TestClock.Advance(TimeSpan.FromDays(4));
     Workflow.Settle(sub);
     Assert.Equal(SubscriptionStatus.Active, sub.Status);
@@ -264,18 +264,18 @@ void a_refused_renewal_is_past_due_until_a_card_that_works_pays_it() {
 [Test(Catalogue)]
 void a_customer_cancels_pauses_and_changes_their_own_plan_by_asking() {
   Subscription? sub = null;
-  runas (Ops) { sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
+  runas (Ops) { sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
   runas (Maja) {
     var mine = Subscription.Single();
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.CancelAtPeriodEnd, "").State);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.KeepRenewing, "").State);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.Pause, "").State);
-    var again = AskAboutSubscription(mine, RequestKind.Pause, "");
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.CancelAtPeriodEnd, "").State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.KeepRenewing, "").State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.Pause, "").State);
+    var again = mine.AskAbout(RequestKind.Pause, "");
     Assert.Equal(RequestState.Refused, again.State);
     Assert.Contains("paused", again.Answer);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.Resume, "").State);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.ChangePlanAtRenewal, "dedicated").State);
-    Assert.Equal(RequestState.Refused, AskAboutSubscription(mine, RequestKind.ChangePlanAtRenewal, "addon.ha").State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.Resume, "").State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.ChangePlanAtRenewal, "dedicated").State);
+    Assert.Equal(RequestState.Refused, mine.AskAbout(RequestKind.ChangePlanAtRenewal, "addon.ha").State);
   }
   runas (Ops) {
     var s = Subscription.Single(x => x.Id == sub!.Id);
@@ -292,10 +292,10 @@ void a_customer_cancels_pauses_and_changes_their_own_plan_by_asking() {
 [Test(Catalogue)]
 void a_customer_cannot_ask_about_someone_elses_subscription_nor_write_their_own() {
   Subscription? sub = null;
-  runas (Ops) { sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
+  runas (Ops) { sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", ""); }
   runas (Olle) {
     Assert.Empty(Subscription.ToList());                                      // not his to see
-    Assert.Throws<Exception>(() => AskAboutSubscription(sub!, RequestKind.CancelAtPeriodEnd, ""));
+    Assert.Throws<Exception>(() => sub!.AskAbout(RequestKind.CancelAtPeriodEnd, ""));
   }
   runas (Maja) {
     var mine = Subscription.Single();
@@ -311,7 +311,7 @@ void a_customer_subscribes_at_the_checkout_and_the_paid_order_is_the_first_perio
   runas (new Visitor { Id = "v-sub" }) {
     var reference = "";
     runas (Maja) {
-      var s = ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
+      var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       Assert.Equal(SignUpState.InBag, s.State);
       Assert.Equal(135m, CheckoutQuote("flat", "SE").Goods);           // the plan's price, not the shelf's 150
       reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard",
@@ -340,13 +340,13 @@ void a_customer_subscribes_at_the_checkout_and_the_paid_order_is_the_first_perio
 [Test(Catalogue)]
 void a_guest_cannot_subscribe_and_a_plan_taken_out_of_the_bag_starts_nothing() {
   runas (new Visitor { Id = "v-drop" }) {
-    runas (new Visitor { Id = "v-guest" }) { Assert.Contains("Sign in", Assert.Throws<Exception>(() => ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks)).Message); }
+    runas (new Visitor { Id = "v-guest" }) { Assert.Contains("Sign in", Assert.Throws<Exception>(() => SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks)).Message); }
     var reference = "";
     runas (Maja) {
-      var yearly = ChooseSubscription("coffee.refill", BillingInterval.Yearly);
+      var yearly = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.Yearly);
       Assert.Equal(SignUpState.Dropped, yearly.State);                         // not sold yearly
       Assert.Contains("not sold", yearly.Answer);
-      var s = ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
+      var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       RemoveFromBag(s.Line!);
       AddToBag(Variant.First(v => v.Product.Slug == "house-blend"), 1);
       reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "keepcard", "", "", "", "").Reference;
@@ -375,8 +375,8 @@ void each_period_drawn_is_told_to_the_other_system_signed_and_a_refusal_too() {
   runas (Maja) { good = KeepCard("v-n1", "good"); }
   runas (Ops) {
     Workflow.Settle(Order.Single(o => o.Reference == good));
-    var sub = Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    PayWithSaved(sub, SavedPaymentMethod.Single(m => m.Account == Customer()));
+    var sub = Subscription.Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.PayWithSaved(SavedPaymentMethod.Single(m => m.Account == Customer()));
     foreach (var n in SubscriptionNotice.ToList()) { Workflow.Settle(n); }
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
@@ -386,7 +386,7 @@ void each_period_drawn_is_told_to_the_other_system_signed_and_a_refusal_too() {
     Assert.Equal(["Started", "Renewed"], SubscriptionNotice.OrderBy(n => n.At).ToList().Select(n => n.Kind.ToString()).ToList());
     Assert.True(SubscriptionNotice.ToList().All(n => n.State == NoticeState.Delivered));
   }
-  var renewed = JsonSerializer.Deserialize<NoticeBody>(bodies.Last());
+  var renewed = JsonSerializer.Deserialize<Subscription.NoticeBody>(bodies.Last());
   Assert.Equal("Renewed", renewed.Event);
   Assert.Equal("Active", renewed.Status);
   Assert.Equal(150m, renewed.Amount);                                         // 100 + 50, the period drawn
@@ -406,16 +406,16 @@ void a_refused_period_is_told_and_a_notice_the_endpoint_missed_is_sent_again() {
   runas (Maja) { bad = KeepCard("v-n2", "declined"); }
   runas (Ops) {
     Workflow.Settle(Order.Single(o => o.Reference == bad));
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    PayWithSaved(sub, SavedPaymentMethod.Single(m => m.Account == Customer()));
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    sub.PayWithSaved(SavedPaymentMethod.Single(m => m.Account == Customer()));
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     var failed = SubscriptionNotice.Single(n => n.Kind == NoticeKind.PaymentFailed);
     Workflow.Settle(failed);
     Assert.Equal(NoticeState.Sending, failed.State);                           // the endpoint was down
     Assert.Contains("503", failed.LastError);
-    Assert.Contains("declined", JsonSerializer.Deserialize<NoticeBody>(failed.Body).Problem);
-    Assert.Equal("PastDue", JsonSerializer.Deserialize<NoticeBody>(failed.Body).Status);
+    Assert.Contains("declined", JsonSerializer.Deserialize<Subscription.NoticeBody>(failed.Body).Problem);
+    Assert.Equal("PastDue", JsonSerializer.Deserialize<Subscription.NoticeBody>(failed.Body).Status);
     Http.Post.Stub((url, body) => new HttpResponse { StatusCode = 200, Body = "" });
     TestClock.Advance(TimeSpan.FromMinutes(16));
     Workflow.Settle(failed);
@@ -426,16 +426,16 @@ void a_refused_period_is_told_and_a_notice_the_endpoint_missed_is_sent_again() {
 [Test(Catalogue)]
 void a_customer_skips_one_and_changes_how_often_and_how_many() {
   Subscription? sub = null;
-  runas (Ops) { sub = Subscribe(Customer(), "coffee.refill", [], BillingInterval.EveryFourWeeks, "banktransfer", "flat"); }
+  runas (Ops) { sub = Subscription.Subscribe(Customer(), "coffee.refill", [], BillingInterval.EveryFourWeeks, "banktransfer", "flat"); }
   runas (Maja) {
     var mine = Subscription.Single();
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.SkipNext, "").State);
-    var yearly = AskAboutSubscription(mine, RequestKind.ChangeInterval, "", BillingInterval.Yearly);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.SkipNext, "").State);
+    var yearly = mine.AskAbout(RequestKind.ChangeInterval, "", BillingInterval.Yearly);
     Assert.Equal(RequestState.Refused, yearly.State);
     Assert.Contains("is not sold every year", yearly.Answer);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.ChangeInterval, "", BillingInterval.EveryTwoWeeks).State);
-    Assert.Equal(RequestState.Done, AskAboutSubscription(mine, RequestKind.ChangeQuantity, "", null, 2).State);
-    Assert.Equal(RequestState.Refused, AskAboutSubscription(mine, RequestKind.ChangeQuantity, "", null, 0).State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.ChangeInterval, "", BillingInterval.EveryTwoWeeks).State);
+    Assert.Equal(RequestState.Done, mine.AskAbout(RequestKind.ChangeQuantity, "", null, 2).State);
+    Assert.Equal(RequestState.Refused, mine.AskAbout(RequestKind.ChangeQuantity, "", null, 0).State);
     Assert.Equal(1, mine.Items.Single().Quantity);                            // this period keeps what it had
   }
   runas (Ops) {
@@ -460,15 +460,15 @@ void a_customer_skips_one_and_changes_how_often_and_how_many() {
 void a_higher_price_is_told_first_and_reaches_each_subscriber_at_their_renewal_after_it() {
   Http.Post.Stub((url, body) => new HttpResponse { StatusCode = 200, Body = "" });
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
     var soon = DateTime.UtcNow.AddDays(10);
-    Assert.Contains("30 days", Assert.Throws<Exception>(() => SchedulePrice("pro", BillingInterval.EveryFourWeeks, 120m, soon, false)).Message);
+    Assert.Contains("30 days", Assert.Throws<Exception>(() => PlanPrice.Schedule("pro", BillingInterval.EveryFourWeeks, 120m, soon, false)).Message);
     var from = DateTime.UtcNow.AddDays(31);
-    var change = SchedulePrice("pro", BillingInterval.EveryFourWeeks, 120m, from, false);
+    var change = PlanPrice.Schedule("pro", BillingInterval.EveryFourWeeks, 120m, from, false);
     Assert.Equal(1, change.Told);
     Assert.Contains("a new price from", ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.StartsWith("Pro")).Subject);
     var notice = SubscriptionNotice.Single(n => n.Kind == NoticeKind.PriceChanging);
-    Assert.Equal(120m, JsonSerializer.Deserialize<NoticeBody>(notice.Body).NewPrice);
+    Assert.Equal(120m, JsonSerializer.Deserialize<Subscription.NoticeBody>(notice.Body).NewPrice);
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     Assert.Equal(100m, sub.Charges.Single(c => c.At > sub.StartedAt && c.Kind == ChargeKind.Renewal).Amount);   // before the date
@@ -481,15 +481,15 @@ void a_higher_price_is_told_first_and_reaches_each_subscriber_at_their_renewal_a
 [Test(Catalogue)]
 void existing_subscribers_can_keep_their_price_while_new_ones_pay_the_new_one() {
   runas (Ops) {
-    var mine = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    var change = SchedulePrice("pro", BillingInterval.EveryFourWeeks, 150m, DateTime.UtcNow.AddDays(1), true);   // no notice needed
+    var mine = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var change = PlanPrice.Schedule("pro", BillingInterval.EveryFourWeeks, 150m, DateTime.UtcNow.AddDays(1), true);   // no notice needed
     Assert.Equal(1, change.Kept);
     Assert.Equal(0, change.Told);
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(mine);
     Assert.Equal(100m, mine.Charges.Single(c => c.At > mine.StartedAt && c.Kind == ChargeKind.Renewal).Amount);
     var olle = ShopAccount.Single(a => a.Email == "olle@example.test");
-    var theirs = Subscribe(olle, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    var theirs = Subscription.Subscribe(olle, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
     Assert.Equal(150m, theirs.Charges.Single().Amount);
   }
 }
@@ -497,33 +497,33 @@ void existing_subscribers_can_keep_their_price_while_new_ones_pay_the_new_one() 
 [Test(Catalogue)]
 void a_lower_price_may_start_at_once() {
   runas (Ops) {
-    var sub = Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    Assert.Equal(1, SchedulePrice("pro", BillingInterval.EveryFourWeeks, 80m, DateTime.UtcNow, false).Told);
+    var sub = Subscription.Subscribe(Customer(), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Assert.Equal(1, PlanPrice.Schedule("pro", BillingInterval.EveryFourWeeks, 80m, DateTime.UtcNow, false).Told);
     TestClock.Advance(TimeSpan.FromDays(29));
     Workflow.Settle(sub);
     Assert.Equal(80m, sub.Charges.Single(c => c.At > sub.StartedAt && c.Kind == ChargeKind.Renewal).Amount);
   }
-  runas (Maja) { Assert.Throws<Exception>(() => SchedulePrice("pro", BillingInterval.EveryFourWeeks, 1m, DateTime.UtcNow, false)); }
+  runas (Maja) { Assert.Throws<Exception>(() => PlanPrice.Schedule("pro", BillingInterval.EveryFourWeeks, 1m, DateTime.UtcNow, false)); }
 }
 
 [Test(Catalogue)]
 void another_system_keeps_a_plan_in_step_and_its_prices_move_only_by_schedule() {
   runas (Ops) {
-    var input = new PlanInput { Key = "scale", Name = "Scale", Grants = [new PlanGrant { Key = "unit.storage-gb", Limit = 500 }],
-                                Prices = [new PlanStartingPrice { Interval = BillingInterval.EveryFourWeeks, Amount = 900m }] };
-    var plan = UpsertPlan(input);
+    var input = new SubscriptionPlan.Input { Key = "scale", Name = "Scale", Grants = [new SubscriptionPlan.Grant { Key = "unit.storage-gb", Limit = 500 }],
+                                Prices = [new SubscriptionPlan.StartingPrice { Interval = BillingInterval.EveryFourWeeks, Amount = 900m }] };
+    var plan = SubscriptionPlan.Define(input);
     Assert.NotNull(plan.Sells);                                                // sold as its own product
-    Assert.Equal(900m, PlanAmount(plan, BillingInterval.EveryFourWeeks));
+    Assert.Equal(900m, plan.Amount(BillingInterval.EveryFourWeeks));
     input.Name = "Scale (2026)";
-    input.Grants = [new PlanGrant { Key = "unit.storage-gb", Limit = 1000 }, new PlanGrant { Key = "feature.ha" }];
-    input.Prices = [new PlanStartingPrice { Interval = BillingInterval.EveryFourWeeks, Amount = 1m }];
-    UpsertPlan(input);
+    input.Grants = [new SubscriptionPlan.Grant { Key = "unit.storage-gb", Limit = 1000 }, new SubscriptionPlan.Grant { Key = "feature.ha" }];
+    input.Prices = [new SubscriptionPlan.StartingPrice { Interval = BillingInterval.EveryFourWeeks, Amount = 1m }];
+    SubscriptionPlan.Define(input);
     var again = SubscriptionPlan.Single(p => p.Key == "scale");
     Assert.Equal("Scale (2026)", again.Name);
     Assert.Equal(2, PlanEntitlement.Count(e => e.Plan == again));                // the grants given, exactly
-    Assert.Equal(900m, PlanAmount(again, BillingInterval.EveryFourWeeks));       // a price moves only by SchedulePrice
+    Assert.Equal(900m, again.Amount(BillingInterval.EveryFourWeeks));       // a price moves only by Schedule
   }
-  runas (Maja) { Assert.Throws<Exception>(() => UpsertPlan(new PlanInput { Key = "mine", Name = "Mine" })); }
+  runas (Maja) { Assert.Throws<Exception>(() => SubscriptionPlan.Define(new SubscriptionPlan.Input { Key = "mine", Name = "Mine" })); }
 }
 
 [Test(Catalogue)]
@@ -537,7 +537,7 @@ void a_control_plane_does_both_over_the_api_with_a_staff_key() {
     new { planKey = "team", interval = "EveryFourWeeks", amount = 250, from = DateTime.UtcNow.ToString("o"), keepExisting = false }, apiKey: key);
   Assert.True(moved.IsSuccess, moved.Body);
   Assert.Equal(401, Api.Post("/api/rest/v1/catalogue/prices", new { planKey = "team" }).StatusCode);   // no key, no door
-  runas (Ops) { Assert.Equal(250m, PlanAmount(SubscriptionPlan.Single(p => p.Key == "team"), BillingInterval.EveryFourWeeks)); }
+  runas (Ops) { Assert.Equal(250m, SubscriptionPlan.Single(p => p.Key == "team").Amount(BillingInterval.EveryFourWeeks)); }
 }
 
 // A plan bought in a currency the shop SELLS in besides its own: currencies.test.osy.

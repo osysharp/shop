@@ -1,0 +1,14 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+/// What a plan grants while it is active: a feature (`Limit` null) or an amount of a unit per item ("unit.storage-gb", 10).
+public entity PlanEntitlement {
+  [Required] SubscriptionPlan Plan;
+  [Required, MaxLength(80)] string Key;
+  int? Limit;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+}

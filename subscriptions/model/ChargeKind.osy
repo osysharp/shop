@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Subscriptions;
+
+public enum ChargeKind {
+  /// A new period, paid for up front.
+  [Label("Renewal")] Renewal,
+  /// A change inside a period: the difference for the days left (negative: a credit).
+  [Label("Change")] Proration,
+}

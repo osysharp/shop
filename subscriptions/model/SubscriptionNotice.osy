@@ -1,0 +1,67 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+public entity SubscriptionNotice {
+  [Required] Subscription Subscription;
+  NoticeKind Kind;
+  DateTime At;
+  /// The JSON posted — built once, so a retry sends the same words.
+  [MaxLength(8000)] string Body;
+  NoticeState State;                                  // no default — NoticeLife owns it
+  int Attempts = 0;
+  [MaxLength(300)] string LastError = "";
+  security {
+    // Written by the subscription's own code — staff's calls and the workflows — and read by staff. A customer's
+    // change reaches a notice only through the shop applying it (RequestLife), never by writing one.
+    allow read, create when IsShopStaff;
+  }
+
+  /// Posts a notice once; answers whether the endpoint took it (a 2xx).
+  internal bool Deliver() {
+    var setup = App.Setting<SubscriptionSetup>();
+    this.Attempts = this.Attempts + 1;
+    if (setup.NoticeUrl == "") { this.LastError = "No NoticeUrl is set."; return false; }
+    var t = Convert.ToString(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    var signature = Crypto.ToHex(Crypto.HmacSha256(Text.ToBytes(setup.NoticeSecret), Text.ToBytes(t + "." + this.Body)));
+    var headers = new Dictionary<string, string>();
+    headers.Add("X-Osy-Signature", "t=" + t + ",v1=" + signature);
+    headers.Add("Idempotency-Key", this.Id.ToString());
+    try {
+      var r = Http.Post(setup.NoticeUrl, this.Body, "application/json", headers);
+      if (r.IsSuccess) { this.LastError = ""; return true; }
+      this.LastError = $"{setup.NoticeUrl} answered {r.StatusCode}";
+    } catch (Exception ex) {
+      this.LastError = ex.Message.Length > 300 ? ex.Message.Substring(0, 300) : ex.Message;
+    }
+    return false;
+  }
+}
+
+public workflow NoticeLife {
+  Tracks    = SubscriptionNotice.State;
+  Autostart = true;
+  Initial   = Sending;
+  event Taken();
+  event Abandon();
+  state Sending {
+    // ⚑ THE FIRST POST IS ON A CLOCK DUE AT ONCE, NOT IN `enter`: a notice row is written inside the commit that changed
+    //   the subscription (a renewal, a customer's change), and an autostarted run's `enter` is part of that commit — it
+    //   would wait on the other system's endpoint, and past five seconds the commit stops waiting
+    //   (`workflow-first-step-waits-on-a-slow-call`). So the retry reminder starts at zero: posted as the
+    //   run parks, after the commit, then tried again every quarter of an hour; after a day it is given up — kept, and
+    //   sendable again by staff.
+    subscribe Taken() as Sent {
+      Finished {
+        Within = TimeSpan.FromDays(1);
+        Remind Retry(After = TimeSpan.Zero, ThenEvery = TimeSpan.FromMinutes(15)) {
+          if (this.Item.Deliver()) { NoticeLife.RaiseTaken(this.Item); }
+        }
+        Unfinished { goto GivenUp; }
+      }
+    }
+    on Sent() { goto Delivered; }
+  }
+  terminal success Delivered { }
+  terminal cancel GivenUp { }
+}

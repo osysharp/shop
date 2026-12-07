@@ -1,0 +1,353 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+using Osysharp.Payments;
+
+partial entity Subscription {
+  // Its life in money: subscribing, payment, changes prorated to the day, pause and cancel, renewal and its order.
+
+  internal static DateTime PeriodAfter(DateTime start, BillingInterval interval) {
+    if (interval == BillingInterval.Yearly) { return start.AddYears(1); }
+    if (interval == BillingInterval.EveryTwoWeeks) { return start.AddDays(14); }
+    if (interval == BillingInterval.EveryFourWeeks) { return start.AddDays(28); }
+    return start.AddMonths(1);
+  }
+
+  /// The customer asks. Answers what the shop said: "" when it is done, or why not.
+  public SubscriptionRequest AskAbout(RequestKind kind, string planKey,
+                                                  BillingInterval? interval = null, int quantity = 0) {
+    var plan = planKey == "" ? null : SubscriptionPlan.FirstOrDefault(p => p.Key == planKey);
+    var r = new SubscriptionRequest { Subscription = this, Kind = kind, Plan = plan, Interval = interval, Quantity = quantity,
+                                      At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    Workflow.Settle(r);
+    return r;
+  }
+
+  /// Pays each period from a way to pay `sub`'s customer kept (at a checkout that asked to keep it).
+  [Authorize(IsShopStaff)]
+  public void PayWithSaved(SavedPaymentMethod method) {
+    if (method.Account != this.Customer) { throw new Exception("That way to pay is not this customer's."); }
+    this.PayWith = method;
+    this.PaymentKey = method.Provider;
+    UnitOfWork.Commit();
+  }
+
+  /// The card the customer most recently asked the shop to keep with the provider this subscription pays through — how a
+  /// subscription started at the checkout finds the card its first order was paid with.
+  internal SavedPaymentMethod? KeptCardFor() {
+    return SavedPaymentMethod.Where(m => m.Account == this.Customer && m.Provider == this.PaymentKey)
+      .OrderByDescending(m => m.SavedAt).FirstOrDefault();
+  }
+
+  /// Days between tries of a refused payment.
+  internal static int RetryDays() { return 3; }
+
+  /// The past-due check: the order it owes was paid (by the customer, or by staff) — back to active; the order lapsed
+  /// unpaid — the subscription ends; otherwise the kept way to pay is tried again every few days.
+  internal void SettleIfOwed() {
+    var owed = this.Charges.ToList().Where(c => c.Problem != "" && c.Order != null).OrderByDescending(c => c.At).FirstOrDefault();
+    if (owed == null) { SubscriptionLife.RaisePaymentMade(this); return; }
+    var order = owed.Order!;
+    if (order.PaidAt != null) { owed.Problem = ""; UnitOfWork.Commit(); SubscriptionLife.RaisePaymentMade(this); return; }
+    if (order.Status != OrderStatus.Reserved) { SubscriptionLife.RaiseCancel(this); return; }
+    var last = owed.TriedAt ?? DateTime.MinValue;
+    if (this.PayWith == null || DateTime.UtcNow < last.AddDays(RetryDays())) { return; }
+    var tried = ChargeSavedMethod(order, this.PayWith!);
+    owed.TriedAt = DateTime.UtcNow;
+    if (tried.State == PaymentState.Paid || tried.State == PaymentState.Authorized) {
+      owed.Problem = "";
+      UnitOfWork.Commit();
+      SubscriptionLife.RaisePaymentMade(this);
+      return;
+    }
+    if (tried.State == PaymentState.Failed) { owed.Problem = Clip(tried.Message); }
+    UnitOfWork.Commit();
+  }
+
+  private static string Clip(string s) {
+    var said = s == "" ? "The payment was refused." : s;
+    return said.Length > 300 ? said.Substring(0, 300) : said;
+  }
+
+  /// Starts a subscription to `planKey` (and add-ons) for `customer`, billed per `interval`, from now; charges the first period.
+  [Authorize(IsShopStaff)]
+  public static Subscription Subscribe(ShopAccount customer, string planKey, List<string> addOnKeys, BillingInterval interval,
+                                string paymentKey, string deliveryId) {
+    var plan = SubscriptionPlan.FirstOrDefault(p => p.Key == planKey);
+    if (plan == null || plan.Retired) { throw new Exception($"There is no plan '{planKey}' on sale."); }
+    if (plan.IsAddOn) { throw new Exception($"{plan.Name} is an add-on — subscribe to a plan and add it."); }
+    var now = DateTime.UtcNow;
+    // Started by staff or another system: in the shop's own currency.
+    var sub = new Subscription { Customer = customer, Interval = interval, StartedAt = now, PeriodStart = now, PeriodEnd = PeriodAfter(now, interval),
+                                 PaymentKey = paymentKey, DeliveryId = deliveryId };
+    sub.Carry(plan, 1);
+    foreach (var key in addOnKeys) {
+      var addOn = SubscriptionPlan.FirstOrDefault(p => p.Key == key && p.IsAddOn && !p.Retired);
+      if (addOn == null) { throw new Exception($"There is no add-on '{key}' on sale."); }
+      sub.Carry(addOn, 1);
+    }
+    var first = new SubscriptionCharge { Subscription = sub, Kind = ChargeKind.Renewal, At = now, Amount = sub.PeriodTotal(),
+                                         Description = $"{plan.Name}, {interval.Label.ToLower()} — first period" };
+    UnitOfWork.Commit();
+    sub.PlaceAsOrder(first);
+    sub.Notify(NoticeKind.Started, first);
+    UnitOfWork.Commit();
+    return sub;
+  }
+
+  internal void Carry(SubscriptionPlan plan, int quantity) {
+    new SubscriptionItem { Subscription = this, Plan = plan, Quantity = quantity, UnitPrice = plan.AmountIn(this.Interval, this.Currency, DateTime.UtcNow) };
+  }
+
+  /// What `item` costs for the period that starts at `at`: in the shop's own currency, the plan's price in force then;
+  /// in a sold one, the plan's own price there in force then — else the converted price agreed, as a scheduled change of
+  /// the shop's own price last moved it.
+  internal decimal RenewalPrice(SubscriptionItem item, DateTime at) {
+    var code = SubscriptionPlan.OwnOrNull(this.Currency);
+    if (code == null && !item.PriceFixed) { return item.Plan.AmountAt(this.Interval, at); }
+    if (code != null) {
+      var listed = item.Plan.PriceInForce(this.Interval, at, code);
+      if (listed != null) { return listed.Amount; }
+    }
+    if (item.NextUnitPrice != null && item.NextPriceFrom != null && item.NextPriceFrom!.Value <= at) {
+      var next = item.NextUnitPrice!.Value;
+      item.NextUnitPrice = null;
+      item.NextPriceFrom = null;
+      return next;
+    }
+    return item.UnitPrice;
+  }
+
+  /// Why `sub` cannot be charged in its currency now — "" when it can: the shop sells in it, at a fresh rate.
+  internal string CurrencyWait() {
+    var code = SubscriptionPlan.OwnOrNull(this.Currency);
+    if (code == null || SaleRate(code) != null) { return ""; }
+    if (this.MovesOn != null) {
+      return $"The shop no longer sells in {code} — it moves to {TheShop().Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}, and the renewal waits until then.";
+    }
+    return ExchangeRate.Any(r => r.Currency == code && r.Sold)
+      ? $"The rate for {code} is out of date — the renewal waits for a fresh one."
+      : $"The shop does not sell in {code} now — the renewal waits until it does.";
+  }
+
+  /// What a whole period costs at the items' prices.
+  internal decimal PeriodTotal() {
+    return this.Items.ToList().Sum(i => i.UnitPrice * i.Quantity);
+  }
+
+  /// The share of the current period still to come — 1 at its start, 0 at its end.
+  internal decimal PeriodLeft() {
+    var total = (this.PeriodEnd - this.PeriodStart).TotalSeconds;
+    var left = (this.PeriodEnd - DateTime.UtcNow).TotalSeconds;
+    if (total <= 0 || left <= 0) { return 0m; }
+    return Math.Min(1m, (decimal)(left / total));
+  }
+
+  /// Charges (or credits) `plan`'s difference for the days left. A charge for something sold is an order at once, with
+  /// nothing to ship — what ships comes with the next renewal. A credit waits, and comes off the next renewal's order.
+  internal void Prorate(SubscriptionPlan plan, decimal perPeriodDifference, string description) {
+    var amount = Math.Round(perPeriodDifference * this.PeriodLeft(), 2, MidpointRounding.AwayFromZero);
+    if (amount == 0) { return; }
+    var charge = new SubscriptionCharge { Subscription = this, Kind = ChargeKind.Proration, At = DateTime.UtcNow, Amount = amount, Description = description };
+    UnitOfWork.Commit();
+    if (amount > 0 && plan.Sells != null) {
+      this.PlaceLines(charge, [new ChargeLine { Variant = plan.Sells!, Quantity = 1, Price = amount, Label = description }], "");
+    }
+  }
+
+  /// Moves to another plan. At once: the difference for the days left is charged (or credited). `atPeriodEnd`: the change
+  /// waits for the renewal, and nothing is charged now — how a downgrade is usually made.
+  [Authorize(IsShopStaff)]
+  public void ChangePlan(string planKey, bool atPeriodEnd) {
+    var plan = SubscriptionPlan.FirstOrDefault(p => p.Key == planKey);
+    if (plan == null || plan.Retired || plan.IsAddOn) { throw new Exception($"There is no plan '{planKey}' on sale."); }
+    if (atPeriodEnd) { this.NextPlan = plan; UnitOfWork.Commit(); return; }
+    var current = this.Items.ToList().FirstOrDefault(i => !i.Plan.IsAddOn);
+    var old = current == null ? 0m : current.UnitPrice * current.Quantity;
+    var next = plan.AmountIn(this.Interval, this.Currency, DateTime.UtcNow);
+    if (current != null) { current.Delete(); }
+    this.Carry(plan, 1);
+    this.NextPlan = null;
+    this.Prorate(plan, next - old, $"{plan.Name}, the rest of the period");
+    this.Notify(NoticeKind.Changed, null);
+    UnitOfWork.Commit();
+  }
+
+  /// Adds an add-on now, charged for the days left.
+  [Authorize(IsShopStaff)]
+  public void TakeAddOn(string addOnKey) {
+    var addOn = SubscriptionPlan.FirstOrDefault(p => p.Key == addOnKey && p.IsAddOn && !p.Retired);
+    if (addOn == null) { throw new Exception($"There is no add-on '{addOnKey}' on sale."); }
+    if (this.Items.ToList().Any(i => i.Plan == addOn)) { return; }
+    this.Carry(addOn, 1);
+    this.Prorate(addOn, addOn.AmountIn(this.Interval, this.Currency, DateTime.UtcNow), $"{addOn.Name}, the rest of the period");
+    this.Notify(NoticeKind.Changed, null);
+    UnitOfWork.Commit();
+  }
+
+  /// Takes an add-on off now, crediting the days left.
+  [Authorize(IsShopStaff)]
+  public void DropAddOn(string addOnKey) {
+    var item = this.Items.ToList().FirstOrDefault(i => i.Plan.Key == addOnKey && i.Plan.IsAddOn);
+    if (item == null) { return; }
+    var price = item.UnitPrice * item.Quantity;
+    var plan = item.Plan;
+    item.Delete();
+    this.Prorate(plan, -price, $"{plan.Name} removed for the rest of the period");
+    this.Notify(NoticeKind.Changed, null);
+    UnitOfWork.Commit();
+  }
+
+  /// Ends it: now (`atPeriodEnd` false — what was paid is not credited) or when the period ends.
+  [Authorize(IsShopStaff)]
+  public void Cancel(bool atPeriodEnd) {
+    if (atPeriodEnd) { this.CancelAtPeriodEnd = true; UnitOfWork.Commit(); return; }
+    SubscriptionLife.RaiseCancel(this);
+    UnitOfWork.Commit();
+  }
+
+  /// Staff pause it: nothing is sent or charged until it is resumed, and its subscriber is told. Answers "" or why not.
+  [Authorize(IsShopStaff)]
+  public string Pause() {
+    if (this.Status != SubscriptionStatus.Active) { return "Only an active subscription can be paused."; }
+    SubscriptionLife.RaisePause(this);
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// Staff resume a paused one: it goes on from where it was, and its subscriber is told. Answers "" or why not.
+  [Authorize(IsShopStaff)]
+  public string Resume() {
+    if (this.Status != SubscriptionStatus.Paused) { return "It is not paused."; }
+    SubscriptionLife.RaiseResume(this);
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// Staff take back a stop at the period's end: it renews as usual.
+  [Authorize(IsShopStaff)]
+  public void Keep() {
+    this.CancelAtPeriodEnd = false;
+    UnitOfWork.Commit();
+  }
+
+  /// Renews a subscription whose period has ended: applies a waiting plan, starts the next period at the prices now,
+  /// and charges it — or ends the subscription when it was set to end. Runs daily from its workflow; safe to run twice.
+  internal void RenewIfDue() {
+    var now = DateTime.UtcNow;
+    if (now < this.PeriodEnd) { return; }
+    if (this.CancelAtPeriodEnd) { SubscriptionLife.RaiseCancel(this); return; }
+    // The notice given when the shop stopped selling in its currency has run: from this renewal on, the shop's own.
+    if (this.MovesOn != null && now >= this.MovesOn!.Value) { this.ApplyCurrencyMove(now); }
+    // Renewed in ITS currency, or not yet: a period is never charged in another one. Tried again tomorrow.
+    var waits = this.CurrencyWait();
+    if (waits != this.RenewalWaits) { this.RenewalWaits = waits; UnitOfWork.Commit(); }
+    if (waits != "") { return; }
+    if (this.SkipNext) {
+      // A period passes with nothing ordered — the customer asked to skip it.
+      this.SkipNext = false;
+      this.PeriodStart = this.PeriodEnd;
+      this.PeriodEnd = PeriodAfter(this.PeriodStart, this.Interval);
+      this.Notify(NoticeKind.Skipped, null);
+      UnitOfWork.Commit();
+      return;
+    }
+    if (this.NextInterval != null) {
+      this.Interval = this.NextInterval!.Value;
+      this.NextInterval = null;
+      // A new cadence is a price agreed anew — each item's in its currency, at the new interval, from today.
+      foreach (var item in this.Items.ToList()) {
+        item.UnitPrice = item.Plan.AmountIn(this.Interval, this.Currency, this.PeriodEnd);
+        item.NextUnitPrice = null;
+        item.NextPriceFrom = null;
+        item.PriceFixed = false;
+      }
+    }
+    if (this.NextQuantity != null) {
+      foreach (var item in this.Items.ToList().Where(i => i.Plan.Kind == PlanKind.Shipped)) { item.Quantity = this.NextQuantity!.Value; }
+      this.NextQuantity = null;
+    }
+    if (this.NextPlan != null) {
+      var base0 = this.Items.ToList().FirstOrDefault(i => !i.Plan.IsAddOn);
+      if (base0 != null) { base0.Delete(); }
+      this.Carry(this.NextPlan, 1);
+      this.NextPlan = null;
+    }
+    foreach (var item in this.Items.ToList()) {
+      // The price in force on the day the new period starts, in the subscription's currency — or the one this subscriber
+      // keeps.
+      item.UnitPrice = item.KeptPrice ?? this.RenewalPrice(item, this.PeriodEnd);
+    }
+    this.PeriodStart = this.PeriodEnd;
+    this.PeriodEnd = PeriodAfter(this.PeriodStart, this.Interval);
+    var renewal = new SubscriptionCharge { Subscription = this, Kind = ChargeKind.Renewal, At = now, Amount = this.PeriodTotal(),
+                                           Description = $"Renewal, {this.PeriodStart.ToString("d MMM yyyy")} – {this.PeriodEnd.ToString("d MMM yyyy")}" };
+    UnitOfWork.Commit();
+    this.PlaceAsOrder(renewal);
+  }
+
+  /// Places a renewal as a shop order — each item that is sold as something, at the price the subscription holds, taxed,
+  /// invoiced and paid as the shop does every order. A subscription whose plans sell nothing is charged and orders nothing.
+  /// Credits waiting from changes come off it.
+  internal void PlaceAsOrder(SubscriptionCharge charge) {
+    var items = this.Items.ToList().Where(i => i.Plan.Sells != null).ToList();
+    if (items.Count == 0) { return; }
+    var shipsSomething = items.Any(i => i.Plan.Kind == PlanKind.Shipped);
+    this.PlaceLines(charge, items.Select(i => new ChargeLine { Variant = i.Plan.Sells!, Quantity = i.Quantity, Price = i.UnitPrice }).ToList(),
+               shipsSomething ? this.DeliveryId : "");
+  }
+
+  internal class ChargeLine {
+    public Variant? Variant;
+    public int Quantity = 1;
+    public decimal Price = 0;
+    public string? Label;
+  }
+
+  /// One order for `charge`: `lines` at the subscription's prices (agreed rows only the shop writes), delivered by
+  /// `deliveryId` ("" ships nothing), less every credit the subscription is still owed. A credit larger than the order
+  /// is used up to its total and the rest carried to the next one.
+  internal void PlaceLines(SubscriptionCharge charge, List<ChargeLine> lines, string deliveryId) {
+    // In the subscription's currency — the bag is bought in it, so the order, its invoice and its payment are too.
+    var waits = this.CurrencyWait();
+    if (waits != "") { throw new Exception(waits); }
+    var currency = SubscriptionPlan.OwnOrNull(this.Currency);
+    var bag = new Bag { VisitId = "renewal-" + Security.RandomHex(16), Currency = currency };   // a bag nobody else can name
+    foreach (var cl in lines) {
+      var line = new BagLine { Bag = bag, Variant = cl.Variant!, Quantity = cl.Quantity, PriceWhenAdded = cl.Price };
+      new AgreedLinePrice { Line = line, Price = cl.Price, Label = cl.Label, Currency = currency };
+    }
+    UnitOfWork.Commit();
+    var owed = this.Charges.ToList().Where(c => c.Kind == ChargeKind.Proration && c.Amount < 0 && !c.Settled).ToList();
+    var credit = -owed.Sum(c => c.Amount);
+    List<Adjustment> credits = [];
+    if (credit > 0) { credits.Add(new Adjustment { Label = "Credit for days not used", Amount = credit, Source = "subscription-credit" }); }
+    var receipt = PlaceOrderForAccount(bag, this.Customer, this.PaymentKey, deliveryId, credits);
+    var order = Order.Where(o => o.Reference == receipt.Reference).Include(o => o.Adjustments).FirstOrDefault();
+    charge.Order = order;
+    charge.Settled = true;
+    var used = order == null ? 0m : order.Adjustments.ToList().Where(a => a.Source == "subscription-credit").Sum(a => a.Amount);
+    if (used > 0) {
+      foreach (var c in owed) { c.Settled = true; c.Order = order; }
+      if (credit > used) {
+        new SubscriptionCharge { Subscription = this, Kind = ChargeKind.Proration, At = DateTime.UtcNow, Amount = used - credit,
+                                 Description = "Credit carried to the next period" };
+      }
+    }
+    bag.Delete();
+    UnitOfWork.Commit();
+    if (this.PayWith == null) { this.PayWith = this.KeptCardFor(); }
+    if (order != null && this.PayWith != null && order.Status == OrderStatus.Reserved) {
+      var paid = ChargeSavedMethod(order, this.PayWith!);
+      charge.TriedAt = DateTime.UtcNow;
+      if (paid.State == PaymentState.Failed) {
+        charge.Problem = Clip(paid.Message);
+        this.Notify(NoticeKind.PaymentFailed, charge);
+        UnitOfWork.Commit();
+        SubscriptionLife.RaisePaymentFailed(this);
+      }
+      UnitOfWork.Commit();
+    }
+  }
+}

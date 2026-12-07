@@ -1,0 +1,33 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+public entity SubscriptionItem {
+  [Required] Subscription Subscription;
+  [Required] SubscriptionPlan Plan;
+  int Quantity = 1;
+  /// The price per period when it was added — a later price change applies at renewal, never inside a paid period.
+  decimal UnitPrice;
+  /// A price this subscriber keeps whatever the plan's price becomes — set when a change kept existing subscribers
+  /// on theirs (`PlanPrice.Schedule(…, keepExisting: true)`). Null: they pay the plan's price at each renewal.
+  decimal? KeptPrice;
+  /// For a subscription in a sold currency where the plan has no price of its own: the shop's own price was converted
+  /// when it was agreed, and that price is FIXED — never converted again at each renewal, as a gift card never is. It
+  /// moves only when the shop's own price does (`PlanPrice.ScheduleIn`): the new one converted that day, told first, and
+  /// paid from the first renewal on or after `NextPriceFrom`.
+  decimal? NextUnitPrice;
+  DateTime? NextPriceFrom;
+  /// Its price per period in the shop's own currency once the subscription moves there (`Subscription.MovesOn`): what
+  /// it paid in the currency the shop stopped selling, converted at that day's rate and rounded by the shop's own rule
+  /// (`ShopSettings.Rounding`). Null when nothing is moving.
+  decimal? MovedPrice;
+  /// Its price is one agreed once — converted when the subscription moved into the shop's own currency — rather than
+  /// the plan's price in force. It is paid at each renewal until the shop moves the plan's own price (then the new one,
+  /// told first, from `NextPriceFrom`), as a converted price in a sold currency is.
+  bool PriceFixed = false;
+  security {
+    allow read when IsAuthenticated where Subscription.Customer == user;
+    allow read when IsShopStaff;
+    allow create, update, delete when IsShopStaff;
+  }
+}

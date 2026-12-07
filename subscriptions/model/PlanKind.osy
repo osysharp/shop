@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Subscriptions;
+
+public enum PlanKind {
+  /// Each period becomes an order that ships (a refill).
+  [Label("Shipped")] Shipped,
+  /// Nothing ships; the plan grants features and limits while it is active.
+  [Label("Entitled")] Entitled,
+}

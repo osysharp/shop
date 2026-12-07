@@ -31,7 +31,7 @@ Subscription MajaSubscribesInKronor(string visitId) {
   runas (new Visitor { Id = visitId }) {
     runas (Maja) {
       ShowPricesIn("SEK");
-      var s = ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
+      var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       Assert.Equal(SignUpState.InBag, s.State);
       reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
       Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "keepcard-keep-good").Paid);
@@ -53,12 +53,12 @@ void a_plan_is_bought_in_the_visits_sold_currency_at_its_price_there_and_renews_
   SellsInKronor(11.3205m);
   runas (Ops) {
     // The plan's own price in kronor, set before anyone pays it — nobody to tell.
-    Assert.Equal(0, SchedulePriceIn("coffee.refill", BillingInterval.EveryFourWeeks, "SEK", 1495m, DateTime.UtcNow, false).Told);
+    Assert.Equal(0, PlanPrice.ScheduleIn("coffee.refill", BillingInterval.EveryFourWeeks, "SEK", 1495m, DateTime.UtcNow, false).Told);
   }
   runas (new Visitor { Id = "v-sek-quote" }) {
     runas (Maja) {
       ShowPricesIn("SEK");
-      ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
+      SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       var quote = CheckoutQuote("flat", "SE");
       Assert.Equal("SEK", quote.Currency);
       Assert.Equal(1495m, quote.Goods);                                           // the plan's own kronor price
@@ -102,11 +102,11 @@ void a_plan_with_no_price_of_its_own_there_is_converted_once_and_fixed_until_the
     Assert.Equal(1528m, sub.Charges.Single(c => c.At > sub.StartedAt && c.Kind == ChargeKind.Renewal).Amount);
     // The shop's own price goes up: she is told the new one converted today, in kronor, a month ahead.
     var from = DateTime.UtcNow.AddDays(31);
-    Assert.Contains("30 days", Assert.Throws<Exception>(() => SchedulePrice("coffee.refill", BillingInterval.EveryFourWeeks, 150m, DateTime.UtcNow.AddDays(3), false)).Message);
-    Assert.Equal(1, SchedulePrice("coffee.refill", BillingInterval.EveryFourWeeks, 150m, from, false).Told);
+    Assert.Contains("30 days", Assert.Throws<Exception>(() => PlanPrice.Schedule("coffee.refill", BillingInterval.EveryFourWeeks, 150m, DateTime.UtcNow.AddDays(3), false)).Message);
+    Assert.Equal(1, PlanPrice.Schedule("coffee.refill", BillingInterval.EveryFourWeeks, 150m, from, false).Told);
     var mail = ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.StartsWith("Coffee refill"));
     Assert.Contains("costs 1,800 kr every four weeks, instead of 1,528 kr", mail.Text);
-    var notice = JsonSerializer.Deserialize<NoticeBody>(SubscriptionNotice.Single(n => n.Kind == NoticeKind.PriceChanging).Body);
+    var notice = JsonSerializer.Deserialize<Subscription.NoticeBody>(SubscriptionNotice.Single(n => n.Kind == NoticeKind.PriceChanging).Body);
     Assert.Equal(1800m, notice.NewPrice);
     Assert.Equal("SEK", notice.Currency);
     // Before the day, the agreed price; the first renewal on or after it, the new one.
@@ -151,7 +151,7 @@ void a_plan_in_the_bag_is_agreed_again_when_the_bag_moves_to_another_currency() 
   runas (new Visitor { Id = "v-sek-move" }) {
     runas (Maja) {
       ShowPricesIn("EUR");
-      ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
+      SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       Assert.Equal(135m, CheckoutQuote("flat", "SE").Goods);
       ShowPricesIn("SEK");
     }
@@ -197,14 +197,14 @@ void an_agreed_price_is_never_placed_in_another_currency() {
 void another_system_gives_a_plan_its_price_in_a_sold_currency_and_no_other() {
   SellsInKronor(11.3205m);
   runas (Ops) {
-    var plan = UpsertPlan(new PlanInput { Key = "team", Name = "Team", Kind = PlanKind.Entitled,
-      Prices = [ new PlanStartingPrice { Interval = BillingInterval.Yearly, Amount = 900m },
-                 new PlanStartingPrice { Interval = BillingInterval.Yearly, Amount = 9900m, Currency = "SEK" } ] });
-    Assert.Equal(900m, PlanAmountIn(plan, BillingInterval.Yearly, null, DateTime.UtcNow));
-    Assert.Equal(9900m, PlanAmountIn(plan, BillingInterval.Yearly, "SEK", DateTime.UtcNow));
+    var plan = SubscriptionPlan.Define(new SubscriptionPlan.Input { Key = "team", Name = "Team", Kind = PlanKind.Entitled,
+      Prices = [ new SubscriptionPlan.StartingPrice { Interval = BillingInterval.Yearly, Amount = 900m },
+                 new SubscriptionPlan.StartingPrice { Interval = BillingInterval.Yearly, Amount = 9900m, Currency = "SEK" } ] });
+    Assert.Equal(900m, plan.AmountIn(BillingInterval.Yearly, null, DateTime.UtcNow));
+    Assert.Equal(9900m, plan.AmountIn(BillingInterval.Yearly, "SEK", DateTime.UtcNow));
     Assert.Equal(900m, plan.Sells!.Product.Price);                                // its product carries the shop's own
-    var refused = Assert.Throws<Exception>(() => UpsertPlan(new PlanInput { Key = "team", Name = "Team",
-      Prices = [ new PlanStartingPrice { Interval = BillingInterval.Yearly, Amount = 90m, Currency = "GBP" } ] }));
+    var refused = Assert.Throws<Exception>(() => SubscriptionPlan.Define(new SubscriptionPlan.Input { Key = "team", Name = "Team",
+      Prices = [ new SubscriptionPlan.StartingPrice { Interval = BillingInterval.Yearly, Amount = 90m, Currency = "GBP" } ] }));
     Assert.Contains("does not sell in GBP", refused.Message);
   }
 }
@@ -229,12 +229,12 @@ void a_subscription_moves_to_the_shops_currency_at_that_days_rate_told_a_notice_
     Assert.Equal(134.98m, sub.Items.Single().MovedPrice);
     Assert.Equal(stopped.AddDays(30).Date, sub.MovesOn!.Value.Date);
     Assert.Equal("SEK", sub.Currency);                                          // nothing moves before the day
-    Assert.StartsWith("Moves to EUR on", CurrencyMoveText(sub));
+    Assert.StartsWith("Moves to EUR on", sub.CurrencyMoveText());
     var mail = ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.Contains("charged in EUR"));
     Assert.Contains("We no longer sell in SEK", mail.Text);
     Assert.Contains("€134.98 every four weeks, instead of 1,528 kr", mail.Text);
     Assert.Contains("1 SEK is 0.0883 EUR", mail.Text);
-    var notice = JsonSerializer.Deserialize<NoticeBody>(SubscriptionNotice.Single(n => n.Kind == NoticeKind.CurrencyMoving).Body);
+    var notice = JsonSerializer.Deserialize<Subscription.NoticeBody>(SubscriptionNotice.Single(n => n.Kind == NoticeKind.CurrencyMoving).Body);
     Assert.Equal(134.98m, notice.NewPrice);
     Assert.Equal("EUR", notice.NewCurrency);
     Assert.Equal("SEK", notice.Currency);
@@ -249,7 +249,7 @@ void a_subscription_moves_to_the_shops_currency_at_that_days_rate_told_a_notice_
     Assert.Null(sub.Currency);
     Assert.Equal("SEK", sub.MovedFrom);
     Assert.Equal("", sub.RenewalWaits);
-    Assert.StartsWith("Moved from SEK on", CurrencyMoveText(sub));
+    Assert.StartsWith("Moved from SEK on", sub.CurrencyMoveText());
     var renewal = sub.Charges.Single(c => c.At > sub.StartedAt && c.Kind == ChargeKind.Renewal);
     Assert.Equal(134.98m, renewal.Amount);
     Workflow.Settle(renewal.Order!);
@@ -276,7 +276,7 @@ void a_moved_price_moves_again_only_when_the_shop_moves_the_plans_own_told_first
     Assert.Equal(134.98m, LastRenewal(sub));
     // The plan's own price goes up: she is told — it is a rise on what she pays — and pays it from the day.
     var from = DateTime.UtcNow.AddDays(31);
-    Assert.Equal(1, SchedulePrice("coffee.refill", BillingInterval.EveryFourWeeks, 140m, from, false).Told);
+    Assert.Equal(1, PlanPrice.Schedule("coffee.refill", BillingInterval.EveryFourWeeks, 140m, from, false).Told);
     var mail = ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.StartsWith("Coffee refill: a new price"));
     Assert.Contains("costs €140 every four weeks, instead of €134.98", mail.Text);
     TestClock.Advance(TimeSpan.FromDays(29));

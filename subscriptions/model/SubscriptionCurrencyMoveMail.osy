@@ -1,0 +1,46 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Shop;
+
+// A subscription in a currency the shop stops SELLING in moves to the shop's own.
+//
+// ⚑ ONLY AN EXPLICIT STOP MOVES ONE. The desk's "Only show it", stopping the rates, or the app no longer offering the
+//   currency (`IShopAddOn.CurrencyNoLongerSold`). A rate that has merely gone STALE moves nothing: the renewal waits for a
+//   fresh one, as before — a weekend without a rate is not the shop deciding anything, and a price moved on a missing
+//   rate could not be moved back.
+// ⚑ AT A PRICE CONVERTED THAT DAY, TOLD FIRST. Each item's price as it stands in the old currency, converted at the day's
+//   rate — the rate the shop stopped on, while it still stands — and rounded by the shop's own rule
+//   (`ShopSettings.Rounding`). The subscriber is mailed (in their own language) and the other system sent a notice at
+//   once, and the move applies from the first renewal on or after `PriceNoticeDays` later: the same lead time a price
+//   rise is owed, since the terms change, and the same chance to stop first.
+// ⚑ UNTIL THEN, AS AGREED IF IT CAN BE. A renewal due before the day renews in the old currency if the shop sells in it
+//   again by then; otherwise it waits, as any renewal the shop cannot charge waits — and once the day comes the new
+//   period starts THAT day: the days it waited were the shop's doing, and are not charged.
+// ⚑ AND THEN FIXED, as a converted price in a sold currency is: the moved price is paid at each renewal until the shop
+//   moves the plan's own price (`PlanPrice.Schedule`, with its notice) — never quietly snapped to the plan's list price, which
+//   could be a rise nobody was told of.
+
+/// The subscriber is told their subscription moves to the shop's own currency, because the shop no longer sells in
+/// theirs: the price per period before and after, the day's rate it was converted at, from when, and how to stop
+/// first. In the language of their account.
+[Email]
+internal component SubscriptionCurrencyMoveMail(Subscription sub, string from, decimal before, decimal after, decimal perUnit) {
+  language => sub.Customer.Language;
+  subject => $"Your subscription at {TheShop().Name} is charged in {TheShop().Currency} from {(sub.MovesOn ?? DateTime.UtcNow).ToString("d MMMM yyyy")}";
+  render {
+    var shop = TheShop();
+    var plans = string.Join(", ", sub.Items.ToList().Select(i => i.Plan.Name));
+    var day = (sub.MovesOn ?? DateTime.UtcNow).ToString("d MMMM yyyy");
+    ShopMailLayout($"{plans}: {MoneyIn(after, shop.Currency, shop)} from {day}") {
+      EmailHeading($"{plans} in {shop.Currency}");
+      EmailText($"We no longer sell in {from}. From {day} your subscription is charged in {shop.Currency}: {MoneyIn(after, shop.Currency, shop)} {sub.Interval.Label.ToLower()}, instead of {MoneyIn(before, from, shop)}.");
+      if (perUnit > 0) {
+        EmailText($"That is what you pay now, converted at today's exchange rate — 1 {from} is {(1m / perUnit):0.####} {shop.Currency} — and rounded.");
+      }
+      EmailText("It applies from your first renewal on or after that day; what you have paid for already does not change.");
+      EmailText("If you would rather stop, you can end your subscription at the end of a period from your account.");
+      EmailButton("Your subscriptions", ShopLink(App.Setting<ShopSetup>().AccountPath));
+    }
+  }
+}

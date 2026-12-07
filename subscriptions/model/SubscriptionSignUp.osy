@@ -1,0 +1,174 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+
+public entity SubscriptionSignUp {
+  [Required] ShopAccount Account;
+  [Required] Bag Bag;
+  [Required] SubscriptionPlan Plan;
+  BillingInterval Interval;
+  SignUpState State;                                  // no default — SignUpLife owns it
+  /// The bag line it put in — gone once the bag became an order, or when the customer took it out.
+  BagLine? Line;
+  Order? Order;
+  Subscription? Subscription;
+  [MaxLength(300)] string Answer = "";
+  security {
+    // A customer chooses for THEMSELVES, into THEIR bag; everything after the choice is the shop's.
+    allow read when IsAuthenticated where Account == user;
+    allow read when IsShopStaff;
+    allow create when IsAuthenticated where Account == user && Bag.Owner == user;
+    allow create when IsShopStaff;
+  }
+
+  [SuppressWarning("cost-unbounded-read")]   // one bag's other sign-ups — at most the one it replaces
+  internal string PutPlanInBag() {
+    var plan = this.Plan;
+    if (plan.Retired || plan.IsAddOn || plan.Sells == null) { return $"{plan.Name} is not on sale."; }
+    // Agreed in the currency the bag is bought in — the shop's own, or one it SELLS in — and renewed in it.
+    var currency = SubscriptionPlan.OwnOrNull(BagCurrency(this.Bag));
+    if (!plan.SoldEvery(this.Interval, currency)) { return $"{plan.Name} is not sold {this.Interval.Label.ToLower()}."; }
+    decimal price;
+    try { price = plan.AmountIn(this.Interval, currency, DateTime.UtcNow); }
+    catch (Exception ex) { return ex.Message; }
+    // One subscription line per bag: choosing again replaces the choice.
+    foreach (var other in SubscriptionSignUp.Where(o => o.Bag == this.Bag && o.State == SignUpState.InBag && o.Id != this.Id).ToList()) {
+      if (other.Line != null) { DropLine(other.Line!); }
+      SignUpLife.RaiseDrop(other);
+    }
+    var line = new BagLine { Bag = this.Bag, Variant = plan.Sells!, Quantity = 1, PriceWhenAdded = price };
+    new AgreedLinePrice { Line = line, Price = price, Currency = currency, Label = $"{plan.Name} — {this.Interval.Label.ToLower()} subscription" };
+    this.Line = line;
+    this.Bag.SaveMethod = true;                        // renewals are charged to the card this order is paid with
+    return "";
+  }
+
+  /// The bag moved to another currency: the plan is agreed again in it, at its price there — as the shop.
+  internal void RepriceSignUp() {
+    if (this.Line == null) { return; }
+    var line = this.Line!;
+    var agreed = line.Agreed.FirstOrDefault();
+    if (agreed == null) { return; }
+    var currency = SubscriptionPlan.OwnOrNull(BagCurrency(this.Bag));
+    if (!this.Plan.SoldEvery(this.Interval, currency)) { return; }
+    try {
+      agreed.Price = this.Plan.AmountIn(this.Interval, currency, DateTime.UtcNow);
+      agreed.Currency = currency;
+      line.PriceWhenAdded = agreed.Price;
+    }
+    catch (Exception ex) { Log.Warning($"A subscription in a bag could not be priced in {currency ?? TheShop().Currency}: {ex.Message}"); }
+  }
+
+  private static void DropLine(BagLine line) {
+    line.Delete();                                  // its agreed price goes with it
+  }
+
+  /// The paid order is the first period: the subscription starts now, charged as that order, and renews on the card the
+  /// customer asked to keep (looked up at the first renewal when it is not yet known).
+  internal void StartFromOrder() {
+    var order = this.Order!;
+    var now = DateTime.UtcNow;
+    var plan = this.Plan;
+    // In the currency the order was bought in, at the price it was bought at — what the customer agreed to.
+    var sub = new Osysharp.Shop.Subscriptions.Subscription { Customer = this.Account, Interval = this.Interval, StartedAt = now, PeriodStart = now,
+                                 PeriodEnd = Osysharp.Shop.Subscriptions.Subscription.PeriodAfter(now, this.Interval), PaymentKey = order.PaymentMethod,
+                                 DeliveryId = plan.Kind == PlanKind.Shipped ? order.DeliveryMethod : "",
+                                 Currency = SubscriptionPlan.OwnOrNull(order.Currency) };
+    var paid = order.Lines.ToList().FirstOrDefault(l => l.Variant == plan.Sells);
+    if (paid != null) { new SubscriptionItem { Subscription = sub, Plan = plan, Quantity = 1, UnitPrice = paid.Price }; }
+    else { sub.Carry(plan, 1); }
+    new SubscriptionCharge { Subscription = sub, Kind = ChargeKind.Renewal, At = now, Amount = sub.PeriodTotal(),
+                             Description = $"{plan.Name}, {this.Interval.Label.ToLower()} — first period", Order = order, Settled = true };
+    this.Subscription = sub;
+    sub.Notify(NoticeKind.Started, null);
+  }
+
+  /// The customer chooses a plan for their bag. Answers the sign-up: in the bag, or dropped with why.
+  ///
+  /// ⚑ CALLABLE BY A SIGNED-OUT VISITOR, because a plan page is a public page and the refusal below is written FOR the
+  ///   visitor: a guest pressing "Choose" on a store's plan page is told "Sign in to subscribe". The sign-up row itself stays gated by
+  ///   its own `security { }` (created only for the signed-in caller, into their own bag).
+  [AllowAnonymous]
+  public static SubscriptionSignUp ChooseSubscription(string planKey, BillingInterval interval) {
+    var me = MyShopAccount();
+    if (me == null) { throw new Exception("Sign in to subscribe — the subscription is kept on your account."); }
+    var plan = SubscriptionPlan.FirstOrDefault(p => p.Key == planKey);
+    if (plan == null) { throw new Exception($"There is no plan '{planKey}'."); }
+    var s = new SubscriptionSignUp { Account = me!, Bag = BagFor(true), Plan = plan, Interval = interval };
+    UnitOfWork.Commit();
+    Workflow.Settle(s);
+    return s;
+  }
+
+  /// A sign-up still in the bag the order was placed from is bound to the order; one taken out of it is let go.
+  [On] public static void BindTheSignUps(OrderPlaced e) {
+    var order = e.Order;
+    if (order.Account == null) { return; }
+    var account = order.Account!;
+    foreach (var s in SubscriptionSignUp.Where(x => x.Account == account && x.State == SignUpState.InBag).ToList()) {
+      // Still in the bag it was chosen into, so it is in this order; a line taken out is a choice undone.
+      if (s.Line != null && order.Lines.Any(l => l.Variant == s.Plan.Sells)) {
+        s.Order = order;
+        SignUpLife.RaisePlaced(s);
+      } else if (s.Line == null) {
+        SignUpLife.RaiseDrop(s);
+      }
+    }
+  }
+
+  /// A period paid — however it was paid: the kept card, a transfer staff marked, a link the customer used. What the
+  /// other system hears about money drawn comes from here, once per paid order.
+  [On] public static void StartWhatWasPaidFor(OrderPaid e) {
+    var order = e.Order;
+    foreach (var c in SubscriptionCharge.Where(x => x.Order == order && x.Kind == ChargeKind.Renewal).ToList()) {
+      c.Subscription.Notify(c.Subscription.Status == SubscriptionStatus.PastDue ? NoticeKind.Recovered : NoticeKind.Renewed, c);
+    }
+    foreach (var s in SubscriptionSignUp.Where(x => x.Order == order && x.State == SignUpState.Ordered).ToList()) {
+      SignUpLife.RaisePaid(s);
+    }
+  }
+
+  /// An order called off before it was paid lets its sign-ups go.
+  [On] public static void LetTheSignUpsGo(OrderCancelled e) {
+    var order = e.Order;
+    foreach (var s in SubscriptionSignUp.Where(x => x.Order == order && x.State == SignUpState.Ordered).ToList()) {
+      SignUpLife.RaiseDrop(s);
+    }
+  }
+}
+
+/// Puts the chosen plan in the bag at its price, on the shop's authority.
+public workflow SignUpLife {
+  Tracks    = SubscriptionSignUp.State;
+  Autostart = true;
+  Initial   = Choosing;
+  event Placed();
+  event Paid();
+  event Drop();
+  /// The bag moved to another currency: the plan is agreed again in it.
+  event Reprice();
+  state Choosing {
+    enter {
+      var answer = this.Item.PutPlanInBag();
+      this.Item.Answer = answer;
+      if (answer == "") { goto InBag; }
+      goto Dropped;
+    }
+  }
+  state InBag {
+    subscribe Placed() as BecameAnOrder;
+    on BecameAnOrder() { goto Ordered; }
+    subscribe Reprice() as Moved;
+    on Moved() { this.Item.RepriceSignUp(); }
+    subscribe Drop() as TakenOut;
+    on TakenOut() { goto Dropped; }
+  }
+  state Ordered {
+    subscribe Paid() as OrderPaid;
+    on OrderPaid() { this.Item.StartFromOrder(); goto Started; }
+    subscribe Drop() as OrderEnded;
+    on OrderEnded() { goto Dropped; }
+  }
+  terminal success Started { }
+  terminal cancel Dropped { }
+}

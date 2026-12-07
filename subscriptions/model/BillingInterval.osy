@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// The catalogue: what can be subscribed to, what it costs per interval, and what it grants.
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum BillingInterval {
+  [Label("Every month")] Monthly,
+  [Label("Every year")] Yearly,
+  [Label("Every two weeks")] EveryTwoWeeks,
+  [Label("Every four weeks")] EveryFourWeeks,
+}

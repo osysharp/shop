@@ -1,0 +1,6 @@
+namespace Osysharp.Shop.Subscriptions;
+
+[Composable]
+internal component SubscriptionDeskLabel(string text) {
+  render { Text(text, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold, color: Colors.TextMuted); }
+}

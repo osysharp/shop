@@ -1,0 +1,23 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// What a customer asks of their own subscription. They never write the subscription — they write a REQUEST, and the
+// subscription's shop applies it: the rules of what may change, and when, live in one place (ApplyRequest), and every
+// ask is kept with its answer.
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum RequestKind {
+  /// End it when the period ends — what is paid for is kept until then.
+  [Label("Cancel at the end of the period")] CancelAtPeriodEnd,
+  /// Take back a cancellation that has not happened yet.
+  [Label("Keep renewing")] KeepRenewing,
+  [Label("Pause")] Pause,
+  [Label("Resume")] Resume,
+  /// Another plan from the next renewal — never inside a paid period, so nothing is charged or credited now.
+  [Label("Change plan at renewal")] ChangePlanAtRenewal,
+  /// Nothing ordered or charged for the next period; the one after comes as usual.
+  [Label("Skip the next one")] SkipNext,
+  /// Another cadence from the next renewal — "every two weeks".
+  [Label("Change how often")] ChangeInterval,
+  /// How many of a shipped plan come, from the next delivery.
+  [Label("Change how many")] ChangeQuantity,
+}

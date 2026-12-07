@@ -1,0 +1,15 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// A customer's subscription: its items, its period, and every change — each priced, and written to its charges.
+//
+// ⚑ ONLY STAFF, OR ANOTHER SYSTEM ACTING FOR THE SHOP, CHANGE A SUBSCRIPTION IN THIS SLICE. A change writes charges, and
+//   a customer who could write a charge could write a credit. Customer self-service comes as a request the
+//   subscription's workflow applies with the shop's authority — the erasure request's shape (Osysharp.Shop Privacy).
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum SubscriptionStatus {
+  [Label("Active")] Active,
+  [Label("Paused")] Paused,
+  [Label("Past due")] PastDue,
+  [Label("Cancelled")] Cancelled,
+}

@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Subscriptions;
+
+public enum NoticeState {
+  [Label("Sending")] Sending,
+  [Label("Delivered")] Delivered,
+  /// Refused for a day — kept, for staff to look at and send again.
+  [Label("Given up")] GivenUp,
+}

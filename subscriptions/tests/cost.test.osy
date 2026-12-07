@@ -22,14 +22,14 @@ void what_a_customer_may_use_reads_the_same_however_many_items_they_hold() {
   runas (Ops) {
     var one = NewCustomer("one@example.test");
     var three = NewCustomer("three@example.test");
-    Subscribe(one, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    Subscribe(three, "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
-    EntitlementsOf(Customer());   // the first read sets up what every later one reuses — not what this compares
+    Subscription.Subscribe(one, "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Subscription.Subscribe(three, "pro", ["addon.ha", "addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    Subscription.EntitlementsOf(Customer());   // the first read sets up what every later one reuses — not what this compares
     var mark = Cost.Mark();
-    var few = EntitlementsOf(one);
+    var few = Subscription.EntitlementsOf(one);
     var oneCost = Cost.StatementsSince(mark);
     mark = Cost.Mark();
-    var many = EntitlementsOf(three);
+    var many = Subscription.EntitlementsOf(three);
     var threeCost = Cost.StatementsSince(mark);
     Log.Information("EntitlementsOf: " + oneCost + " statements for one item, " + threeCost + " for three");
     Assert.Equal(10, few.Single(e => e.Key == "unit.storage-gb").Limit);
@@ -48,16 +48,16 @@ void a_new_price_reads_the_same_however_many_subscriptions_are_on_other_plans() 
   //   the two sizes then compare what the read costs, never what was already answered.
   runas (Ops) {
     var from = DateTime.UtcNow.AddDays(60);
-    SchedulePrice("free", BillingInterval.EveryFourWeeks, 0m, from, false);   // sets up what every later one reuses
-    Subscribe(NewCustomer("a1@example.test"), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
+    PlanPrice.Schedule("free", BillingInterval.EveryFourWeeks, 0m, from, false);   // sets up what every later one reuses
+    Subscription.Subscribe(NewCustomer("a1@example.test"), "pro", [], BillingInterval.EveryFourWeeks, "banktransfer", "");
     var mark = Cost.Mark();
-    var few = SchedulePrice("dedicated", BillingInterval.EveryFourWeeks, 550m, from, false);
+    var few = PlanPrice.Schedule("dedicated", BillingInterval.EveryFourWeeks, 550m, from, false);
     var fewCost = Cost.StatementsSince(mark);
     for (var i = 2; i <= 5; i++) {
-      Subscribe(NewCustomer($"a{i}@example.test"), "pro", ["addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
+      Subscription.Subscribe(NewCustomer($"a{i}@example.test"), "pro", ["addon.storage"], BillingInterval.EveryFourWeeks, "banktransfer", "");
     }
     mark = Cost.Mark();
-    var many = SchedulePrice("dedicated", BillingInterval.EveryFourWeeks, 560m, from.AddDays(7), false);   // another day: nothing to replace
+    var many = PlanPrice.Schedule("dedicated", BillingInterval.EveryFourWeeks, 560m, from.AddDays(7), false);   // another day: nothing to replace
     var manyCost = Cost.StatementsSince(mark);
     Log.Information("SchedulePrice: " + fewCost + " statements beside one other subscription, " + manyCost + " beside five");
     Assert.Equal(0, few.Told);

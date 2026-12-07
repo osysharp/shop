@@ -1,0 +1,20 @@
+namespace Osysharp.Shop.Subscriptions;
+
+// Subscribing from the store: the customer chooses a plan, it goes in their bag at the PLAN's price, they check out as
+// they would for anything, and the paid order starts the subscription — its first period, with the card kept for the
+// renewals. The customer's only write is the choice; the price, the bag line and the subscription are the shop's.
+//
+// ⚑ An app that sells subscriptions writes `use Osysharp.Shop.Subscriptions@1;` and nothing more: the shop finds the
+//   add-on (`SubscriptionsAddOn`), and the paid, placed and cancelled order are heard as the shop's events (`[On]`).
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum SignUpState {
+  [Label("Choosing")] Choosing,
+  /// In the bag at the plan's price.
+  [Label("In the bag")] InBag,
+  /// The bag became an order; the subscription starts when it is paid.
+  [Label("Ordered")] Ordered,
+  [Label("Started")] Started,
+  /// Taken out of the bag, or the plan could not be sold.
+  [Label("Dropped")] Dropped,
+}

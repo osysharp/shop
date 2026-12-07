@@ -1,0 +1,102 @@
+namespace Osysharp.Shop.Subscriptions;
+
+using Osysharp.Shop;
+using Osysharp.Payments;
+
+public entity Subscription {
+  [Required] ShopAccount Customer;
+  BillingInterval Interval;
+  /// The currency it is agreed in and renews in (ISO 4217) — null: the shop's own. A subscription bought in a currency
+  /// the shop SELLS in stays in it: its prices, charges, renewal orders, their invoices and every
+  /// price notice are in it, and the books convert each renewal at its own invoice's rate, as any sale in it.
+  [MaxLength(3)] string? Currency;
+  /// Why the renewal that is due waits — its currency is not sold now, or its rate is out of date — or "". It is
+  /// tried again every day; what it grants stays while it waits.
+  [MaxLength(300)] string RenewalWaits = "";
+  /// The shop stopped selling in `Currency`: from its first renewal on or after
+  /// this day it renews in the shop's own currency, at each item's `MovedPrice` — converted the day the shop stopped,
+  /// and told to the subscriber then, the price notice's lead time ahead. Null: nothing is moving.
+  DateTime? MovesOn;
+  /// Once the move has applied: the currency it left, and when.
+  [MaxLength(3)] string? MovedFrom;
+  DateTime? MovedAt;
+  SubscriptionStatus Status;                        // no default — SubscriptionLife owns it
+  DateTime StartedAt;
+  DateTime PeriodStart;
+  DateTime PeriodEnd;
+  /// Ends at the period's end instead of renewing.
+  bool CancelAtPeriodEnd = false;
+  DateTime? CancelledAt;
+  /// A plan waiting for the next period — a downgrade that does not take effect at once.
+  SubscriptionPlan? NextPlan;
+  /// A cadence waiting for the next period — "every two weeks from now on".
+  BillingInterval? NextInterval;
+  /// How many of a shipped plan come, from the next period — the one being paid for keeps what it had.
+  int? NextQuantity;
+  /// The next period is skipped: nothing is ordered or charged, and the one after comes as usual.
+  bool SkipNext = false;
+  /// A way to pay the customer kept — each period is charged to it, with nobody there. Null: the order waits to be
+  /// paid as any order does.
+  SavedPaymentMethod? PayWith;
+  /// How each period is paid — a key of the shop's payment providers — and, when a plan ships, how it is delivered (a
+  /// key of the shop's delivery choices). Delivery "" for a subscription that ships nothing.
+  [MaxLength(80)] string PaymentKey = "";
+  [MaxLength(120)] string DeliveryId = "";
+  [ForeignKey(Subscription)] SubscriptionItem[] Items;
+  [ForeignKey(Subscription)] SubscriptionCharge[] Charges;
+  security {
+    allow read when IsAuthenticated where Customer == user;
+    allow read when IsShopStaff;
+    allow create, update when IsShopStaff;
+  }
+}
+
+public workflow SubscriptionLife {
+  Tracks    = Subscription.Status;
+  Autostart = true;
+  Initial   = Active;
+
+  /// Staff, or another system acting for the shop, end it — now.
+  event Cancel();
+  event Pause();
+  event Resume();
+  /// A period's payment was refused, and the one it owes is paid.
+  event PaymentFailed();
+  event PaymentMade();
+
+  state Active {
+    // Once a day: a period that has ended renews — or, when it was to end, the subscription does.
+    subscribe Cancel() as CancelledNow {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Renewal(After = TimeSpan.FromDays(1), ThenEvery = TimeSpan.FromDays(1)) { this.Item.RenewIfDue(); }
+        Unfinished { }
+      }
+    }
+    on CancelledNow() { this.Item.Notify(NoticeKind.Cancelled, null); this.Item.CancelledAt = DateTime.UtcNow; goto Cancelled; }
+    subscribe Pause() as PausedNow;
+    on PausedNow() { this.Item.Notify(NoticeKind.Paused, null); goto Paused; }
+    subscribe PaymentFailed() as Refused;
+    on Refused() { goto PastDue; }
+  }
+  state Paused {
+    subscribe Resume() as ResumedNow;
+    on ResumedNow() { this.Item.Notify(NoticeKind.Resumed, null); goto Active; }
+    subscribe Cancel() as CancelledWhilePaused;
+    on CancelledWhilePaused() { this.Item.Notify(NoticeKind.Cancelled, null); this.Item.CancelledAt = DateTime.UtcNow; goto Cancelled; }
+  }
+  // What it grants stays while it is owed; once a day the payment is looked at — paid, tried again, or given up.
+  state PastDue {
+    subscribe PaymentMade() as Recovered {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Dunning(After = TimeSpan.FromDays(1), ThenEvery = TimeSpan.FromDays(1)) { this.Item.SettleIfOwed(); }
+        Unfinished { }
+      }
+    }
+    on Recovered() { goto Active; }
+    subscribe Cancel() as CancelledWhileOwed;
+    on CancelledWhileOwed() { this.Item.Notify(NoticeKind.Cancelled, null); this.Item.CancelledAt = DateTime.UtcNow; goto Cancelled; }
+  }
+  terminal success Cancelled { }
+}

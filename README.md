@@ -94,7 +94,7 @@ app MyShop {
   // Who signs in — customers and staff — is Osysharp.UserAccounts'; its mail goes through Osysharp.Mail.
   use Osysharp.Identity@0;
   use Osysharp.UserAccounts@3;
-  use Osysharp.Mail@0;
+  use Osysharp.Mail@1;
   use Osysharp.Payments.Stripe@1 { egress "api.stripe.com"; }
   use Osysharp.Payments.Klarna@1 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
   use Osysharp.Resend@1 { egress "api.resend.com"; }

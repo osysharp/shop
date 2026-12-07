@@ -4,8 +4,8 @@
 // It draws the general site contract (`Osysharp.Site.Looks`) and the shop's (`Osysharp.Shop.Looks`). It carries NO data
 // and NO logic of its own — a store installs it beside others and staff pick it per version of the site.
 package Osysharp.Shop.Looks.Drop {
-  version     "1.0.0";
-  minPlatform "0.27.1";
+  version     "1.1.0";
+  minPlatform "0.28.1";
   summary     "a shop look — the drop: black, a poster face in capitals, a ticker, mono labels, a signal-orange accent.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Looks.Drop" members;
@@ -14,7 +14,7 @@ package Osysharp.Shop.Looks.Drop {
   use Osysharp.Storage;
   use Osysharp.Shop@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.PageBuilder@1;
+  use Osysharp.PageBuilder@2;
   // The frame sends a customer to the bag, which is the store's own page.
   appPage "/bag";
   // The producer's test project: a store that wears the look, and the page the look asks it to serve.

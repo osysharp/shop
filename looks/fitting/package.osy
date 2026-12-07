@@ -5,8 +5,8 @@
 // every page, the front page, the listings, a piece's page, and the blocks staff arrange. It carries NO data and NO logic
 // of its own — a store installs it beside others and staff pick it per version of the site.
 package Osysharp.Shop.Looks.Fitting {
-  version     "1.1.0";
-  minPlatform "0.28.1";
+  version     "1.2.0";
+  minPlatform "0.28.0";
   summary     "a shop look — the fitting room: dark chocolate, Young Serif in italic, the piece pinned to half the screen, amber.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Looks.Fitting" members;

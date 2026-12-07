@@ -1,7 +1,7 @@
 package Osysharp.Shop {
-  version "1.16.0";
+  version "1.17.0";
   // Osysharp.UserAccounts 1.3's "cancel the change" link reaches the shop's address mail, and needs 0.15.1's slot.
-  minPlatform "0.27.1";
+  minPlatform "0.28.0";
   // A product capability: other kits meet it through a bridge that `completes` it, never by using it.
   role        vertical;
   summary     "an online shop's backend — catalogue, bag, orders, pluggable payment and delivery providers, returns, mail and the staff desk — with its customers and staff signing in through Osysharp.UserAccounts.";
@@ -10,7 +10,7 @@ package Osysharp.Shop {
   use Osysharp.Ui;
   // Who signs in — customers and staff alike — is an Osysharp.UserAccounts `User`: the shop's `ShopAccount` derives from it.
   use Osysharp.Identity@0;
-  use Osysharp.UserAccounts@2;
+  use Osysharp.UserAccounts@3;
   use Osysharp.Storage;
   use Osysharp.PdfWriter@0;
   // How it is paid and how goods reach the customer are contracts; the providers are the app's choice (`app.Shop`).
@@ -18,22 +18,22 @@ package Osysharp.Shop {
   use Osysharp.Shipping@0;
   use Osysharp.Http;
   // A product page's structured data (schema.org Product) comes from the SEO kit.
-  use Osysharp.Seo@0;
+  use Osysharp.Seo@1;
   // What the store's pages report to its analytics (Plausible or GA4) — `ShopAnalytics()` (model/ui/Analytics.osy).
   // The provider's hosts are the APP's to grant, on its own `use Osysharp.WebAnalytics`.
-  use Osysharp.WebAnalytics@0;
+  use Osysharp.WebAnalytics@1;
   // Its mail is designed, not typed: every mail is an `[Email]` template built from these parts (model/mail).
   use Osysharp.EmailTemplates@0;
   // The catalogue in and out of a spreadsheet (ProductsCsv.osy).
-  use Osysharp.Csv@0;
+  use Osysharp.Csv@1;
   // Staff write a mail's own words in Markdown, on the desk, and they are kept as data (model/mail/Words.osy).
   use Osysharp.Markdown;
   use Osysharp.MarkdownEditor@1;
   // The shop's mail goes through Resend, which reaches api.resend.com. A package cannot grant that; the APP that uses
-  // the shop grants it: `use Osysharp.Resend@0 { egress "api.resend.com"; }`.
-  use Osysharp.Resend@0;
+  // the shop grants it: `use Osysharp.Resend@1 { egress "api.resend.com"; }`.
+  use Osysharp.Resend@1;
   // Newsletters and the bag reminder go to readers of the app's mailing lists — consent, unsubscribe, suppression.
-  use Osysharp.MailingLists@0;
+  use Osysharp.MailingLists@1;
   // The shop's blocks (model/ui/Blocks.osy) — what staff place in a store's regions at the page desk.
   use Osysharp.Blocks;
   // …drawn as the general site contract's block TYPES — a hero, a quote, the footer's words — in

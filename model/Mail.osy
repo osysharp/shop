@@ -103,7 +103,7 @@ public workflow ShopMailDelivery {
           To = [this.Item.To], Subject = this.Item.Subject, Text = this.Item.Text, Html = this.Item.Html,
           ReplyTo = shop.ContactEmail == null ? [] : [shop.ContactEmail],
           Attachments = InlineAttachments(this.Item),
-          Headers = this.Item.ListUnsubscribe == null ? new Dictionary<string, string>() : ListUnsubscribeHeaders(this.Item.ListUnsubscribe!),
+          Headers = this.Item.ListUnsubscribe == null ? new Dictionary<string, string>() : EmailMessage.ListUnsubscribeHeaders(this.Item.ListUnsubscribe!),
         },
         "shopmail-" + this.Item.Id.ToString());
       this.Item.SentAt = DateTime.UtcNow;

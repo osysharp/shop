@@ -75,7 +75,7 @@ public string ProductsCsv() {
   }
   var columns = ProductColumns();
   foreach (var code in sold) { columns.Add($"Price {code}"); }
-  return WriteCsv(columns, rows);
+  return CsvTable.Write(columns, rows);
 }
 
 /// The export as a file in the app's store, and a link to download it that works for a few minutes.
@@ -91,7 +91,7 @@ public string ProductsCsvLink() {
 [Authorize(IsShopStaff)]
 public ProductImport ImportProductsCsv(string text, bool apply) {
   var report = new ProductImport();
-  var table = ReadCsv(text);
+  var table = CsvTable.Read(text);
   if (table.Column("SKU") < 0 && table.Column("Product") < 0 && table.Column("Slug") < 0) {
     report.Problems.Add(new ImportProblem { Line = 1, Message = "The first line names no SKU, Product or Slug column — is it the header row?" });
     return report;

@@ -1365,7 +1365,7 @@ public component DeskCampaignEditor(ShopCampaign campaign) {
   List<ListInfo> lists = [];
   string sending = "";
 
-  on mount { lists = DeclaredLists(); Refresh(); }
+  on mount { lists = ListInfo.AllDeclared(); Refresh(); }
 
   action Refresh() {
     // The preview greets a reader with a first and a last name, so `{subscriber.firstname}` shows what it does.

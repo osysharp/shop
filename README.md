@@ -93,11 +93,11 @@ app MyShop {
   }
   // Who signs in — customers and staff — is Osysharp.UserAccounts'; its mail goes through Osysharp.Mail.
   use Osysharp.Identity@0;
-  use Osysharp.UserAccounts@2;
+  use Osysharp.UserAccounts@3;
   use Osysharp.Mail@0;
-  use Osysharp.Payments.Stripe@0 { egress "api.stripe.com"; }
+  use Osysharp.Payments.Stripe@1 { egress "api.stripe.com"; }
   use Osysharp.Payments.Klarna@1 { egress "api.klarna.com"; egress "api.playground.klarna.com"; }
-  use Osysharp.Resend@0 { egress "api.resend.com"; }
+  use Osysharp.Resend@1 { egress "api.resend.com"; }
   model "model/**/*.osy";
 }
 ```
@@ -167,7 +167,7 @@ To show prices in a visitor's own currency, list a rate provider and the currenc
 own `use`, so a shop that shows one currency grants nothing):
 
 ```osy
-// app.osy:   use Osysharp.Shop.ExchangeRates@0 { egress "www.ecb.europa.eu"; }
+// app.osy:   use Osysharp.Shop.ExchangeRates@1 { egress "www.ecb.europa.eu"; }
 app.Shop = new ShopSetup { …, ExchangeRates = new EcbRates(), DisplayCurrencies = ["EUR", "NOK", "DKK", "USD"] };
 ```
 

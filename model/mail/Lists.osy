@@ -57,7 +57,7 @@ public component ShopListConfirmation(ListSubscriber reader, MailingList list, s
 public string NewsletterWords() {
   var key = App.Setting<ShopSetup>().NewsletterList;
   if (key == "") { return ""; }
-  var list = DeclaredLists().FirstOrDefault(l => l.Key == key);
+  var list = ListInfo.AllDeclared().FirstOrDefault(l => l.Key == key);
   if (list == null) { return ""; }
   var reminders = App.Setting<ShopSetup>().BagReminderList == key;
   return $"Yes, send me {list.Name}{(reminders ? ", and one reminder if I leave something in my bag" : "")}. I can leave at any time.";
@@ -69,7 +69,7 @@ public string NewsletterWords() {
 public string JoinNewsletterAtCheckout(string email, string name = "") {
   var words = NewsletterWords();
   if (words == "") { return ""; }
-  return SignUpToList(email, App.Setting<ShopSetup>().NewsletterList, "checkout", words, name);
+  return MailingList.SignUp(email, App.Setting<ShopSetup>().NewsletterList, "checkout", words, name);
 }
 
 // ── a campaign sent to a list ────────────────────────────────────────────────────────────────────────────────
@@ -103,8 +103,8 @@ public CampaignSendReport SendShopCampaign(Guid campaignId, string listKey) {
   var campaign = ShopCampaign.Single(c => c.Id == campaignId);
   var refusal = ShopCampaignRefusal(campaign);
   if (refusal != "") { return new CampaignSendReport { Problem = refusal }; }
-  if (DeclaredLists().All(l => l.Key != listKey)) { return new CampaignSendReport { Problem = "Choose the list to send it to." }; }
-  var result = SendToList(new ShopCampaignToList { Campaign = campaign }, listKey);
+  if (ListInfo.AllDeclared().All(l => l.Key != listKey)) { return new CampaignSendReport { Problem = "Choose the list to send it to." }; }
+  var result = ListCampaign.SendToList(new ShopCampaignToList { Campaign = campaign }, listKey);
   if (result.Sent > 0 || result.AlreadySent > 0) {
     campaign.State = ShopCampaignState.Sent;
     if (campaign.SentAt == null) { campaign.SentAt = DateTime.UtcNow; }
@@ -192,17 +192,17 @@ public bool RemindAboutBag(BagReminder reminder) {
     return false;
   }
   // Only a confirmed reader of the reminder list — the consent is theirs, given in their own words.
-  var choice = ListChoicesFor(owner.Email).FirstOrDefault(c => c.Key == setup.BagReminderList);
+  var choice = ListSubscriber.ChoicesFor(owner.Email).FirstOrDefault(c => c.Key == setup.BagReminderList);
   if (choice == null || !choice.On || choice.Waiting || choice.Stopped) { return false; }
-  var reader = ListSubscriber.Single(s => s.Email == ListAddress(owner.Email));
+  var reader = ListSubscriber.Single(s => s.Email == ListSubscriber.NormalAddress(owner.Email));
   // ONE reader link (a platform grant), in the footer and in the one-click header alike.
   var link = $"{ListReaderLink.For(reader)}";
   var lists = App.Setting<MailingListSetup>();
   // …and a link that opens THIS bag on whatever device the mail is read on — the bag is the account's, and the phone
   // the mail is read on is rarely signed in.
   var resume = ShopLink($"{setup.ResumeBagPath}/{ResumeBag.For(bag)}");
-  Mail(owner.Email, setup.Mails.BagReminder(bag, ListLink(lists.PreferencesPath, link), resume),
-       ListLink(lists.OneClickPath, link, setup.BagReminderList), $"bag-{bag.Id}-{touched.Ticks}");
+  Mail(owner.Email, setup.Mails.BagReminder(bag, ListSubscriber.LinkUrl(lists.PreferencesPath, link), resume),
+       ListSubscriber.LinkUrl(lists.OneClickPath, link, setup.BagReminderList), $"bag-{bag.Id}-{touched.Ticks}");
   bag.RemindedAt = DateTime.UtcNow;
   reminder.SentAt = DateTime.UtcNow;
   return true;

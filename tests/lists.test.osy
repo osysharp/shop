@@ -68,7 +68,7 @@ string RemindedLink() {
 void JoinsTheLetter(string email) {
   Assert.Equal("", JoinNewsletterAtCheckout(email));
   var confirm = OutboxTo(email).Last(m => m.Subject.StartsWith("Confirm your subscription"));
-  Assert.Equal("", ConfirmSubscription(ListConfirmation.From(ConfirmToken(confirm.Text))));
+  Assert.Equal("", ListSubscriber.ConfirmByLink(ListConfirmation.From(ConfirmToken(confirm.Text))));
 }
 
 [Test(Floor)]
@@ -85,13 +85,13 @@ void the_checkout_box_asks_for_confirmation_with_the_words_it_showed() {
     var consent = ListConsent.Single(c => c.Kind == ConsentKind.Given);
     Assert.Equal("checkout", consent.Source);
     Assert.Equal(NewsletterWords(), consent.Words);
-    Assert.Equal(0, ReadersOf("letter").Count);                            // nothing until it is confirmed
+    Assert.Equal(0, ListSubscriber.OnList("letter").Count);                            // nothing until it is confirmed
   }
-  Assert.Equal("", ConfirmSubscription(ListConfirmation.From(ConfirmToken(mails[0].Text))));
-  runas (Desk) { Assert.Equal(1, ReadersOf("letter").Count); }
+  Assert.Equal("", ListSubscriber.ConfirmByLink(ListConfirmation.From(ConfirmToken(mails[0].Text))));
+  runas (Desk) { Assert.Equal(1, ListSubscriber.OnList("letter").Count); }
   // Maja, signed in, sees her own address on the list — and nobody else's.
   runas (Maja) {
-    Assert.True(ListChoicesFor("maja@example.test").Single(c => c.Key == "letter").On);
+    Assert.True(ListSubscriber.ChoicesFor("maja@example.test").Single(c => c.Key == "letter").On);
     Assert.Equal(1, ListSubscriber.Count());
   }
   runas (Olle) { Assert.Equal(0, ListSubscriber.Count()); }
@@ -187,7 +187,7 @@ void erasing_a_customer_takes_them_off_the_list() {
   runas (Desk) {
     foreach (var e in ShopErasure.ToList()) { Workflow.Settle(e); }
     Assert.False(ListSubscriber.Any(s => s.Email == "maja@example.test"));
-    Assert.Equal(0, ReadersOf("letter").Count);
+    Assert.Equal(0, ListSubscriber.OnList("letter").Count);
   }
 }
 

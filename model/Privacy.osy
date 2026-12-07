@@ -161,7 +161,7 @@ void Erase(ShopAccount account) {
   }
   foreach (var a in StockAlert.Where(a => a.Email == email).ToList()) { a.Delete(); }
   // …and off every mailing list: the address, the lists, the consents and what was sent (Osysharp.MailingLists).
-  EraseReader(email);
+  ListSubscriber.EraseAddress(email);
   foreach (var m in ShopMail.Where(m => m.To == email).ToList()) {
     m.To = "erased";
     m.Text = "(erased at the customer's request)";
@@ -182,7 +182,7 @@ void Erase(ShopAccount account) {
   // …and the account itself, as Osysharp.UserAccounts erases one: it can no longer sign in (no password, no second factor,
   // no linked provider, no role, every session ended, every link and code it was mailed spent), and its address and name
   // are gone — the row stays, because the books' orders still name it.
-  EraseAccount(account);
+  account.Erase();
 }
 
 /// The customer's saved ways to pay, forgotten — at the provider too, which is a call over the network, and so made on

@@ -40,7 +40,7 @@ public class AgeCheckStart {
 /// What a provider answers when asked how a check stands.
 public class AgeCheckAnswer {
   public AgeCheckStatus Status = AgeCheckStatus.Waiting;
-  /// The date of birth the provider vouches for — only when `Verified`. The shop reads it once, to compare it with the
+  /// The date of birth the provider vouches for — only when `Accounts.Verified`. The shop reads it once, to compare it with the
   /// age the bag needs, and keeps none of it.
   public DateOnly? BornOn = null;
   /// For the customer: what to do while it waits ("Open BankID and scan the code"), or why it failed.

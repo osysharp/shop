@@ -447,8 +447,11 @@ public ResumeBagView BagToResume(ResumeBag link) {
     // language, so "Only 2 left" may be "Bara 2 kvar".
     var coming = l.Quantity;
     if (v.Product.Status != ProductStatus.Listed) { line.Problem = "No longer for sale"; coming = 0; }
-    else if (!v.Unlimited && Buyable(v) == 0) { line.Problem = "Sold out"; coming = 0; }
-    else if (!v.Unlimited && l.Quantity > Buyable(v)) { line.Problem = Buyable(v) == 1 ? "Only one left" : $"Only {Buyable(v)} left"; coming = Buyable(v); }
+    else if (!v.Unlimited) {
+      var buyable = Buyable(v);
+      if (buyable == 0) { line.Problem = "Sold out"; coming = 0; }
+      else if (l.Quantity > buyable) { line.Problem = buyable == 1 ? "Only one left" : $"Only {buyable} left"; coming = buyable; }
+    }
     line.Amount = line.Price * coming;
     view.Total = view.Total + line.Amount;
     view.Lines.Add(line);

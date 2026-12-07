@@ -31,8 +31,9 @@ public component ShopPayLinkMail(Order order, string link) {
     var shop = TheShop();
     var contact = order.Contact.FirstOrDefault();
     var due = AmountDue(order);
+    var dueText = OrderMoney(due, order);
     var exchange = order.ExchangeFor != null;
-    ShopMailLayout($"Pay {OrderMoney(due, order)} for order {order.Reference}") {
+    ShopMailLayout($"Pay {dueText} for order {order.Reference}") {
       EmailHeading(contact == null ? "Your order is ready to pay" : $"{FirstName(contact.Name)}, your order is ready to pay");
       EmailText(exchange
         ? $"What you sent back from order {order.ExchangeFor!.Reference} is in. What you chose instead costs more — pay the difference with the button below and it goes out to you."
@@ -47,10 +48,10 @@ public component ShopPayLinkMail(Order order, string link) {
         if (order.GiftCardUsed > 0) { EmailRow("Paid with gift card", $"−{OrderMoney(order.GiftCardUsed, order)}"); }
         if (order.CreditUsed > 0) { EmailRow("Paid with store credit", $"−{OrderMoney(order.CreditUsed, order)}"); }
         if (order.ExchangeCredit > 0) { EmailRow("What you sent back", $"−{OrderMoney(order.ExchangeCredit, order)}"); }
-        EmailTotal(due == order.Total ? "Total" : "To pay", OrderMoney(due, order));
+        EmailTotal(due == order.Total ? "Total" : "To pay", dueText);
       }
       if (order.Vat > 0) { EmailNote(VatLines(order, shop)); }
-      EmailButton($"Pay {OrderMoney(due, order)}", link);
+      EmailButton($"Pay {dueText}", link);
       EmailNote("The link pays this order only, and stops working once it is paid or called off.");
     }
   }

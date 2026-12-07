@@ -11,7 +11,7 @@ public class AgentDescriptionWriter : IProductWriter {
 
   public bool IsOn() {
     if (!Listed()) { return false; }
-    var seat = AgentSeat.FirstOrDefault(s => s.Agent == AgentName());
+    var seat = AgentSeat.FirstOrDefault(s => s.Agent == AgentDescriptionWriter.AgentName());
     return seat != null && seat.Sponsor != null && !seat.Paused;
   }
 
@@ -41,7 +41,7 @@ public class AgentDescriptionWriter : IProductWriter {
       state.NotReady = "Not set up — the app does not list the description writer among its agents.";
       return state;
     }
-    var name = AgentName();
+    var name = AgentDescriptionWriter.AgentName();
     var seat = AgentSeat.FirstOrDefault(s => s.Agent == name);
     var since = DateTime.UtcNow.AddDays(-30);
     var work = AgentTask.Where(w => w.Agent == name && w.StartedAt >= since).ToList();
@@ -54,13 +54,13 @@ public class AgentDescriptionWriter : IProductWriter {
 
   public void TurnOn() {
     var name = Agents.Of<DescriptionWriter>().Name;
-    SponsorAgent(name, Principal.Single(p => p.Id == Session.CurrentUser!.Id));
-    ResumeAgent(name, "Turned on in the desk's Settings.");
+    AgentSeat.NameSponsor(name, Principal.Single(p => p.Id == Session.CurrentUser!.Id));
+    AgentSeat.Resume(name, "Turned on in the desk's Settings.");
     UnitOfWork.Commit();
   }
 
   public void TurnOff() {
-    PauseAgent(Agents.Of<DescriptionWriter>().Name, "Turned off in the desk's Settings.");
+    AgentSeat.Pause(Agents.Of<DescriptionWriter>().Name, "Turned off in the desk's Settings.");
     UnitOfWork.Commit();
   }
 
@@ -68,7 +68,7 @@ public class AgentDescriptionWriter : IProductWriter {
   private static string AgentName() => typeof(DescriptionWriter).FullName;
 
   /// Whether the app lists the writer among its agents (`app.Agents`).
-  private static bool Listed() => Agents.Names().Contains(AgentName());
+  private static bool Listed() => Agents.Names().Contains(AgentDescriptionWriter.AgentName());
 
   /// What the writer is told about `product`: the shop it is sold in, and everything the product says of itself — read
   /// with the asking staff member's own access.

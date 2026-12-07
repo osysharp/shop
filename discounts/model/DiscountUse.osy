@@ -20,7 +20,6 @@ public entity DiscountUse {
   }
 
   /// A code used on an order is counted, and taken off the bag it came from — heard once the order is placed.
-  [SuppressWarning("cost-unbounded-read")]   // the code's rows on this order's own bags — the buyer's, or the counter's sale
   [On] internal static void CountTheCodes(OrderPlaced e) {
     var order = e.Order;
     var email = order.Contact.FirstOrDefault()?.Email?.Trim().ToLower();
@@ -30,8 +29,9 @@ public entity DiscountUse {
       if (d == null) { continue; }
       d.Uses = d.Uses + 1;
       new DiscountUse { Discount = d, Order = order, Email = email, EmailHash = email == null ? null : Security.Fingerprint(email) };
-      // …and off a counter's sale, so the next customer at the counter does not find it there.
-      foreach (var b in BagCode.Where(x => x.Discount == d && (x.Bag.Owner == order.Account && order.Account != null || order.AtCounter && x.Bag == order.PlacedFrom)).ToList()) { b.Delete(); }
+      // Off the buyer's own bags, and off a counter's sale so the next customer at the counter does not find it there:
+      // one delete in the database, which reads none of the rows it takes.
+      BagCode.Where(x => x.Discount == d && (x.Bag.Owner == order.Account && order.Account != null || order.AtCounter && x.Bag == order.PlacedFrom)).Delete();
     }
   }
 

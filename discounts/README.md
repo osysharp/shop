@@ -29,7 +29,7 @@ your desk, and the shop prices every code with the basket.
 ```osy
 // app.osy
 use Osysharp.Shop@1 { egress "api.resend.com"; secret "ResendApiKey"; }
-use Osysharp.Resend@0 { egress "api.resend.com"; }
+use Osysharp.Resend@1 { egress "api.resend.com"; }
 use Osysharp.Shop.Discounts@1;
 ```
 

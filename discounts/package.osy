@@ -1,8 +1,8 @@
 // Osysharp.Shop.Discounts — discount codes for Osysharp.Shop, as an add-on: percent or amount off, or free delivery; a
 // minimum spend, a start and an end, a limit in all and per customer. The shop finds it: an app's `use` line is all.
 package Osysharp.Shop.Discounts {
-  version     "1.0.0";
-  minPlatform "0.27.1";
+  version     "1.1.0";
+  minPlatform "0.28.0";
   summary     "discount codes for the shop — percent, amount or free delivery, with limits and dates.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Discounts" members;

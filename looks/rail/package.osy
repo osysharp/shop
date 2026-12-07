@@ -6,8 +6,8 @@
 // every page, the front page, the listings, a piece's page, and the blocks staff arrange. It carries NO data and NO logic
 // of its own — a store installs it beside others and staff pick it per version of the site.
 package Osysharp.Shop.Looks.Rail {
-  version     "1.0.0";
-  minPlatform "0.27.1";
+  version     "1.1.0";
+  minPlatform "0.28.1";
   summary     "a shop look — the rail: a bottle-green wall, a big tight grotesk, finds pinned at an angle, a price-tag yellow.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Looks.Rail" members;
@@ -16,7 +16,7 @@ package Osysharp.Shop.Looks.Rail {
   use Osysharp.Storage;
   use Osysharp.Shop@1;
   use Osysharp.Site.Looks@0;
-  use Osysharp.PageBuilder@1;
+  use Osysharp.PageBuilder@2;
   // The frame sends a customer to checkout, which is the store's own page.
   appPage "/checkout";
   // The producer's test project: a store that wears the look, and the page the look asks it to serve.

@@ -15,15 +15,15 @@ internal component SwapCard(Product product, int index) {
     Link(href: "/p/" + product.Slug, label: product.Name, animation: SwapRiseIn, animationDelay: (index % 8 * 60) + "ms") {
       Stack(gap: 3) {
         Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface) {
-          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover, bg: Colors.Surface);
-          if (product.Images.Count() > 1) { SwapSecondPhoto(LookSecondCover(product.Images), product.Name); }
-          if (Sold(product.Variants)) { SwapTag("Sold"); } else if (OnHold(product.Variants)) { SwapTag("On hold"); } else { SwapTag("One of one"); }
+          Image(src: File.Url(ProductImage.CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover, bg: Colors.Surface);
+          if (product.Images.Count() > 1) { SwapSecondPhoto(ProductImage.LookSecondCover(product.Images), product.Name); }
+          if (Variant.Sold(product.Variants)) { SwapTag("Sold"); } else if (Variant.OnHold(product.Variants)) { SwapTag("On hold"); } else { SwapTag("One of one"); }
         }
         Stack(gap: 1) {
           Text(product.Name, fontSize: FontSize.Body, fontWeight: FontWeight.Semibold);
           Row(justify: Justify.Between) {
             Text(product.Brand ?? shop?.Name ?? "", fontFamily: Font.Mono, fontSize: FontSize.Label, color: Colors.TextMuted, textTransform: TextTransform.Uppercase);
-            Text(LookPrice(product.Price, shop), fontFamily: Font.Mono, fontSize: FontSize.Label);
+            Text(ShopSettings.LookPrice(product.Price, shop), fontFamily: Font.Mono, fontSize: FontSize.Label);
           }
         }
       }

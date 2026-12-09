@@ -44,7 +44,7 @@ app.Shop = new ShopSetup {
 Then the checkout's age step calls `AgeVerifiedWith()` ("BankID", or "" while the certificate is not set, and the
 page asks for a date of birth), `StartAgeCheck(Visitor.Id, "/checkout")`, and `AgeCheckNow(Visitor.Id)` once a second
 while it waits: its `Qr` rows are the code to draw (dark on light, a four-module margin), its `AppLink` opens BankID on
-the same device. `PlaceOrder` does the rest.
+the same device. `Order.Place` does the rest.
 
 `BaseUrl` defaults to PRODUCTION. For BankID's test environment set
 `BaseUrl = "https://appapi2.test.bankid.com/rp/v6.0"` and use the test certificate and root BankID

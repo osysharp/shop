@@ -1,12 +1,12 @@
 // Osysharp.Shop.VatNumbers — checks an EU VAT number against the European Commission's VIES register, for a shop that sells
 // VAT-free to businesses in other EU countries (reverse charge). A provider for `ShopSetup.VatNumbers`.
 package Osysharp.Shop.VatNumbers {
-  version     "1.2.0";
+  version     "1.3.0";
   minPlatform "0.29.1";
   summary     "EU VAT-number checks against VIES — the shop's reverse-charge check.";
   layout "Osysharp.Shop.VatNumbers" members;
   model "model/*.osy";
-  use Osysharp.Shop@3;
+  use Osysharp.Shop@4;
   use Osysharp.Http;
   egress "ec.europa.eu";
   tests "tests";

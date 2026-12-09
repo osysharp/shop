@@ -49,7 +49,7 @@ component StudioFrame() : ShopFrame {
       Slot;
       slot art {
         foreach (var p in art) {
-          Image(src: File.Url(CoverPhoto(p.Images)), alt: p.Name, w: "100%", h: "100%", objectFit: ObjectFit.Cover, objectPosition: "center 25%");
+          Image(src: File.Url(ProductImage.CoverPhoto(p.Images)), alt: p.Name, w: "100%", h: "100%", objectFit: ObjectFit.Cover, objectPosition: "center 25%");
         }
       }
       slot promo {

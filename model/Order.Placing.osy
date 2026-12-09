@@ -1,0 +1,263 @@
+// An order, placed: from a bag to a reserved order (`Place`), whether its prices still hold, and its payment, taken
+// now or later from a way to pay the customer kept. The order's fields and its rules are in Order.osy.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+partial entity Order {
+  //
+  // The price of an order ──────────────────────────────────────────────────────────────────────────────────────────
+  //
+  // ⚑ AN ORDER IS PRICED BY THE SHOP. `bag.PriceFor` is the one computation of what an order costs — its lines, what the
+  //   add-ons take off, delivery, the VAT per rate — from the bag it is placed from and the choices the customer made.
+  //   `bag.Place` writes the order's rows from it; the order's workflow, as the shop, works it out AGAIN from the same bag
+  //   for every order a customer placed (`order.PriceProblem()`) and refuses one whose rows say anything else. A customer may
+  //   write an order's rows — the checkout does, as them — but what those rows say it costs is never taken on trust.
+  /// Places the visit's bag as one order, delivered the way `delivery` says (a `DeliveryChoice.Id`) and paid the way
+  /// `payment` says (a `PaymentChoice.Key`). Answers the receipt when the goods are reserved; when something in the bag
+  /// has sold in the meantime, it fixes the bag to what is left and throws the sentence that says what changed —
+  /// nothing is reserved in that case, so the visitor looks again at a bag that is now true.
+  [AllowAnonymous]
+  public static Receipt Place(string name, string email, string phone, string delivery, string payment,
+                            string street, string postCode, string city, string country) {
+    // a member of staff previewing the site sees what it WOULD look like; nothing they do there is real.
+    if (SitePreviewing()) { throw new Exception("You are previewing the site — orders are off until you go back to the live site."); }
+    var shop = ShopSettings.TheShop();
+    var bag = MyBag.Current(false);
+    if (bag == null || bag.Lines.Count() == 0) { throw new Exception("Your bag is empty."); }
+    // Said before anything about prices: a line that cannot be bought in this currency at all is the first thing to fix.
+    if (bag.SoldCurrencyProblem() != "") { throw new Exception(bag.SoldCurrencyProblem()); }
+    if (bag.Lines.ToList().Any(l => l.Problem() != "")) {
+      // Nothing is bought at a price or a quantity the customer has not seen: the bag is made true, and they look again.
+      throw new Exception($"Something in your bag changed since you added it: {MyBag.Fix()}. Your bag now holds what is left — look it over, then place the order.");
+    }
+
+    if (shop.Terms != null && bag.TermsAcceptedAt == null) { throw new Exception("Accept the terms of purchase to place the order."); }
+    if (bag.Lines.ToList().Any(l => l.Variant.IsDownload) && bag.DigitalConsentAt == null) {
+      throw new Exception("Say that you want the download as soon as it is paid. You then lose the right to withdraw from buying it.");
+    }
+    if (name.Trim() == "") { throw new Exception("Tell us your name."); }
+    if (!email.Contains("@")) { throw new Exception("We need an email address to send the confirmation to."); }
+
+    // Priced again here, for the country given — never taken from the page.
+    var way = StockLocation.DeliveryChoices(country).FirstOrDefault(d => d.Id == delivery);
+    if (way == null) { throw new Exception("Choose how you want to receive your order."); }
+    // The place it would come from does not hold it all (StockLocation.osy) — nothing is placed; they choose again.
+    if (way.Problem != "") { throw new Exception($"{way.Problem}. Choose another way to receive it, or change your bag."); }
+    if (way.NeedsAddress && (street.Trim() == "" || postCode.Trim() == "" || city.Trim() == "" || country.Trim() == "")) {
+      throw new Exception("For delivery we need the full address.");
+    }
+    if (way.ChoosePoint && (bag.PickupPointId == null || bag.PickupPointFor != way.Id)) {
+      throw new Exception($"Choose the point you want to collect your parcel from — {way.Label} delivers to the one you pick.");
+    }
+    var fulfilment = way.NothingToShip ? Osysharp.Shop.Fulfilment.Digital : way.NeedsAddress ? Osysharp.Shop.Fulfilment.Deliver : Osysharp.Shop.Fulfilment.Collect;
+    // A file's VAT is the buyer's country's (an electronic service, art. 58 of the VAT Directive), so a bag of nothing to
+    // ship asks where they live.
+    if (fulfilment == Osysharp.Shop.Fulfilment.Digital && bag.Lines.ToList().Any(l => l.Variant.IsDownload) && country.Trim() == "") {
+      throw new Exception("Tell us which country you live in. The VAT on a download is that country's.");
+    }
+    // "storecredit" / "giftcard": store credit and gift cards cover it all, and no provider is asked for anything
+    // (checked in PlaceBag, against the price it works out).
+    var vatCountry = way.NeedsAddress || fulfilment == Osysharp.Shop.Fulfilment.Digital ? StockLocation.CountryCode(country) : "";
+    var choice = payment == StoreCredit.PaymentKey() || payment == GiftCard.PaymentKey()
+      ? new PaymentChoice { Key = payment, Label = payment == GiftCard.PaymentKey() ? "Gift card" : "Store credit" }
+      : ProviderChoice.PaymentChoicesIn(fulfilment == Osysharp.Shop.Fulfilment.Collect, ExchangeRate.BagCurrency(bag), vatCountry, bag.Owner).FirstOrDefault(p => p.Key == payment);
+    if (choice == null) { throw new Exception("That way to pay is not on offer for this order — choose another."); }
+
+    var placement = new Placement {
+      Name = name, Email = email, Phone = phone, Street = street, PostCode = postCode, City = city, Country = country,
+      Way = way, Pay = choice, Fulfilment = fulfilment,
+      // A collection is sold at the shop: its VAT is the shop's own, whatever address was typed. Nothing to ship: the
+      // buyer's country's.
+      VatCountry = vatCountry,
+      SaveMethod = bag.SaveMethod,
+      UseCredit = bag.UseCredit && Session.CurrentUser != null,
+    };
+    var receipt = bag.Place(placement, ShopAccount.Mine());
+    // The sale, for the store's analytics — reported once it is paid (at once when there is no payment page).
+    ShopPurchaseReport.NoteSaleForAnalytics(Order.Single(o => o.Reference == receipt.Reference), receipt.PayUrl != "");
+    return receipt;
+  }
+
+  /// Why `order` is not what the shop charges for it — "" when it is. Called by the order's workflow, as the shop, before
+  /// anything is held for the order or any payment asked for it.
+  ///
+  /// An order the shop placed itself (`PlacedByShop` — staff, a renewal) is taken as it is. One a customer placed —
+  /// through the checkout, an exchange of their own, or by writing the rows themselves — is priced AGAIN from the bag it
+  /// was placed from, by `bag.PriceFor`, for the delivery it names and the address it goes to; every figure, line, adjustment
+  /// and VAT row must be that price, and the way it is paid one the shop offers for it.
+  // SECURITY-INVARIANT(an-order-is-priced-by-the-shop): a customer may write an order's rows (the checkout does, as them),
+  //   so nothing those rows SAY it costs is trusted: the workflow re-prices a customer's order with the checkout's own
+  //   `bag.PriceFor` and refuses one that differs, before it holds a thing. Without it a visitor writes a Loafer at 1.00, pays
+  //   1.00, and it is packed. Guarded by order-pricing.test.osy a_customer_cannot_price_their_own_order,
+  //   a_customer_cannot_state_their_own_total and a_visitor_cannot_price_their_own_order; its currency and rate by
+  //   sell-currencies.test.osy a_customer_cannot_state_their_own_currency_or_rate.
+  internal string PriceProblem() {
+    if (this.PlacedByShop) { return ""; }
+    var wrong = "The price on this order is not the shop's price";
+    var bag = this.PlacedFrom;
+    var contact = this.Contact.FirstOrDefault();
+    if (bag == null || contact == null) { return wrong; }
+    var p = this.PlacementOf(bag!, contact!);
+    if (p == null) { return wrong; }
+    var shop0 = ShopSettings.TheShop();
+    PricedOrder priced;
+    try { priced = bag!.PriceFor(p!, this.Account); }
+    catch (Exception ex) { return ex.Message; }
+    // The currency and the rate it was priced at are the shop's too: a customer's order in euros at a rate of their own
+    // would be converted by it in the books, and one that says "the shop's own" would be charged the euro figures in kronor.
+    if ((this.Currency ?? shop0.Currency) != priced.Currency || this.Rate != priced.Rate || this.RateDate != priced.RateDate
+        || (this.RateSource ?? "") != (priced.RateSource ?? "")) {
+      return wrong;
+    }
+    if (this.Subtotal != priced.Subtotal || this.Discount != priced.Discount || this.Delivery != priced.Delivery
+        || this.Total != priced.Total || this.Vat != priced.Vat || this.GiftCardsSold != priced.GiftCardsSold
+        || this.GiftCardsSinglePurpose != priced.GiftCardsSinglePurpose || this.GiftCardsSoldVat != priced.GiftCardsSoldVat
+        || this.SinglePurposeUsed != priced.SinglePurposeUsed || this.VoucherVat != priced.VoucherVat
+        || this.SinglePurposeUsed > this.GiftCardUsed
+        || this.ReverseCharge != priced.ReverseCharge
+        || this.Exported != priced.Exported || (this.BuyerVatNumber ?? "") != (priced.BuyerVatNumber ?? "")
+        || (this.BuyerCompany ?? "") != (priced.BuyerCompany ?? "") || this.AgeChecked != priced.AgeChecked
+        || (this.AgeVerifiedBy ?? "") != (priced.AgeVerifiedBy ?? "") || this.AgeVerifiedAt != priced.AgeVerifiedAt
+        || this.HoldDays != priced.HoldDays || this.Fulfilment != p!.Fulfilment || this.DeliveryMethod != p!.Way.Id
+        || (this.DeliveryLabel ?? "") != p!.Way.Label || (priced.AgeChecked > 0 && contact!.BornOn != priced.BornOn)) {
+      return wrong;
+    }
+    var lines = this.Lines.ToList().Select(l => $"{l.Variant.Id}|{l.Quantity}|{l.Price:0.00##}|{l.VatPercent:0.00##}|{l.ProductName}|{l.VariantLabel ?? ""}|{l.Kind}");
+    var pricedLines = priced.Lines.Select(l => $"{l.Variant!.Id}|{l.Quantity}|{l.Price:0.00##}|{l.VatPercent:0.00##}|{l.ProductName}|{l.Label}|{l.Variant!.KindOf()}");
+    var offs = this.Adjustments.ToList().Select(a => $"{a.Source}|{a.Label}|{a.Amount:0.00##}|{a.FreeDelivery}|{a.Reference ?? ""}");
+    var pricedOffs = priced.Adjustments.Select(a => $"{a.Source}|{a.Label}|{a.Amount:0.00##}|{a.FreeDelivery}|{a.Reference}");
+    var rates = this.VatRates.ToList().Select(r => $"{r.Percent:0.00##}|{r.Gross:0.00##}|{r.Vat:0.00##}|{r.Country ?? ""}");
+    var pricedRates = priced.VatRates.Select(r => $"{r.Percent:0.00##}|{r.Gross:0.00##}|{r.Vat:0.00##}|{r.Country ?? ""}");
+    if (!SameRows(lines.ToList(), pricedLines.ToList()) || !SameRows(offs.ToList(), pricedOffs.ToList())
+        || !SameRows(rates.ToList(), pricedRates.ToList())) {
+      return wrong;
+    }
+    // How it is paid: gift cards and store credit as far as they hold (the workflow takes them next, against their
+    // balances) — never for a gift card bought now — and the rest through a way the shop offers for this order, with
+    // the instructions the shop gives, not the page's.
+    if (this.CreditUsed < 0 || this.GiftCardUsed < 0 || this.CreditUsed + this.GiftCardUsed > this.Total - this.GiftCardsSold) {
+      return "A gift card or store credit cannot pay for a gift card.";
+    }
+    // A file comes with the customer's consent to have it at once — asked for this bag.
+    if (this.Lines.ToList().Any(l => l.Kind == LineKind.Download) && (this.DigitalConsentAt == null || bag!.DigitalConsentAt == null)) {
+      return "Say that you want the download as soon as it is paid. You then lose the right to withdraw from buying it.";
+    }
+    var byCredit = this.CreditUsed + this.GiftCardUsed > 0 && this.CreditUsed + this.GiftCardUsed >= this.Total;
+    if (byCredit) { return this.PaymentMethod == StoreCredit.PaymentKey() || this.PaymentMethod == GiftCard.PaymentKey() ? "" : wrong; }
+    if (this.AtCounter) {
+      // Paid at the counter a way the counter offers (Counter.osy) — and nothing to pay "as the shop told you".
+      var atCounter = Counter.PayChoices(priced.Currency).FirstOrDefault(c => c.PaysAs == this.PaymentMethod && c.Label == (this.PaymentLabel ?? ""));
+      return atCounter == null || this.PayInstructions != null ? wrong : "";
+    }
+    var pay = ProviderChoice.PaymentChoicesIn(p!.Fulfilment == Osysharp.Shop.Fulfilment.Collect, priced.Currency, p!.VatCountry, bag!.Owner).FirstOrDefault(c => c.Key == this.PaymentMethod);
+    if (pay == null || (this.PaymentLabel ?? "") != pay.Label) { return wrong; }
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(x => x.Key == this.PaymentMethod);
+    var instructions = provider != null && provider.IsManual && this.ExchangeFor == null
+      ? ShopSettings.HandPayInstructions(provider, ShopPayments.RequestFor(this)) : null;
+    if ((this.PayInstructions ?? "") != (instructions ?? "")) { return wrong; }
+    // The terms: accepted for this bag, in the words the shop has now. An exchange is placed under the original's.
+    var shop = shop0;
+    if (shop.Terms != null && this.ExchangeFor == null && (bag!.TermsAcceptedAt == null || this.TermsVersion != ShopCheckout.TermsVersion(shop))) {
+      return "Accept the terms of purchase to place the order.";
+    }
+    return "";
+  }
+
+  /// Two lists holding the same rows, in any order.
+  internal static bool SameRows(List<string> a, List<string> b) {
+    return a.Count == b.Count && string.Join("\n", a.OrderBy(x => x)) == string.Join("\n", b.OrderBy(x => x));
+  }
+
+  /// The choices a customer's order was placed with, read back from it — how it reaches them, where, and whose VAT —
+  /// the way `Place` and `ReturnRequest.Exchange` make them. Null when the order names a delivery the shop does not offer
+  /// for its bag, or an exchange of somebody else's order.
+  internal Placement? PlacementOf(Bag bag, OrderContact contact) {
+    var country = contact.Country ?? "";
+    DeliveryChoice? way = null;
+    var holdDays = 0;
+    if (this.AtCounter) {
+      // Sold over the counter (Counter.osy) — collected where it was sold, priced for no country.
+      way = Counter.Way(this.SoldAt);
+    } else if (this.ExchangeFor != null) {
+      var original = this.ExchangeFor!;
+      if (this.Account == null || original.Account != this.Account) { return null; }
+      var originalContact = original.Contact.FirstOrDefault();
+      if (originalContact == null) { return null; }
+      var theShop = ShopSettings.TheShop();
+      way = bag.ExchangeWay(original, originalContact.Country ?? theShop.HomeCountry);
+      holdDays = theShop.ReturnDays + 14;
+    } else {
+      // A collection is priced for no country (it is sold at the shop); a delivery for the one it goes to.
+      way = StockLocation.DeliveryChoicesFor(bag, this.Fulfilment == Osysharp.Shop.Fulfilment.Collect ? "" : country).FirstOrDefault(d => d.Id == this.DeliveryMethod);
+    }
+    if (way == null) { return null; }
+    var digital = way!.NothingToShip;
+    return new Placement {
+      Name = contact.Name, Email = contact.Email, Phone = contact.Phone ?? "", Street = contact.Street ?? "",
+      PostCode = contact.PostCode ?? "", City = contact.City ?? "", Country = way!.NeedsAddress || digital ? country : "",
+      Way = way!, Fulfilment = digital ? Osysharp.Shop.Fulfilment.Digital : way!.NeedsAddress ? Osysharp.Shop.Fulfilment.Deliver : Osysharp.Shop.Fulfilment.Collect,
+      VatCountry = way!.NeedsAddress || digital ? StockLocation.CountryCode(country) : "",
+      ExchangeFor = this.ExchangeFor, HoldDays = holdDays,
+      AtCounter = this.AtCounter, SoldAt = this.SoldAt,
+    };
+  }
+
+  /// What being paid does to an order — its stock is sold, the payment recorded, what is not packed is issued, and the
+  /// customer and the shop are told. Called by the order's workflow, as the shop, from either way a payment arrives.
+  internal void TakePayment(string how, string paymentRef, string savedMethod, string savedLabel) {
+    // Paid: what was reserved is sold. Out of `Reserved`, and still out of `Stock`.
+    foreach (var l in this.Lines.Where(x => x.Held)) { StockLocation.MoveStockAt(this.Location, l.Variant, 0, -l.Quantity, StockReason.Sold, order: this); }
+    this.PaidWith = how;
+    this.PaymentRef = paymentRef == "" ? null : paymentRef;
+    this.PaidAt = DateTime.UtcNow;
+    // Kept HERE, by the order's own workflow, from what the provider answered — never a row a caller writes, so
+    // nobody can put a way to pay on somebody else's account.
+    if (savedMethod != "" && this.SaveMethod && this.Account != null) {
+      SavedPaymentMethod.Keep(this.Account!, this.PaymentMethod, savedMethod, savedLabel);
+    }
+    this.IssueInvoice();
+    // What was bought that is not packed: the gift cards are issued (and mailed, now or on their day), the files open.
+    GiftCardOrderLine.IssueCards(this);
+    Download.OpenFor(this);
+    // A counter sale was paid in front of the clerk and is handed over now: its receipt is the only mail.
+    if (!this.AtCounter) {
+      this.MailShop($"Paid — {this.Reference} is ready to pick");
+      this.TellCustomer($"Paid — order {this.Reference}",
+        $"Thank you — we have your payment of {ShopSettings.OrderMoney(this.Total, this)} for order {this.Reference}. "
+        + (this.Fulfilment == Osysharp.Shop.Fulfilment.Deliver ? "We will mail you again when it is on its way."
+           : this.Fulfilment == Osysharp.Shop.Fulfilment.Digital ? "It is yours to use now."
+           : "We will mail you when it is ready to collect."));
+    }
+    Raise(new OrderPaid { Order = this });
+    PayLink.End(this);                         // paid: a payment link has done its job
+    BoughtTogether.NoteOrder(this, 1);              // what sells with what (BoughtTogether.osy)
+  }
+
+  /// Pays this reserved order from a way to pay the customer kept — a renewal, with nobody there. Paid moves the order as
+  /// any payment does; a refusal leaves it reserved and answers why.
+  [Authorize(IsShopStaff)]
+  public SavedCharge ChargeSaved(SavedPaymentMethod method) {
+    if (this.Status != OrderStatus.Reserved) { throw new Exception($"{this.Reference} is {this.Status.Label}, not waiting for payment."); }
+    if (this.Account != method.Account) { throw new Exception("That way to pay is not this customer's."); }
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == method.Provider);
+    if (provider == null || !provider.SavesMethods) { throw new Exception("This shop no longer takes that way to pay."); }
+    var shop = ShopSettings.TheShop();
+    var contact = this.Contact.FirstOrDefault();
+    var check = provider.ChargeSaved(method.Ref, new PaymentRequest {
+      Reference = this.Reference, Currency = ExchangeRate.OrderCurrency(this), Amount = ShopPayments.MinorUnits(ReturnRequest.AmountDue(this)),
+      Description = $"{shop.Name} — order {this.Reference}", CustomerEmail = contact == null ? null : contact.Email,
+      IdempotencyKey = this.Id.ToString(),
+    });
+    if (check.State == PaymentState.Paid || check.State == PaymentState.Authorized) {
+      OrderLifecycle.CorrelatePaymentReceived(this.Reference, method.Label, check.ProviderRef, "", "");
+    }
+    return new SavedCharge { State = check.State, Message = check.Message };
+  }
+}

@@ -1,0 +1,92 @@
+// An order's mail: to the shop, to the customer, the withdrawal text, and the samples the desk previews each mail
+// region with. The order's fields and its rules are in Order.osy.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+partial entity Order {
+  /// Tells the shop about an order — its own inbox (`OrderAlertEmail`), when it has one: what, how much, how it goes.
+  internal void MailShop(string subject) {
+    var shop = ShopSettings.TheShop();
+    if (shop.OrderAlertEmail == null) { return; }
+    var lines = string.Join("\n", this.Lines.ToList().Select(l =>
+      $"  {l.Quantity} × {l.ProductName}{(l.VariantLabel == null ? "" : " (" + l.VariantLabel + ")")}"));
+    ShopMail.Send(shop.OrderAlertEmail, App.Setting<ShopSetup>().Mails.Notice($"{subject} — {ShopSettings.OrderMoney(this.Total, this)}", subject,
+      $"{lines}\n\n{this.DeliveryLabel ?? this.Fulfilment.Label} · {this.PaymentLabel ?? this.PaymentMethod}"));
+  }
+
+  /// Mails the customer a rendered mail about their order. Written by the order's workflow, which writes as the system — a
+  /// visitor never creates a mail row themselves.
+  public void MailCustomer(RenderedEmail mail, List<MailFile>? files = null) {
+    var contact = this.Contact.FirstOrDefault();
+    // An erased customer is not mailed — whatever happens to an order the books still keep.
+    if (contact == null || !contact.Email.Contains("@")) { return; }
+    // Kept with the order it is about — the order's timeline lists what the customer was sent.
+    ShopMail.Send(contact.Email, mail, order: this, files: files);
+  }
+
+  /// Tells the customer a short piece of an order's news — paid, ready to collect — in the shop's frame.
+  internal void TellCustomer(string subject, string text) {
+    var contact = this.Contact.FirstOrDefault();
+    if (contact == null || !contact.Email.Contains("@")) { return; }
+    this.MailCustomer(App.Setting<ShopSetup>().Mails.Notice($"{subject} — {ShopSettings.TheShop().Name}", subject, $"Hello {ShopMailText.FirstName(contact.Name)},\n\n{text}",
+                                                              "See your order", this.PageLink()));
+  }
+
+  /// Who a withdrawal is sent to: the seller's registered address — the company's own postal address, the one its
+  /// invoices name — or the collection address when it has none, with the shop's name in front unless the address
+  /// already begins with it ("Grounds & Grapes, Hornsgatan 64" is not written "Grounds & Grapes, Grounds & Grapes, …").
+  internal static string WithdrawalAddressee(ShopSettings shop) {
+    var address = (shop.CompanyAddress ?? shop.CollectionAddress ?? "").Trim();
+    if (address == "") { return shop.Name; }
+    return address.ToLower().StartsWith(shop.Name.Trim().ToLower()) ? address : $"{shop.Name}, {address}";
+  }
+
+  /// The right of withdrawal, and the model form to use it — what an EU distance sale must hand the customer.
+  internal string WithdrawalText(ShopSettings shop) {
+    var days = Math.Max(shop.ReturnDays, 14);
+    return $"\n\nYour right of withdrawal: you may cancel this purchase within {days} days of receiving the goods, without "
+      + "giving a reason — return it from your order's page, or tell us"
+      + (shop.ContactEmail == null ? "." : $" at {shop.ContactEmail}.")
+      + "\n\nWithdrawal form (fill in and send only if you want to withdraw):\n"
+      + $"  To: {WithdrawalAddressee(shop)}{(shop.ContactEmail == null ? "" : ", " + shop.ContactEmail)}\n"
+      + $"  I hereby give notice that I withdraw from my contract of sale of the following goods: order {this.Reference}\n"
+      + "  Ordered on / received on:\n  Name:\n  Address:\n  Date:";
+  }
+
+  // What the desk previews each mail region with: the newest order of each kind, through the store's own mails. A region's
+  // `sample:` names one of these (`sample: Order.ConfirmationSample`).
+  /// The newest order, as the confirmation's region is previewed with — through the store's own mails, in `language`.
+  [Authorize(IsShopStaff)]
+  public static RenderedEmail? ConfirmationSample(string language) {
+    var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+    return order == null ? null : App.Setting<ShopSetup>().Mails.OrderConfirmation(order, language);
+  }
+
+  /// The newest order that is SENT (delivered), as the on-its-way region is previewed with.
+  [Authorize(IsShopStaff)]
+  public static RenderedEmail? ShippedSample(string language) {
+    var order = Order.Where(o => o.Fulfilment == Osysharp.Shop.Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+    return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
+  }
+
+  /// The newest order that is COLLECTED (not delivered), as the collected region is previewed with.
+  [Authorize(IsShopStaff)]
+  public static RenderedEmail? CollectedSample(string language) {
+    var order = Order.Where(o => o.Fulfilment != Osysharp.Shop.Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+    return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
+  }
+
+  /// The newest order, as the refunded region is previewed with.
+  [Authorize(IsShopStaff)]
+  public static RenderedEmail? RefundedSample(string language) {
+    var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+    return order == null ? null : App.Setting<ShopSetup>().Mails.Refunded(order, language);
+  }
+}

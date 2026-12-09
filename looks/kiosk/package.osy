@@ -5,15 +5,15 @@
 // every page, the front page, the listings, a piece's page, and the blocks staff arrange. It carries NO data and NO logic
 // of its own — a store installs it beside others and staff pick it per version of the site.
 package Osysharp.Shop.Looks.Kiosk {
-  version     "1.2.0";
-  minPlatform "0.28.0";
+  version     "1.3.0";
+  minPlatform "0.29.1";
   summary     "a shop look — the kiosk: lilac-grey, one light grotesk, the find full-bleed like a magazine cover, an emerald accent.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Looks.Kiosk" members;
   use Osysharp.Ui;
   use Osysharp.Blocks;
   use Osysharp.Storage;
-  use Osysharp.Shop@1;
+  use Osysharp.Shop@2;
   use Osysharp.Site.Looks@0;
   use Osysharp.PageBuilder@2;
   // The frame sends a customer to the bag, which is the store's own page.

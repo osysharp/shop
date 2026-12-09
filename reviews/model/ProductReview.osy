@@ -139,7 +139,7 @@ public entity ProductReview {
   /// the review's own `security { }` decides who may write it.
   [AllowAnonymous]
   public static ProductReview Write(Osysharp.Shop.Product product, int rating, string title, string text) {
-    var me = MyShopAccount();
+    var me = Osysharp.Shop.ShopAccount.Mine();
     if (me == null) { throw new Exception("Sign in to write a review."); }
     var problem = Problem(rating, title, text);
     if (problem != "") { throw new Exception(problem); }

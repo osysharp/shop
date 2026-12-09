@@ -34,8 +34,8 @@ Product Tea() { return Product.Single(p => p.Slug == "tea"); }
 /// The signed-in caller orders one of `product` from `visit`; answers the order's reference.
 string Order(string visit, Product product) {
   runas (new Visitor { Id = visit }) {
-    AddToBag(Variant.Single(v => v.Product == product), 1);
-    return PlaceOrder("A Customer", "someone@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
+    MyBag.Put(Variant.Single(v => v.Product == product), 1);
+    return Order.Place("A Customer", "someone@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
   }
 }
 
@@ -209,16 +209,16 @@ void a_shop_that_publishes_at_once_needs_no_approval_and_can_still_hide_one() {
 
 [Test(Shop)]
 void the_products_structured_data_carries_the_published_average() {
-  Assert.DoesNotContain("AggregateRating", ProductStructuredData(Beans()).ToJson());   // no reviews: no rating
+  Assert.DoesNotContain("AggregateRating", Beans().StructuredData().ToJson());   // no reviews: no rating
   MajaBoughtBeans();
   var ines = "";
   runas (Ines) { ines = Order("v-ines", Beans()); }
   Paid(ines);
   runas (Maja) { ProductReview.Write(Beans(), 5, "Bright", "Jam."); }
   runas (Ines) { ProductReview.Write(Beans(), 4, "Good", "Solid."); }
-  Assert.DoesNotContain("AggregateRating", ProductStructuredData(Beans()).ToJson());   // waiting ones do not count
+  Assert.DoesNotContain("AggregateRating", Beans().StructuredData().ToJson());   // waiting ones do not count
   runas (Desk) { foreach (var r in ProductReview.ToList()) { r.Approve(); } }
-  var json = ProductStructuredData(Beans()).ToJson();
+  var json = Beans().StructuredData().ToJson();
   Assert.Contains("\"aggregateRating\"", json);
   Assert.Contains("\"ratingValue\":4.5", json);
   Assert.Contains("\"reviewCount\":2", json);
@@ -236,7 +236,7 @@ void an_erased_customers_reviews_go_with_them() {
     MarkDelivered(order);
     Workflow.Settle(order);
   }
-  runas (Maja) { EraseMyAccount(); }
+  runas (Maja) { ShopAccount.EraseMine(); }
   runas (Desk) {
     Workflow.Settle(ShopErasure.Single());
     Assert.Equal(0, ProductReview.Count());

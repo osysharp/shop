@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+// ── what a wholesale customer's pages show ───────────────────────────────────────────────────────────────────────
+
+/// A price list as the account on it reads it — what a store's pages show its prices from, while they render.
+public class PriceListView {
+  public string Name = "";
+  public string Company = "";
+  public decimal PercentOff = 0;
+  public decimal MinimumOrder = 0;
+  public int InvoiceDays = 0;
+  public List<ListPriceView> Prices = [];
+}

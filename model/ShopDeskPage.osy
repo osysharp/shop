@@ -1,0 +1,25 @@
+// THE STAFF'S PAGES — the sign-in, the desk, the counter and the returns, as pages of the kit. Each stands in the app's
+// own working shell (`[Layout(WorkspaceFrame)]` — the app's design of `Osysharp.Ui`'s `WorkspaceShell`, its top bar, its
+// navigation, its account menu) and puts itself in the app's navigation (`[Nav]`, which the shell lists with
+// `Nav.Pages()`). A store writes nothing to have them:
+//
+//     component StaffShell() : WorkspaceShell {
+//       render { MyDeskFrame { foreach (var n in Nav.Pages()) { Link(href: n.To, label: n.Label) { Text(n.Label); } } Slot; } }
+//     }
+//
+// The add-on kits put their own desks beside these the same way (`/staff/codes`, `/staff/reviews`, `/staff/books`).
+// To tailor a page, take it over by name; to leave one out, `use Osysharp.Shop@3 { without ShopCounterPage; }`. Its
+// heading is `PageTitle`, which a store's own `PageTitle` dresses everywhere.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// The desk: orders for whoever packs them, and for staff the figures, the products, the stock, the customers, the gift
+/// cards, the mail and the settings.
+[Route("/staff/desk")] [Layout(WorkspaceFrame)] [Authorize(IsShopPacker)] [Render(CSR)] [Title("Desk")]
+[Nav("Desk", Order = 20)]
+public component ShopDeskPage() {
+  render { Stack(gap: 6, w: "100%", maxW: "1200px") { PageTitle("Desk"); ShopDesk(); } }
+}

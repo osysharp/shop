@@ -1,0 +1,129 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// The desk's say over a provider the app lists: whether it is offered, and where it comes in the list. The app
+/// decides WHICH providers exist; staff decide which of them the shop offers today, and in what order.
+public entity ProviderChoice {
+  /// "payment" or "delivery".
+  [Required, MaxLength(12)] string Kind;
+  [Required, MaxLength(40)] string Key;
+  bool Offered = true;
+  int Rank = 0;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when IsShopStaff;
+  }
+
+  /// Where a provider comes — the desk's rank, else its place in the app's list.
+  internal static int RankOf(List<ProviderChoice> choices, string key, int appOrder) {
+    var c = choices.FirstOrDefault(x => x.Key == key);
+    return c == null ? appOrder * 10 : c.Rank;
+  }
+
+  internal static bool OfferedNow(List<ProviderChoice> choices, string key) {
+    var c = choices.FirstOrDefault(x => x.Key == key);
+    return c == null || c.Offered;
+  }
+
+  /// Every payment and delivery provider the app lists, with the desk's choices over them.
+  [Server, Authorize(IsShopStaff)]
+  public static List<ProviderRow> Providers() {
+    var setup = App.Setting<ShopSetup>();
+    var pays = ProviderChoice.Where(c => c.Kind == "payment").ToList();
+    var ways = ProviderChoice.Where(c => c.Kind == "delivery").ToList();
+    List<ProviderRow> rows = [];
+    var i = 0;
+    var currency = ShopSettings.TheShop().Currency;
+    foreach (var p in setup.Payments) {
+      var refusal = p.CurrencyRefusal(currency, "", currency);
+      rows.Add(new ProviderRow { Kind = "payment", Key = p.Key, Label = p.Label, Ready = p.IsReady() && refusal == "",
+                                 NotReady = refusal, Offered = OfferedNow(pays, p.Key), Rank = RankOf(pays, p.Key, i) });
+      i = i + 1;
+    }
+    i = 0;
+    foreach (var d in setup.Delivery) {
+      rows.Add(new ProviderRow { Kind = "delivery", Key = d.Key, Label = d.Name, Ready = d.IsReady(),
+                                 Offered = OfferedNow(ways, d.Key), Rank = RankOf(ways, d.Key, i) });
+      i = i + 1;
+    }
+    return rows.OrderBy(r => r.Kind).ThenBy(r => r.Rank).ToList();
+  }
+
+  /// Offers a provider, or stops offering it.
+  [Server, Authorize(IsShopStaff)]
+  public static void Offer(string kind, string key, bool offered) {
+    Named(kind, key).Offered = offered;
+    UnitOfWork.Commit();
+  }
+
+  /// Moves a provider one place up (-1) or down (1) in its list.
+  [Server, Authorize(IsShopStaff)]
+  public static void Move(string kind, string key, int by) {
+    var rows = Providers().Where(r => r.Kind == kind).ToList();
+    var at = rows.FindIndex(r => r.Key == key);
+    var to = at + by;
+    if (at < 0 || to < 0 || to >= rows.Count) { return; }
+    var moving = rows[at];
+    rows.RemoveAt(at);
+    rows.Insert(to, moving);
+    for (var n = 0; n < rows.Count; n = n + 1) { Named(kind, rows[n].Key).Rank = n * 10; }
+    UnitOfWork.Commit();
+  }
+
+  internal static ProviderChoice Named(string kind, string key) {
+    var c = ProviderChoice.FirstOrDefault(x => x.Kind == kind && x.Key == key);
+    if (c == null) { c = new ProviderChoice { Kind = kind, Key = key }; }
+    return c;
+  }
+
+  /// The ways to pay this shop offers right now — only those whose provider is ready, and "pay on collection" only when
+  /// collecting — for the caller's bag, in the currency it is bought in. The order is the app's.
+  [AllowAnonymous]
+  public static List<PaymentChoice> PaymentChoices(bool collecting) {
+    var bag = MyBag.Current(false);
+    return PaymentChoicesIn(collecting, bag == null ? ShopSettings.TheShop().Currency : ExchangeRate.BagCurrency(bag), "", bag == null ? ShopAccount.Mine() : bag.Owner);
+  }
+
+  /// The ways to pay an order in `currency` (ISO 4217), for a buyer in `country` ("" while unknown), as `PaymentChoices` —
+  /// for `account` (null: a guest), who is offered an invoice only when it buys wholesale on invoice terms.
+  public static List<PaymentChoice> PaymentChoicesIn(bool collecting, string currency, string country, ShopAccount? account = null) {
+    var setup = App.Setting<ShopSetup>();
+    var desk = ProviderChoice.Where(c => c.Kind == "payment").ToList();
+    List<PaymentChoice> all = [];
+    List<int> ranks = [];
+    var i = 0;
+    var own = ShopSettings.TheShop().Currency;
+    foreach (var p in setup.Payments) {
+      var rank = RankOf(desk, p.Key, i);
+      i = i + 1;
+      if (!p.IsReady() || !OfferedNow(desk, p.Key)) { continue; }
+      // A provider that cannot move this money (Swish, for an order in euros; a transfer into a kronor account; Klarna
+      // for a country that is not the currency's) is never offered for it — the desk says why (`ExchangeRate.SoldCurrenciesOnTheDesk`).
+      if (p.CurrencyRefusal(currency, country, own) != "") { continue; }
+      if (!collecting && setup.OnlyWhenCollecting.Contains(p.Key)) { continue; }
+      if (!OfferedTo(p.Key, account)) { continue; }
+      // In the desk's order: insert before the first that ranks after it.
+      var at = ranks.FindIndex(r => r > rank);
+      if (at < 0) { at = all.Count; }
+      all.Insert(at, new PaymentChoice { Key = p.Key, Label = p.Label, Description = p.Description, LeavesTheShop = !p.IsManual });
+      ranks.Insert(at, rank);
+    }
+    return all;
+  }
+
+  /// The days `account` has to pay an invoice for an order — 0 when it may not pay by invoice.
+  internal static int InvoiceDaysFor(ShopAccount? account) {
+    var w = WholesaleAccount.ForAccount(account);
+    return w == null || !w.PaysByInvoice ? 0 : w.PriceList.InvoiceDays;
+  }
+
+  /// Whether a way to pay (`key`) is offered to `account`: one the shop keeps for wholesale (`ShopSetup.OnlyForWholesale`)
+  /// only to an account that pays by invoice.
+  internal static bool OfferedTo(string key, ShopAccount? account) {
+    if (!App.Setting<ShopSetup>().OnlyForWholesale.Contains(key)) { return true; }
+    return InvoiceDaysFor(account) > 0;
+  }
+}

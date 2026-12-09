@@ -1,0 +1,121 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Every size of every listed product with what is on the shelf and what is held for orders — per location, when the
+/// shop has more than one — and the ways to change it: a count with a reason, and a transfer between locations. Below
+/// it, the locations themselves and the transfers on the road.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskStock() {
+  live var locations = StockLocation.OrderBy(l => l.Rank).Take(100).ToList();
+  // Worked out on the server (the default location's share is the totals less the rest), and asked again after every
+  // change made here.
+  List<StockRow> rows = [];
+  StockRow? adjusting = null;
+  StockLocation? at = null;
+  int change = 1;
+  StockReason reason = StockReason.Received;
+  string note = "";
+  string problem = "";
+  StockRow? moving1 = null;
+  StockLocation? from = null;
+  StockLocation? to = null;
+  int quantity = 1;
+
+  on mount { rows = Variant.StockByLocation(); }
+  action Refresh() { rows = Variant.StockByLocation(); }
+
+  action Ask(StockRow r) {
+    adjusting = r; change = 1; reason = StockReason.Received; note = ""; problem = "";
+    at = locations.Count == 0 ? null : r.At.Select(a => a.Location).FirstOrDefault();
+  }
+  action Close() { adjusting = null; moving1 = null; }
+  action Confirm() {
+    try {
+      if (locations.Count == 0) { adjusting!.Variant!.Adjust(change, reason, note); }
+      else { StockLocation.AdjustStockAt(at, adjusting!.Variant!, change, reason, note); }
+      adjusting = null;
+      rows = Variant.StockByLocation();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action AskMove(StockRow r) {
+    moving1 = r; quantity = 1; note = ""; problem = "";
+    from = r.At.OrderByDescending(a => a.Stock).Select(a => a.Location).FirstOrDefault();
+    to = locations.FirstOrDefault(l => from == null || l.Id != from!.Id);
+  }
+  action ConfirmMove() {
+    if (from == null || to == null) { problem = "Choose where it goes from and to."; return; }
+    try { moving1!.Variant!.SendTransfer(from!, to!, quantity, note); moving1 = null; rows = Variant.StockByLocation(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 6) {
+      Stack(gap: 1) {
+        Text(locations.Count == 0 ? "Lowest first. Held units belong to orders that are not paid yet."
+                                  : "Lowest first, per location. Held units belong to orders that are not paid yet.",
+             color: Colors.TextMuted, pb: 3);
+        foreach (var r in rows) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap, label: r.Name) {
+            Stack(gap: 0, minW: "0") {
+              Text(r.Name);
+              Text($"{r.Stock} on the shelf{(r.Reserved > 0 ? $" · {r.Reserved} held" : "")}{(r.InTransit > 0 ? $" · {r.InTransit} on the way" : "")}",
+                   color: r.Stock == 0 ? Colors.Danger : Colors.TextMuted, fontSize: FontSize.Label);
+              if (r.At.Count > 0) {
+                Text(string.Join(" · ", r.At.Select(a => $"{a.Name} {a.Stock}{(a.Reserved > 0 ? $" ({a.Reserved} held)" : "")}")),
+                     color: Colors.TextMuted, fontSize: FontSize.Label);
+              }
+            }
+            Row(gap: 2) {
+              if (locations.Count > 1) { Button("Move…", onPress: () => AskMove(r), size: Size.Sm); }
+              Button("Adjust…", onPress: () => Ask(r), size: Size.Sm);
+            }
+          }
+        }
+      }
+      DeskTransfers(onChange: Refresh);
+      DeskLocations(onChange: Refresh);
+    }
+    if (adjusting != null) {
+      Dialog($"Stock of {adjusting!.Name}", onDismiss: Close,
+             subtitle: locations.Count == 0 ? $"{adjusting!.Stock} on the shelf now. A negative number takes away."
+                                            : "Counted at one location. A negative number takes away.") {
+        Stack(gap: 4) {
+          if (locations.Count > 0) { Dropdown("Where", value: at, options: locations) { l => Text(l.Name); } }
+          NumberField("Change by", value: change, min: -999, max: 999);
+          Dropdown("Why", value: reason, options: StockMove.CountReasons());
+          Field("Note (optional)", value: note, placeholder: "Delivery 14 from the supplier");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: Close);
+            Button("Save", onPress: Confirm, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+    if (moving1 != null) {
+      Dialog($"Move {moving1!.Name}", onDismiss: Close,
+             subtitle: "It leaves now and is sold from nowhere until it is received.") {
+        Stack(gap: 4) {
+          Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(160px, 1fr))", gap: 3) {
+            Dropdown("From", value: from, options: locations) { l => Text(l.Name); }
+            Dropdown("To", value: to, options: locations) { l => Text(l.Name); }
+            NumberField("How many", value: quantity, min: 1);
+          }
+          Field("Note (optional)", value: note, placeholder: "The Tuesday van");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: Close);
+            Button("Send it", onPress: ConfirmMove, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

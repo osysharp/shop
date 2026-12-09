@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+/// A reverse-charge sale's figures, all without VAT: each unit price net at its own rate, and delivery and discount
+/// net at the rates of the goods they follow. The prices include the SHOP's VAT, so it is the shop's rates that come off.
+public class NetPricing {
+  public decimal Goods = 0;
+  public decimal Delivery = 0;
+  public decimal Discount = 0;
+  public decimal Total = 0;
+}

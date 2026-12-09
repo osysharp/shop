@@ -1,0 +1,20 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Put once in a store's frame. For a signed-in customer it points their account's bag at this visit when the page
+/// opens — so a frame that finds the bag by `Visitor.Id` finds THEIR bag, on any device, and whatever this visit held
+/// before they signed in joins it. Renders nothing.
+[Composable]
+[AllowAnonymous]
+public component ShopVisitSync() {
+  var me = Session.CurrentUser;
+
+  on mount {
+    if (me != null) { MyBag.Current(false); }
+  }
+
+  render { }
+}

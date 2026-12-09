@@ -1,0 +1,27 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+public workflow CounterReturning {
+  Tracks    = CounterReturn.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  /// The lines are written: take them back.
+  event Settle();
+
+  state Asked {
+    subscribe Settle() as Go;
+    on Go() {
+      this.Item.Settle();
+      if (this.Item.Problem != null) { goto Refused; }
+      goto Settled;
+    }
+  }
+  terminal success Settled { }
+  terminal cancel Refused { }
+}

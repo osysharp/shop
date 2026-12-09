@@ -1,0 +1,45 @@
+// Gift cards — sold like any product, paid like any order, and spent at the checkout beside any way to pay.
+//
+// ⚑ A GIFT CARD IS MONEY THE SHOP OWES, NOT A SALE. By default selling one is a MULTI-purpose voucher (EU VAT Directive
+//   2006/112/EC art. 30a(3) and 30b(2), as amended by Directive 2016/1065): it carries no VAT and is not revenue — it is
+//   a liability until it is spent, and the goods it pays for carry their VAT then, at their own rate, as if paid in
+//   money. So a gift card line is left out of the order's VAT rows, its sale is kept apart (`Order.GiftCardsSold`), and
+//   spending one is a means of PAYMENT (`Order.GiftCardUsed`, like store credit), never money off.
+//
+// ⚑ …OR A SINGLE-PURPOSE ONE, when the shop says so (`ShopSettings.GiftCardsAreSinglePurpose`): a card
+//   for goods at ONE rate in ONE country, whose VAT is known when it is sold (art. 30a(2)). Then its VAT, at the
+//   standard rate, is due on the SALE (art. 30b(1): each transfer of it is the supply of the goods) — the card line
+//   carries it in the order's VAT rows (`Order.GiftCardsSoldVat`) — and the goods it pays for later carry no second
+//   VAT: the part of an order a single-purpose card pays is out of its VAT rows (`Order.SinglePurposeUsed`, with the
+//   VAT already paid on it in `Order.VoucherVat`). Each card keeps the kind it was SOLD as (`GiftCard.SinglePurpose`),
+//   so changing the setting never re-books a card already out there. A card staff GIVE is always multi-purpose: nothing
+//   was paid for it, so no VAT fell due, and what it buys carries its VAT.
+//
+// ⚑ THE CODE IS NEVER STORED, AND NO CARD IS EVER LISTED. A card is found by the keyed fingerprint of its code
+//   (`Security.Fingerprint`), and a card row is the desk's to read — a buyer reads the cards they bought
+//   without their balance. So a shopper who types a code cannot look the card up themselves: they ASK (`GiftCardCheck`),
+//   and the shop's own workflow answers, as the shop. Until a card is mailed its code is sealed with the app's key
+//   (`Crypto.Encrypt`) for the mail that carries it, and then it is gone: a lost code is replaced, never read back.
+//
+// ⚑ A BALANCE MOVES ONLY THROUGH THE SHOP'S WORKFLOWS, as store credit's does: the order's (spending, giving back,
+//   issuing what was sold), a card's own (sending, expiring, voiding) and a desk change's (staff issue, adjust, void,
+//   replace — each a `GiftCardChange` row the ledger names). No principal holds a create or update rule on a card or
+//   its ledger, so no function, page or API call can mint a card or top one up.
+//
+// ⚑ THE ORDER OF PAYMENT AT A CHECKOUT: discount codes come off the price first (they are money off, and the VAT is on
+//   what is left); then gift cards pay, the one that expires first first; then store credit (which does not expire);
+//   then the way to pay the customer chose, for the rest. Neither a gift card nor store credit pays for a gift card.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum GiftCardStatus {
+  /// Bought to be sent on a date — its code waits, sealed, for the mail that carries it.
+  [Label("Waiting to be sent")] Waiting,
+  [Label("Active")] Active,
+  [Label("Expired")] Expired,
+  [Label("Voided")] Voided,
+}

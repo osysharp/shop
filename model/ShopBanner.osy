@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// A strip across the page — a sale, opening hours over the holidays, a delivery cut-off. Give it dates on the desk
+/// and it shows only between them.
+public component ShopBanner(string words, string more = "", PageLink link = "/", Color ground = Colors.Primary) : Banner {
+  render {
+    Row(justify: Justify.Center, align: Align.Center, gap: 4, wrap: Wrapping.Wrap, px: 5, py: 3, bg: ground,
+        color: Colors.On(ground, Colors.OnPrimary), label: "Banner") {
+      Text(words, fontWeight: FontWeight.Semibold, textAlign: TextAlign.Center);
+      if (more != "") {
+        Link(href: link, label: more, color: "inherit") { Text(more, textDecoration: TextDecoration.Underline); }
+      }
+    }
+  }
+}

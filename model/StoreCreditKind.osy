@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum StoreCreditKind {
+  /// Given for goods that came back — instead of the money, or what an exchange left over.
+  [Label("Return")] Return,
+  /// Given by staff, with their reason.
+  [Label("From the shop")] Grant,
+  /// Spent on an order.
+  [Label("Spent")] Spent,
+  /// Given back: an order paid with it was cancelled, lapsed or refunded, or part of it came back.
+  [Label("Given back")] GivenBack,
+}

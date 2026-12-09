@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+public workflow BoughtTogetherRecounting {
+  Tracks    = BoughtTogetherRecount.Status;
+  Autostart = true;
+  Initial   = Asked;
+  state Asked {
+    enter {
+      this.Item.Orders = BoughtTogether.RecountTally();
+      this.Item.DoneAt = DateTime.UtcNow;
+      goto Done;
+    }
+  }
+  terminal success Done { }
+}

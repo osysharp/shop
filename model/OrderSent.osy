@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+/// An order went out — sent with its tracking, or collected.
+[Event("Order sent")]
+public sealed class OrderSent {
+  public Order Order;
+  public override string Sentence() { return $"Order {Order.Reference} was sent."; }
+}

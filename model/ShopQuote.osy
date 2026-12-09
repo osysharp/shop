@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// Something a customer or a grower said, large, with who said it.
+public component ShopQuote(string quote, string who = "", Color ground = Colors.Surface) : Quote {
+  render {
+    Stack(gap: 4, px: 5, py: 14, align: Align.Center, bg: ground, color: Colors.On(ground, Colors.OnSurface), label: "Quote") {
+      Text("“" + quote + "”", fontFamily: Font.Display, fontSize: FontSize.Title, lineHeight: "1.25", textAlign: TextAlign.Center,
+           maxW: "860px");
+      if (who != "") { Text(who, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold, textAlign: TextAlign.Center); }
+    }
+  }
+}

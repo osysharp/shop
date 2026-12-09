@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+/// A recount of the "bought together" tally from every order there is — the one-off that counts the orders paid before
+/// the tally existed, and safe to ask for again whenever: a recount starts from nothing and ends where
+/// the orders are, so a second one changes nothing. A store asks for it once by listing a row in its data
+/// (`{ "Key": "bought-together" }`), or staff do (`Start`); its workflow counts, as the shop.
+public entity BoughtTogetherRecount {
+  [Required, Unique, MaxLength(80)] string Key;
+  TallyRecountStatus Status;                           // no default — BoughtTogetherRecounting owns it
+  /// How many orders it found paid for (and not given back) — what the tally now counts.
+  int Orders = 0;
+  DateTime? DoneAt;
+  security {
+    allow read, create when IsShopStaff;
+  }
+
+  /// Staff recount the tally now — the same one-off a store's data asks for, run again. Answers how many orders it counted.
+  [Authorize(IsShopStaff)]
+  public static int Start() {
+    var job = new BoughtTogetherRecount { Key = $"desk-{DateTime.UtcNow.ToString("yyyyMMddHHmmss")}-{Security.RandomHex(4)}" };
+    UnitOfWork.Commit();
+    return job.Orders;
+  }
+}

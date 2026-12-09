@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// How the account signs in — its password, its address (moved once the new address confirms it), two-step sign-in, a
+/// phone and the providers it signs in with: Osysharp.UserAccounts' own settings, in the account panel.
+[Composable]
+public component ShopMySignIn() {
+  render {
+    Stack(gap: 8, maxW: "560px") { AccountSettings(); }
+  }
+}

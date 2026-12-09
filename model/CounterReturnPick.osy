@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// One line of a sale, as the counter's return lists it — and how many can still come back.
+public class CounterReturnPick {
+  public OrderLine? Line;
+  public string Name = "";
+  public int Bought = 0;
+  public int CanReturn = 0;
+  public decimal Unit = 0;
+}

@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// Who a desk order is for, and how it reaches them and is paid.
+public class DeskCustomer {
+  public string Name = "";
+  public string Email = "";
+  public string Phone = "";
+  public string Street = "";
+  public string PostCode = "";
+  public string City = "";
+  public string Country = "";
+  /// For goods with an age: the date of birth staff checked.
+  public DateOnly? BornOn = null;
+}

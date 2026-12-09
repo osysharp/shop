@@ -1,0 +1,186 @@
+// What staff keep about one order and do for it beyond moving it along: their NOTES, the order's TIMELINE, a new
+// delivery ADDRESS before it goes out, an order taken BY PHONE, and a LINK to pay it.
+//
+// ⚑ THE TIMELINE IS READ, NOT KEPT. Almost everything that happens to an order is already recorded somewhere — its
+//   workflow's own history (every status it moved to, and when), the mails in the outbox, the returns, the notes. The
+//   timeline reads those; the one thing nothing else records — an address that changed, an order taken on the desk, a
+//   payment link sent — is an `OrderEvent`.
+//
+// ⚑ A PAYMENT LINK IS A GRANT (`Pay`, below). Whoever holds it can pay that one order and see what it holds and costs —
+//   nothing else: not who it is for, not where it goes. The platform signs it and checks it before any of the code
+//   below runs; it works for seven days, and only while the order is waiting for payment — paid, cancelled or lapsed,
+//   the order's workflow takes every link back (`Pay.RevokeAll`).
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// Something that happened to an order that no other row records.
+public entity OrderEvent {
+  [Required] Order Order;
+  [Required] OrderEventKind Kind;
+  [MaxLength(600)] string? Text;
+  /// Who did it, in words — "Anna (staff)", "the customer".
+  [MaxLength(200)] string? Who;
+  DateTime At;
+  security {
+    allow read when IsShopPacker;
+    allow create when IsShopStaff;
+  }
+
+  /// Everything that happened to an order, oldest first: placed, each status it moved to, what the customer was mailed,
+  /// notes and messages, returns, a new address, a payment link.
+  [Authorize(IsShopPacker)]
+  public static List<TimelineEntry> Timeline(Osysharp.Shop.Order order) {
+    List<TimelineEntry> all = [];
+    var staff = OrderDesk.IsStaffMember();
+    var total = ShopSettings.OrderMoney(order.Total, order);
+    var taken = OrderEvent.Where(e => e.Order == order && e.Kind == OrderEventKind.TakenOnTheDesk).FirstOrDefault();
+    all.Add(new TimelineEntry { At = order.PlacedAt, Kind = "status",
+      What = taken == null ? "Placed" : "Placed on the desk",
+      Detail = $"{order.DeliveryLabel ?? order.Fulfilment.Label} · {order.PaymentLabel ?? order.PaymentMethod}"
+             + (staff ? $" · {total}" : ""),
+      Who = taken == null ? "" : taken.Who ?? "" });
+
+    // Every status the order moved to — its workflow's own history.
+    var moves = StatusMoves(order);
+    foreach (var m in moves) {
+      if (m.To == null || m.To == m.From || m.To == "Reserved" || m.To == "Placed") { continue; }
+      all.Add(new TimelineEntry { At = m.At, Kind = "status", What = StatusWords(order, m.To!), Detail = StatusDetail(order, m.To!, staff),
+                                  Who = WhoIs(m.Actor) });
+    }
+    // A history already gone (kept only so long, `app.Workflow`): what the order's own dates still say.
+    if (moves.Count == 0) {
+      if (order.PaidAt != null) { all.Add(new TimelineEntry { At = order.PaidAt.Value, Kind = "status", What = "Paid", Detail = StatusDetail(order, "Paid", staff) }); }
+      if (order.PickingAt != null) { all.Add(new TimelineEntry { At = order.PickingAt.Value, Kind = "status", What = "Picking started" }); }
+      if (order.PackedAt != null) { all.Add(new TimelineEntry { At = order.PackedAt.Value, Kind = "status", What = StatusWords(order, "Packed") }); }
+      if (order.FulfilledAt != null && order.Fulfilment == Fulfilment.Deliver) {
+        all.Add(new TimelineEntry { At = order.FulfilledAt.Value, Kind = "status", What = "Sent", Detail = StatusDetail(order, "Fulfilled", staff) });
+      }
+      if (order.DeliveredAt != null) { all.Add(new TimelineEntry { At = order.DeliveredAt.Value, Kind = "status", What = StatusWords(order, "Delivered") }); }
+    }
+    if (order.CapturedAt != null && staff) {
+      all.Add(new TimelineEntry { At = order.CapturedAt.Value, Kind = "status", What = "Payment captured",
+                                  Detail = $"The money was taken through {order.PaymentLabel ?? order.PaymentMethod} as it went out." });
+    }
+
+    foreach (var mail in ShopMail.Where(m => m.Order == order).ToList()) {
+      all.Add(new TimelineEntry { At = mail.CreatedAt, Kind = "mail", What = "Mailed the customer",
+                                  Detail = $"{mail.Subject} — {mail.Status.Label}" });
+    }
+    foreach (var n in OrderNote.Where(x => x.Order == order).ToList()) {
+      all.Add(new TimelineEntry { At = n.At, Kind = n.ToCustomer ? "message" : "note", What = n.ToCustomer ? "Message to the customer" : "Note",
+                                  Detail = n.Text, Who = n.By == null ? "" : AccountName(n.By!) });
+    }
+    foreach (var e in OrderEvent.Where(x => x.Order == order && x.Kind != OrderEventKind.TakenOnTheDesk).ToList()) {
+      // Where a payment link was mailed, and who sent it, are the shop's — a packer reads the rest of the history.
+      if (e.Kind == OrderEventKind.PayLinkSent && !staff) { continue; }
+      all.Add(new TimelineEntry { At = e.At, Kind = e.Kind == OrderEventKind.PayLinkSent ? "link" : "event", What = e.Kind.Label,
+                                  Detail = e.Text ?? "", Who = e.Who ?? "" });
+    }
+    if (order.CreditUsed > 0 && staff) {
+      all.Add(new TimelineEntry { At = order.PlacedAt, Kind = "status", What = "Paid in part with store credit",
+                                  Detail = $"{ShopSettings.OrderMoney(order.CreditUsed, order)} of {total}" });
+    }
+    // An exchange's replacement says what it replaces; the original says it on its return (below).
+    if (order.ExchangeFor != null) {
+      all.Add(new TimelineEntry { At = order.PlacedAt, Kind = "return", What = $"Exchange for order {order.ExchangeFor!.Reference}",
+                                  Detail = "Held until what is sent back arrives" });
+      if (order.ExchangeCredit > 0 && staff) {
+        all.Add(new TimelineEntry { At = order.PaidAt ?? order.PlacedAt, Kind = "return", What = "The goods sent back arrived",
+                                    Detail = $"{ShopSettings.OrderMoney(order.ExchangeCredit, order)} set against this order"
+                                           + (ReturnRequest.AmountDue(order) > 0 ? $" · {ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order)} to pay" : "") });
+      }
+    }
+    foreach (var r in ReturnRequest.Include(x => x.Lines).Where(x => x.Order == order).ToList()) {
+      var what = string.Join(", ", r.Lines.ToList().Select(l => $"{l.Quantity} × {l.Line.ProductName}{(l.Line.VariantLabel == null ? "" : " (" + l.Line.VariantLabel + ")")}"));
+      var exchange = r.Replacement != null;
+      var instead = exchange
+        ? " for " + string.Join(", ", r.Replacement!.Lines.ToList().Select(l => $"{l.ProductName}{(l.VariantLabel == null ? "" : " (" + l.VariantLabel + ")")}"))
+          + $" — order {r.Replacement!.Reference}"
+        : "";
+      all.Add(new TimelineEntry { At = r.RequestedAt, Kind = "return",
+                                  What = r.NotSent ? "Part refunded — not in stock after all" : exchange ? "Exchange asked for" : "Return asked for",
+                                  Detail = what + instead + (r.AsCredit && !exchange ? " · as store credit" : "") });
+      if (r.AcceptedAt != null) {
+        all.Add(new TimelineEntry { At = r.AcceptedAt.Value, Kind = "return",
+                                    What = r.ParcelNumber != null || r.DropOffCode != null ? "Return label booked" : "Return accepted",
+                                    Detail = r.ParcelNumber != null ? $"Tracking {r.ParcelNumber}" : r.NoLabel ?? "" });
+      }
+      if (r.ReceivedAt != null) {
+        all.Add(new TimelineEntry { At = r.ReceivedAt.Value, Kind = "return", What = r.NotSent ? "Refund made" : "Return received",
+                                    Detail = r.Restock && !r.NotSent ? "Back in stock" : "" });
+      }
+      if (r.RefundedAt != null) {
+        var credit = r.CreditAmount > 0 ? $"{ShopSettings.OrderMoney(r.CreditAmount, r.Order)} to store credit" : "";
+        all.Add(new TimelineEntry { At = r.RefundedAt.Value, Kind = "return",
+                                    What = exchange ? "Exchange settled" : r.CreditAmount >= r.Amount && r.Amount > 0 ? "Return given as store credit" : "Return refunded",
+                                    Detail = staff ? (exchange || r.CreditAmount >= r.Amount ? credit : ShopSettings.OrderMoney(r.Amount - r.CreditAmount, r.Order) + (credit == "" ? "" : " · " + credit)) : "" });
+      }
+      if (r.Status == ReturnStatus.Declined) {
+        all.Add(new TimelineEntry { At = r.ReceivedAt ?? r.RequestedAt, Kind = "return", What = "Return declined", Detail = r.Problem ?? "" });
+      }
+    }
+    return all.OrderBy(e => e.At).ToList();
+  }
+
+  /// The order's moves through its workflow, oldest first — empty when it has no run to read: its history reaped (kept only
+  /// so long, `app.Workflow`), or the order written before its workflow ran. That is the one fault caught here — any other
+  /// is a real failure, and goes up to the caller.
+  private static List<WorkflowAuditEntry> StatusMoves(Osysharp.Shop.Order order) {
+    try {
+      return OrderLifecycle.For(order).Audit.Where(a => a.Kind == AuditKind.Transitioned).ToList();
+    }
+    catch (NotFoundException) {
+      return [];
+    }
+  }
+
+  /// A status the order moved to, as the timeline heads it.
+  private static string StatusWords(Osysharp.Shop.Order order, string state) {
+    var collect = order.Fulfilment == Fulfilment.Collect;
+    if (state == "Paid") { return "Paid"; }
+    if (state == "Picking") { return "Picking started"; }
+    if (state == "Packed") { return collect ? "Ready to collect" : "Packed"; }
+    if (state == "Fulfilled") { return collect ? "Collected" : "Sent"; }
+    if (state == "Delivered") { return collect ? "Collected" : "Delivered"; }
+    if (state == "Cancelled") { return "Cancelled"; }
+    if (state == "Lapsed") { return "Lapsed — not paid in time"; }
+    if (state == "Unavailable") { return "Could not be had"; }
+    if (state == "RefundRequested") { return "Refund asked for"; }
+    if (state == "RefundProcessing") { return "Refund processing"; }
+    if (state == "Refunded") { return "Refunded"; }
+    if (state == "Voided") { return "Voided"; }
+    return state;
+  }
+
+  /// What goes with a status on the timeline — how it was paid, the tracking, why it was called off.
+  private static string StatusDetail(Osysharp.Shop.Order order, string state, bool staff) {
+    if (state == "Paid") { return order.PaidWith ?? ""; }
+    if (state == "Fulfilled" && order.Fulfilment == Fulfilment.Deliver) {
+      return order.Tracking == null ? "" : $"Tracking {order.Tracking}";
+    }
+    if (state == "Cancelled" || state == "Voided") { return order.CancelReason ?? ""; }
+    if (state == "Unavailable") { return order.Problem ?? ""; }
+    if (state == "RefundRequested") { return order.RefundReason ?? ""; }
+    if (state == "Refunded") { return staff ? ShopSettings.OrderMoney(order.Total, order) : ""; }
+    return "";
+  }
+
+  /// Who a principal id is, for the timeline — the account's name or address; "" for the shop itself (a workflow, a
+  /// reminder, a provider's webhook).
+  private static string WhoIs(Guid? actor) {
+    if (actor == null) { return ""; }
+    var a = Principal.FirstOrDefault(x => x.Id == actor.Value);
+    return a == null ? "" : AccountName(a);
+  }
+
+  public static string AccountName(Principal a) {
+    return ShopAccount.NameOf(a);
+  }
+}
+
+// ── a payment link ────────────────────────────────────────────────────────────────────────────────────────────────

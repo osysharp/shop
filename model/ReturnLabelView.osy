@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// Where a return's label stands, as the desk shows it.
+public class ReturnLabelView {
+  /// "none" — not accepted yet; "booked"; "instructions" — no label, the customer was told where to post it.
+  public string Kind = "none";
+  /// One line for the desk: "Booked with PostNord — RET-123", "PostNord does not book return parcels…".
+  public string State = "";
+  public string Carrier = "";
+  public string Tracking = "";
+  public string TrackingUrl = "";
+  public string Code = "";
+  /// A fresh link to the label (PDF), when the carrier made one.
+  public string LabelLink = "";
+  /// Where the parcel is now, as its carrier says — only when asked (`track`), "" otherwise.
+  public string Where = "";
+}

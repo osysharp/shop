@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+/// All of an order was refunded.
+[Event("Order refunded")]
+public sealed class OrderRefunded {
+  public Order Order;
+  public override string Sentence() { return $"Order {Order.Reference} was refunded."; }
+}

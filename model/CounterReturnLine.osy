@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+public entity CounterReturnLine {
+  [Required] CounterReturn Of;
+  [Required] OrderLine Line;
+  int Quantity = 1;
+  security {
+    allow create when IsShopCounter where Of.ServedBy == user && Of.Status == CounterReturnStatus.Asked;
+    allow read when IsAuthenticated where Of.ServedBy == user;
+    allow read when IsShopStaff;
+  }
+}

@@ -1,0 +1,65 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Confirm an address from the link its mail carried — the store's page at `/verify-email/{token}`. A new address the
+/// account is moving to is confirmed at once. The FIRST proof of an account asks for the password it was made with, or a
+/// new one: the mail says who holds the address, and only the password says whether that is who made the account (a
+/// stranger may have signed up first with it).
+[Composable]
+public component ShopConfirmAddress(string token, string then = "/account") {
+  string password = "";
+  string newPassword = "";
+  string problem = "";
+  bool asking = false;
+  string proven = "";
+  string challenge = "";
+
+  on mount { Open(); }
+
+  action Open() {
+    problem = "";
+    try { Take(VerifyEmail(token)); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  action Take(SignInStep step) {
+    if (step.Ticket != "") { Session.SignIn(step.Ticket, then); return; }
+    if (step.Proven) { proven = step.Account; asking = false; return; }
+    if (step.Challenge != "") { challenge = step.Challenge; asking = false; return; }
+    if (step.MustConfirmPassword) { asking = true; }
+  }
+
+  action WithPassword() {
+    problem = "";
+    try { Take(VerifyEmail(token, password: password)); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  action WithNewPassword() {
+    problem = "";
+    try { Take(VerifyEmail(token, newPassword: newPassword)); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 5, w: "100%", maxW: "420px") {
+      PageHead("Confirm your address", subtitle: asking ? "Type the password you chose for this account." : "");
+      if (proven != "") {
+        Alert($"{proven} is confirmed — sign in with it from now on.", tone: Tone.Success);
+        TextLink("Sign in", to: "/login");
+      } else if (challenge != "") {
+        SecondFactorCodeStep(challenge, then);
+      } else if (asking) {
+        Field("Password", value: password, type: "password", onEnter: WithPassword);
+        Button("Confirm and sign in", onPress: WithPassword, tone: Tone.Primary, size: Size.Lg);
+        Text("Did you not make this account, or do you not know its password? Choose a new one — any other way into it stops working.", color: Colors.TextMuted);
+        Field("New password", value: newPassword, type: "password", hint: "At least 8 characters.", onEnter: WithNewPassword);
+        Button("Choose it and sign in", onPress: WithNewPassword);
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+    }
+  }
+}

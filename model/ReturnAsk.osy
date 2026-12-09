@@ -7,11 +7,6 @@ using Osysharp.Shipping;
 using Osysharp.Payments;
 using Osysharp.Workflow;
 
-public enum ReturnAskStatus {
-  [Label("Asked")] Asked,
-  [Label("Answered")] Answered,
-}
-
 /// A return asked for through an order's LINK (`WithLink`) — how a guest, who has no account to return from,
 /// sends something back. The row is the question: the visit writes it, carrying the link it holds; the shop's workflow
 /// checks that link and answers, as the shop — starting the return exactly as an account's would be started — and the
@@ -78,18 +73,3 @@ public entity ReturnAsk {
     return problem;
   }
 }
-
-public workflow ReturnAsking {
-  Tracks    = ReturnAsk.Status;
-  Autostart = true;
-  Initial   = Asked;
-  state Asked {
-    enter {
-      this.Item.Answer();
-      goto Answered;
-    }
-  }
-  terminal success Answered { }
-}
-
-// ── return labels ───────────────────────────────────────────────────────────────────────────────────────────────

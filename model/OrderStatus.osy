@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum OrderStatus {
+  [Label("Placed")] Placed,
+  [Label("Reserved")] Reserved,
+  [Label("Unavailable")] Unavailable,
+  [Label("Paid")] Paid,
+  [Label("Sent")] Fulfilled,
+  [Label("Lapsed")] Lapsed,
+  [Label("Cancelled")] Cancelled,
+  [Label("Refund requested")] RefundRequested,
+  [Label("Refund processing")] RefundProcessing,
+  [Label("Refunded")] Refunded,
+  [Label("Voided")] Voided,
+  [Label("Being picked")] Picking,
+  [Label("Packed")] Packed,
+  [Label("Delivered")] Delivered,
+}

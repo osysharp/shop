@@ -1,0 +1,35 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// A refunded order: how much, and when it arrives.
+[Email]
+public component ShopRefunded(Order order) {
+  language => order.Language;
+  subject => $"Refunded — order {order.Reference} — {ShopSettings.TheShop().Name}";
+  placeholders {
+    customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    order.reference => order.Reference;
+    order.total => ShopSettings.OrderMoney(order.Total, order);
+    shop.name => ShopSettings.TheShop().Name;
+  }
+  render {
+    ShopMailLayout($"We have refunded {ShopSettings.OrderMoney(order.Total, order)}") {
+      EmailHeading("Your refund is on its way");
+      Region("shop-refunded", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint],
+             sample: Order.RefundedSample) {
+        EmailWords(words: "We are sorry it did not work out, {customer.firstname}. Here is your money back.");
+      }
+      EmailTable() {
+        if (order.CreditUsed > 0) { EmailRow("Back in your store credit", ShopSettings.OrderMoney(order.CreditUsed, order)); }
+        EmailTotal($"Refunded for order {order.Reference}", ShopSettings.OrderMoney(order.Total, order));
+      }
+      if (ReturnRequest.AmountDue(order) > 0) {
+        EmailText(order.PaidWith == "Card" ? "It reaches your card within a few working days." : "We will send it back the way you paid.");
+      }
+      ShopOrderButton(order, "See your order");
+    }
+  }
+}

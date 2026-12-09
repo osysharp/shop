@@ -1,0 +1,46 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+public workflow CounterCustomerLife {
+  Tracks    = CounterCustomer.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  /// The code the customer read out.
+  event Confirm(string code);
+  /// The sale was placed, or the clerk took the customer off it.
+  event Close();
+
+  state Asked {
+    enter {
+      this.Item.SendCode();
+      if (this.Item.Problem != null) { goto Closed; }
+      goto CodeSent;
+    }
+  }
+  state CodeSent {
+    subscribe Confirm() as Tried;
+    subscribe Close() as Dropped;
+    on Tried(string code) {
+      if (this.Item.CodeFits(code)) { this.Item.MarkConfirmed(); goto Confirmed; }
+      if (this.Item.Tries >= 5) { this.Item.Problem = "That was the fifth wrong code — ask for a new one."; goto Closed; }
+    }
+    on Dropped() { goto Closed; }
+  }
+  // Confirmed for the sale in front of the clerk — and for no longer than it takes to ring one up.
+  state Confirmed {
+    subscribe Close() as Done {
+      Finished {
+        Within = TimeSpan.FromHours(2);
+        Unfinished { goto Closed; }
+      }
+    }
+    on Done() { goto Closed; }
+  }
+  terminal success Closed { }
+}

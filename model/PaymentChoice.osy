@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A way to pay, as the checkout shows it.
+public class PaymentChoice {
+  public string Key = "";
+  public string Label = "";
+  public string Description = "";
+  /// True when choosing it sends the customer to the provider's page next.
+  public bool LeavesTheShop = false;
+}

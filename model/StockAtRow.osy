@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+public class StockAtRow {
+  public StockLocation? Location = null;
+  public string Name = "";
+  public int Stock = 0;
+  public int Reserved = 0;
+}

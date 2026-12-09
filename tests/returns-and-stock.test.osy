@@ -138,13 +138,13 @@ void a_stock_change_is_recorded_and_whoever_waited_is_mailed_once() {
   Assert.Equal("We will mail you when it is back.", StockAlert.NotifyMe(Pick("Chelsea", "38"), "wait@example.test"));
   StockAlert.NotifyMe(Pick("Chelsea", "38"), "wait@example.test");
   runas (Desk) {
-    Assert.Equal(3, AdjustStock(Pick("Chelsea", "38"), 3, StockReason.Received, "Delivery 12"));
+    Assert.Equal(3, Pick("Chelsea", "38").Adjust(3, StockReason.Received, "Delivery 12"));
     Assert.Equal(1, StockMove.Count(m => m.Note == "Delivery 12" && m.Change == 3));
     Assert.Equal(1, ShopMail.Count(m => m.To == "wait@example.test"));
-    Assert.Throws<Exception>(() => AdjustStock(Pick("Chelsea", "38"), -9, StockReason.Correction, ""));
-    Assert.Equal(1, LowStock(1).Count(v => v.Product.Name == "Loafer" && v.Size == "39"));
+    Assert.Throws<Exception>(() => Pick("Chelsea", "38").Adjust(-9, StockReason.Correction, ""));
+    Assert.Equal(1, Variant.RunningLow(1).Count(v => v.Product.Name == "Loafer" && v.Size == "39"));
   }
-  Assert.Throws<Exception>(() => AdjustStock(Pick("Chelsea", "38"), 5, StockReason.Received, ""));
+  Assert.Throws<Exception>(() => Pick("Chelsea", "38").Adjust(5, StockReason.Received, ""));
 }
 
 [Test(Floor)]
@@ -154,7 +154,7 @@ void a_sold_out_product_waits_for_any_of_its_sizes() {
   Assert.Equal("We will mail you when it is back.", StockAlert.NotifyWhenBack(Product.Single(p => p.Name == "Loafer"), "fan@example.test"));
   runas (Desk) {
     Assert.Equal(2, StockAlert.Count(a => a.Email == "fan@example.test"));
-    AdjustStock(Pick("Loafer", "39"), 1, StockReason.Received, "");
+    Pick("Loafer", "39").Adjust(1, StockReason.Received, "");
     Assert.Equal(1, ShopMail.Count(m => m.To == "fan@example.test" && m.Subject.Contains("Loafer (39)")));
   }
 }
@@ -170,7 +170,7 @@ void every_move_of_stock_is_a_stock_move_and_the_shelf_is_their_running_total() 
     var held = StockMove.Single(m => m.Order == order && m.Reason == StockReason.Reserved);
     Assert.Equal(-2, held.Change);
     Assert.Equal(2, held.Held);
-    Assert.Equal($"Order {reference}", StockMoveNote(held));
+    Assert.Equal($"Order {reference}", held.Describe());
     PayAndSend(reference);
     var sold = StockMove.Single(m => m.Order == order && m.Reason == StockReason.Sold);
     Assert.Equal(0, sold.Change);

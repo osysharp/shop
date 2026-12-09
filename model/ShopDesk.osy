@@ -1,0 +1,59 @@
+// The staff's side of the shop, as components — drawn on the kit's own staff pages (ShopDeskPage.osy), which stand in the
+// store's shell, or placed by a store on a page of its own. Every panel is the kit's logic and the store's theme.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The whole desk: one tab per job — the kit's own page (`ShopDeskPage`, /staff/desk), or anywhere a store places it.
+[Composable]
+[Authorize(IsShopPacker)]
+public component ShopDesk() {
+  string tab = "orders";
+  bool staff = false;
+  on mount {
+    staff = OrderDesk.IsStaffMember();
+    // The words staff wrote into the mails before they held regions move onto the regions the first time a member of
+    // staff opens the desk — nothing after that (ShopMailWords.osy).
+    if (staff) { ShopMailWords.MoveOntoBlocks(); }
+  }
+  action Show(string which) { tab = which; }
+
+  render {
+    Stack(gap: 6, w: "100%") {
+      // A packer gets orders out of the door — the rest of the desk (money, stock, customers, settings) is staff's.
+      if (staff) {
+        Tabs() {
+          Tab("Orders", selected: tab == "orders", onPress: () => Show("orders"));
+          Tab("Figures", selected: tab == "figures", onPress: () => Show("figures"));
+          Tab("Products", selected: tab == "products", onPress: () => Show("products"));
+          Tab("Stock", selected: tab == "stock", onPress: () => Show("stock"));
+          Tab("Returns", selected: tab == "returns", onPress: () => Show("returns"));
+          Tab("Customers", selected: tab == "customers", onPress: () => Show("customers"));
+          Tab("Wholesale", selected: tab == "wholesale", onPress: () => Show("wholesale"));
+          Tab("Gift cards", selected: tab == "gift-cards", onPress: () => Show("gift-cards"));
+          Tab("Mail", selected: tab == "mail", onPress: () => Show("mail"));
+          Tab("Newsletters", selected: tab == "newsletters", onPress: () => Show("newsletters"));
+          Tab("Subscribers", selected: tab == "subscribers", onPress: () => Show("subscribers"));
+          Tab("Settings", selected: tab == "settings", onPress: () => Show("settings"));
+        }
+      }
+      if (tab == "orders") { DeskOrders(); }
+      if (staff && tab == "figures") { DeskFigures(); }
+      if (staff && tab == "products") { DeskProducts(); }
+      if (staff && tab == "stock") { DeskStock(); }
+      if (staff && tab == "returns") { DeskReturns(); }
+      if (staff && tab == "customers") { DeskCustomers(); }
+      if (staff && tab == "wholesale") { DeskWholesale(); }
+      if (staff && tab == "gift-cards") { DeskGiftCards(() => Show("customers")); }
+      if (staff && tab == "mail") { DeskOutbox(); }
+      if (staff && tab == "newsletters") { DeskCampaigns(); }
+      if (staff && tab == "subscribers") { DeskMailingLists(); }
+      if (staff && tab == "settings") { DeskSettings(); }
+    }
+  }
+}

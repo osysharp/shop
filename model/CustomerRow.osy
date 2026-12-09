@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+using Osysharp.MailingLists;
+
+// ── the desk's view of customers ──────────────────────────────────────────────────────────────────────────────
+
+/// One customer as the desk lists them: who, and what they have bought.
+public class CustomerRow {
+  public ShopAccount Account;
+  public int Orders;
+  public decimal Spent;
+}

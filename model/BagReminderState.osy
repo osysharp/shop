@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+// ── the bag left behind ──────────────────────────────────────────────────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum BagReminderState { Waiting, Sent, Skipped }

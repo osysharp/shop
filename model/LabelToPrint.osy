@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A carrier's label, as the desk lists it for printing.
+public class LabelToPrint {
+  public string Reference = "";
+  /// Who it goes to.
+  public string Name = "";
+  /// The delivery the customer chose — "PostNord service point".
+  public string Delivery = "";
+  public string Tracking = "";
+  /// A link to the PDF that expires.
+  public string Link = "";
+}

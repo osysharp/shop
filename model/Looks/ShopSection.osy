@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+/// A page's content column, with the look's own margins and width.
+public abstract component ShopSection();

@@ -54,7 +54,7 @@ void staff_accept_a_return_and_the_customer_is_mailed_the_carriers_label_with_it
     // Accepted again, nothing is booked twice.
     ret.Accept();
     Assert.Equal(1, ShopMail.Count(m => m.Subject.StartsWith("Sending back your return") && m.Order!.Reference == reference));
-    Assert.True(OrderTimeline(Order.Single(o => o.Reference == reference)).Any(e => e.What == "Return label booked"));
+    Assert.True(OrderEvent.Timeline(Order.Single(o => o.Reference == reference)).Any(e => e.What == "Return label booked"));
   }
 }
 

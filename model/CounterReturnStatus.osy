@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum CounterReturnStatus {
+  [Label("Asked")] Asked,
+  [Label("Settled")] Settled,
+  [Label("Refused")] Refused,
+}

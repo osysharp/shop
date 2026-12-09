@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// Where stock came from when no person counted it in. ⚠ Appended, never inserted.
+public enum StockOrigin {
+  [Label("First stock")] FirstStock,
+  [Label("Imported from a spreadsheet")] Spreadsheet,
+}

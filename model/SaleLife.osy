@@ -1,0 +1,54 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+
+public workflow SaleLife {
+  Tracks    = Sale.State;
+  Autostart = true;
+  Initial   = Scheduled;
+
+  /// Staff end the sale before its date.
+  event EndNow();
+
+  /// Waiting for its first date — at once for a sale made to start now.
+  state Scheduled {
+    subscribe EndNow() as Cancel {
+      Finished {
+        Within = (this.Item.StartsAt ?? DateTime.UtcNow) - DateTime.UtcNow;
+        Unfinished { goto Live; }
+      }
+    }
+    on Cancel() { goto Ended; }
+  }
+
+  state Live {
+    enter {
+      var m = this.Item;
+      // The price it goes back to is the price when it STARTS — a scheduled sale may start weeks after it was made.
+      m.RegularPrice = m.Product.Price;
+      foreach (var s in m.Sizes) { if (s.Variant.Price != null) { s.RegularPrice = s.Variant.Price.Value; } }
+      m.Product.WasPrice = m.RegularPrice;
+      m.Product.Price = Sale.Reduced(m.RegularPrice, m.Percent);
+      foreach (var s in m.Sizes) { s.Variant.Price = Sale.Reduced(s.RegularPrice, m.Percent); }
+    }
+    subscribe EndNow() as Stop {
+      Finished {
+        Within = this.Item.EndsAt - DateTime.UtcNow;
+        Unfinished { goto Ended; }
+      }
+    }
+    on Stop() { goto Ended; }
+  }
+
+  terminal success Ended {
+    enter {
+      var m = this.Item;
+      // Called off before it started: nothing was marked down, so nothing goes back.
+      if (m.Product.WasPrice == null) { return; }
+      m.Product.Price = m.RegularPrice;
+      m.Product.WasPrice = null;
+      foreach (var s in m.Sizes) { s.Variant.Price = s.RegularPrice; }
+    }
+  }
+}

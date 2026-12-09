@@ -1,0 +1,22 @@
+// The shop's mail. Every message is a row in an outbox first, and a small workflow delivers it through Resend.
+//
+// ⚑ THE OUTBOX IS WHY MAIL CANNOT LOSE AN ORDER. A mail is written in the same commit as whatever it is about, and
+//   delivered after: a mail provider that is down, or not set up yet, leaves the order standing and the mail waiting.
+//   A shop with no provider at all still works — its mail sits in the outbox as `Held`, where the desk can read it.
+//
+// ⚑ AND NOBODY BUT THE SHOP WRITES IT. A visitor never creates a mail row: an order's confirmation is written by the
+//   order's workflow (which writes as the system), a reset link by the sign-in. Otherwise a stranger could send mail
+//   in the shop's name to anybody.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum MailStatus {
+  [Label("Waiting")] Queued,
+  [Label("Sent")] Sent,
+  [Label("Not sent — no mail provider")] Held,
+}

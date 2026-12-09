@@ -1,0 +1,107 @@
+namespace Osysharp.Shop;
+
+/// A customer account that buys wholesale: the price list it buys at, and the VAT number the register confirmed when
+/// staff made it one. Staff's to write; the account reads its own.
+public entity WholesaleAccount {
+  /// WHO a trade price is for: an account the shop sells to at a price list (active) — a fact about the caller, so a
+  /// retail shopper's read never asks which list a price is on. Written in the price lists' rules.
+  public policy IsTradeBuyer => WholesaleAccount.Any(w => w.Account == user && w.Active);
+
+  [Required, Unique] ShopAccount Account;
+  [Required] PriceList PriceList;
+  /// Its VAT number as the register confirmed it, with the country prefix — "SE556677889901".
+  [Required, MaxLength(20)] string VatNumber;
+  /// The company, as the register names it — what its invoices are made out to.
+  [MaxLength(200)] string? Company;
+  DateTime CheckedAt;
+  /// It may pay by invoice, with its list's terms.
+  bool PaysByInvoice = true;
+  bool Active = true;
+  security {
+    allow read when IsShopStaff;
+    allow read when IsAuthenticated where Account == user;
+    allow read when IsShopCounter
+      where CounterCustomer.Any(c => c.Account == Account && c.ServedBy == user && c.Status == CounterCustomerStatus.Confirmed);
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// The EU's 27, by the prefix a VAT number carries (Greece's is EL).
+  internal static bool IsEuPrefix(string code) {
+    var eu = new List<string> { "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "EL", "HU", "IE", "IT",
+                                "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE" };
+    return eu.Contains(code);
+  }
+
+  /// The wholesale terms `account` buys on — null for a guest, a retail customer, or one whose list is not in use. Read
+  /// as whoever calls: an account reads its own row, the shop reads every one.
+  internal static WholesaleAccount? ForAccount(ShopAccount? account) {
+    if (account == null) { return null; }
+    return WholesaleAccount.Include(w => w.PriceList).FirstOrDefault(w => w.Account == account && w.Active && w.PriceList.Active);
+  }
+
+  /// The wholesale terms `bag` is priced on — its owner's, or, for a counter's sale, those of the customer who proved
+  /// themselves with their code (`CounterCustomer.ConfirmedFor`). Null for a guest, a walk-in and a retail customer.
+  ///
+  /// ⚑ THE SPECIFIC READ A CLERK NEEDS. The terms are the shop's to read, the customer's account is not the clerk's: so the
+  ///   account is matched by the id the confirmed `CounterCustomer` holds, and never handed to `ForAccount` as a row the
+  ///   caller cannot read — the platform refuses a function argument its caller cannot read, so a clerk's sale is priced
+  ///   on exactly the terms the shop gave that customer.
+  internal static WholesaleAccount? OfBag(Bag bag) {
+    if (bag.Owner != null || !bag.AtCounter) { return ForAccount(bag.Owner); }
+    var c = CounterCustomer.ConfirmedFor(bag);
+    if (c == null || c.Account == null) { return null; }
+    var account = c.Account.Id;
+    return WholesaleAccount.Include(w => w.PriceList).FirstOrDefault(w => w.Account.Id == account && w.Active && w.PriceList.Active);
+  }
+
+  /// The money for an invoice has arrived — staff record it, and the order is paid.
+  [Authorize(IsShopStaff)]
+  public static void MarkInvoicePaid(Order order, string how) {
+    if (order.InvoiceDueAt == null) { throw new Exception($"{order.Reference} is not on invoice terms."); }
+    if (order.PaidAt != null) { throw new Exception($"{order.Reference} is paid already."); }
+    order.PaidAt = DateTime.UtcNow;
+    order.PaidWith = how.Trim() == "" ? (order.PaymentLabel ?? "Invoice") : how.Trim();
+    UnitOfWork.Commit();
+  }
+
+  /// Invoices not paid yet, the oldest due first — what the desk chases.
+  [Server, Authorize(IsShopStaff)]
+  public static List<Order> UnpaidInvoices() {
+    return Order.Where(o => o.InvoiceDueAt != null && o.PaidAt == null && o.Status != OrderStatus.Voided && o.Status != OrderStatus.Refunded)
+      .OrderBy(o => o.InvoiceDueAt).ToList();
+  }
+
+  /// Makes a customer's account a wholesale one on `list` — its VAT number checked against the register now, as the
+  /// checkout checks a business buyer's (`ShopSetup.VatNumbers`). Answers the company the register names. An account
+  /// already wholesale moves to the list, and its number is checked again.
+  [Authorize(IsShopStaff)]
+  public static string Grant(ShopAccount account, Osysharp.Shop.PriceList list, string vatNumber, bool paysByInvoice) {
+    var cleaned = vatNumber.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpper();
+    if (cleaned.Length < 4 || !IsEuPrefix(cleaned.Substring(0, 2))) { throw new Exception("Write the VAT number with its country prefix — SE556677889901."); }
+    var check = App.Setting<ShopSetup>().VatNumbers;
+    if (check == null) { throw new Exception("The shop has no VAT register to check a number against (ShopSetup.VatNumbers)."); }
+    VatNumberResult result;
+    try { result = check.Check(cleaned.Substring(0, 2), cleaned.Substring(2)); }
+    catch (Exception ex) { throw new Exception("The VAT register cannot be reached just now — try again shortly."); }
+    if (!result.Valid) { throw new Exception($"{cleaned} is not a valid VAT number in the register."); }
+    var w = WholesaleAccount.FirstOrDefault(x => x.Account == account);
+    if (w == null) { w = new WholesaleAccount { Account = account, PriceList = list, VatNumber = cleaned, CheckedAt = DateTime.UtcNow }; }
+    w.PriceList = list;
+    w.VatNumber = cleaned;
+    w.Company = result.Name == "" ? null : result.Name;
+    w.CheckedAt = DateTime.UtcNow;
+    w.PaysByInvoice = paysByInvoice;
+    w.Active = true;
+    UnitOfWork.Commit();
+    return result.Name == "" ? cleaned : result.Name;
+  }
+
+  /// The account buys at retail again. Its orders keep what they were sold at.
+  [Server, Authorize(IsShopStaff)]
+  public static void Withdraw(ShopAccount account) {
+    var w = WholesaleAccount.FirstOrDefault(x => x.Account == account);
+    if (w == null) { return; }
+    w.Active = false;
+    UnitOfWork.Commit();
+  }
+}

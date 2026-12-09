@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+/// A listing — a shelf, or everything: its name, a line about it, its sub-shelves as links, and its pieces. An empty
+/// listing shows the store's own `slot empty { … }` under its words (a demo's "restock the shop", say).
+public abstract component ListingPage(string title, string lead, List<Product> products, List<Category> shelves, string current);

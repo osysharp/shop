@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// One line coming back over the counter.
+public class CounterBack {
+  public OrderLine? Line;
+  public int Quantity = 0;
+}

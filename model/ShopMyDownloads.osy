@@ -1,0 +1,32 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// The signed-in customer's downloads, each with a button while it still opens.
+[Composable]
+public component ShopMyDownloads() {
+  List<DownloadView> downloads = [];
+  string problem = "";
+  on mount { downloads = Download.Mine(); }
+  action Fetch(Download d) {
+    problem = "";
+    try { Navigation.Open(d.FetchMine()); downloads = Download.Mine(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 3, label: "Downloads") {
+      if (downloads.Count == 0) { Text("Nothing to download yet. What you buy as a file is here once it is paid.", color: Colors.TextMuted); }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      foreach (var d in downloads) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 3, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap) {
+          Stack(gap: 0, minW: "0") {
+            Text(d.Product, fontWeight: FontWeight.Semibold);
+            Text(d.Problem != "" ? d.Problem : $"{d.File} · {d.Left} downloads left, until {d.Until}", color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          if (d.Problem == "") { Button("Download", onPress: () => Fetch(d.Download!), size: Size.Sm); }
+        }
+      }
+    }
+  }
+}

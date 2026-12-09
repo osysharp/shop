@@ -1,0 +1,23 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// What a bag costs at one VAT rate: its goods, its share of delivery and of any discount, and the VAT in that.
+public class RateShare {
+  public decimal Percent = 0;
+  public decimal Goods = 0;
+  public decimal Delivery = 0;
+  public decimal Discount = 0;
+  /// Of the goods at this rate, what single-purpose gift cards pay — its VAT was paid when the cards were sold.
+  public decimal Voucher = 0;
+  /// Single-purpose gift cards sold at this rate.
+  public decimal Cards = 0;
+  /// What is paid at this rate, VAT included.
+  public decimal Gross = 0;
+  public decimal Vat = 0;
+}

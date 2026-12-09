@@ -1,0 +1,23 @@
+// Two mails about one order that staff send from the desk: a message in their own words, and a link to pay an order
+// they took for the customer. Both sit in the shop's frame, and both are asked for through `ShopMails` (MailStatus.osy), so a
+// store can send its own.
+
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+
+/// Staff's message about an order, in their own words — with the order it is about, and a button to it.
+[Email]
+internal component ShopOrderMessage(Order order, string text) {
+  language => order.Language;
+  subject => $"About your order {order.Reference} — {ShopSettings.TheShop().Name}";
+  render {
+    var contact = order.Contact.FirstOrDefault();
+    ShopMailLayout($"A message about order {order.Reference}") {
+      EmailHeading(contact == null ? $"About order {order.Reference}" : $"Hello {ShopMailText.FirstName(contact.Name)}");
+      EmailText(text);
+      EmailNote($"Order {order.Reference}, placed {order.PlacedAt.ToString("d MMMM")} · {order.StatusText()}");
+      ShopOrderButton(order, "See your order");
+    }
+  }
+}

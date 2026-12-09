@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Put once on a product page: counts the page's opening for the desk's figures. Renders nothing.
+[Composable]
+[AllowAnonymous]
+public component ShopProductView(Product product) {
+  on mount { ProductDayViews.ViewedProduct(product); }
+  render { }
+}

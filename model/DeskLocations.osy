@@ -1,0 +1,149 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The shop's locations — what each does (sends parcels, hands orders over), where it is, and the order a parcel is
+/// picked in — and a new one. A shop with none sees one line saying what adding one does.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskLocations(Action onChange) {
+  live var locations = StockLocation.OrderBy(l => l.Rank).Take(100).ToList();
+  live var packers = RoleGrant.Include(g => g.Member).Where(g => g.Role == ShopRole.Packer).Take(200).ToList();
+  live var clerks = RoleGrant.Include(g => g.Member).Where(g => g.Role == ShopRole.Counter).Take(200).ToList();
+  live var limits = ShopRoleLimit.Include(l => l.Location).Take(500).ToList();
+  StockLocation? editing = null;
+  bool adding = false;
+  string name = "";
+  string code = "";
+  string street = "";
+  string postCode = "";
+  string city = "";
+  string hours = "";
+  bool ships = true;
+  bool collects = false;
+  bool active = true;
+  string problem = "";
+
+  action New() { adding = true; editing = null; name = ""; code = ""; street = ""; postCode = ""; city = ""; hours = ""; ships = true; collects = false; active = true; problem = ""; }
+  action Edit(StockLocation l) {
+    editing = l; adding = false; name = l.Name; code = l.Code; street = l.Street ?? ""; postCode = l.PostCode ?? ""; city = l.City ?? "";
+    hours = l.Hours ?? ""; ships = l.Ships; collects = l.Collects; active = l.Active; problem = "";
+  }
+  action Close() { editing = null; adding = false; }
+  action Save() {
+    problem = "";
+    try {
+      if (adding) { StockLocation.Open(name, code, street, postCode, city, "", ships, collects); }
+      else { editing!.Revise(name, street, postCode, city, hours, ships, collects, active); }
+      editing = null; adding = false;
+      onChange();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Up(StockLocation l) { l.Move(-1); onChange(); }
+  action Down(StockLocation l) { l.Move(1); onChange(); }
+  action Limit(RoleGrant g, StockLocation? l) {
+    problem = "";
+    try { StockLocation.LimitPacker(g.Member, l); } catch (Exception ex) { problem = ex.Message; }
+  }
+  action LimitClerk(RoleGrant g, StockLocation? l) {
+    problem = "";
+    try { Counter.Limit(g.Member, l); } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 2, label: "Locations") {
+      Row(justify: Justify.Between, align: Align.Center, gap: 3) {
+        SectionLabel("Locations");
+        Button("Add a location…", onPress: New, size: Size.Sm);
+      }
+      if (locations.Count == 0) {
+        Text("All the stock is in one place. Add a warehouse, a second counter or a pop-up to keep stock at each, send parcels from one and hand orders over at another.",
+             color: Colors.TextMuted);
+      }
+      foreach (var l in locations) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap, label: l.Name) {
+          Stack(gap: 0, minW: "0") {
+            Row(gap: 2, align: Align.Center) {
+              Text(l.Name, fontWeight: FontWeight.Semibold);
+              if (l.IsDefault) { Badge("Default"); }
+              if (!l.Active) { Badge("Not in use"); }
+            }
+            Text(l.Duties() + " · " + l.Line(), color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          Row(gap: 2) {
+            Button("Up", onPress: () => Up(l), size: Size.Sm);
+            Button("Down", onPress: () => Down(l), size: Size.Sm);
+            Button("Edit…", onPress: () => Edit(l), size: Size.Sm);
+          }
+        }
+      }
+      if (locations.Count > 1) {
+        Text("A parcel is picked at the first location in this list that sends parcels and holds all of it.", color: Colors.TextMuted, fontSize: FontSize.Label);
+      }
+      // Who sells at which counter (Counter.osy): a clerk limited to one sells there alone, and reads only what it hands over.
+      if (locations.Count > 0 && clerks.Count > 0) {
+        Stack(gap: 2, pt: 3, label: "Counter staff") {
+          SectionLabel("Counter staff");
+          foreach (var g in clerks) {
+            var at = limits.FirstOrDefault(x => x.Member.Id == g.Member.Id && x.Role == ShopRole.Counter);
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
+              Text(g.Member.DisplayName != "" ? g.Member.DisplayName : g.Member.Email);
+              Row(gap: 2, wrap: Wrapping.Wrap) {
+                Button("Every counter", onPress: () => LimitClerk(g, null), size: Size.Sm, tone: at == null ? Tone.Primary : Tone.Default);
+                foreach (var l in locations) {
+                  Button(l.Name, onPress: () => LimitClerk(g, l), size: Size.Sm, tone: at != null && at!.Location.Id == l.Id ? Tone.Primary : Tone.Default);
+                }
+              }
+            }
+          }
+        }
+      }
+      if (locations.Count > 0 && packers.Count > 0) {
+        Stack(gap: 2, pt: 3) {
+          SectionLabel("Packers");
+          foreach (var g in packers) {
+            var at = limits.FirstOrDefault(x => x.Member.Id == g.Member.Id && x.Role == ShopRole.Packer);
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
+              Text(g.Member.DisplayName != "" ? g.Member.DisplayName : g.Member.Email);
+              Row(gap: 2, wrap: Wrapping.Wrap) {
+                Button("Every location", onPress: () => Limit(g, null), size: Size.Sm, tone: at == null ? Tone.Primary : Tone.Default);
+                foreach (var l in locations) {
+                  Button(l.Name, onPress: () => Limit(g, l), size: Size.Sm, tone: at != null && at!.Location.Id == l.Id ? Tone.Primary : Tone.Default);
+                }
+              }
+            }
+          }
+        }
+      }
+      if (problem != "" && editing == null && !adding) { Alert(problem, tone: Tone.Danger); }
+    }
+    if (editing != null || adding) {
+      Dialog(adding ? "A new location" : name, onDismiss: Close,
+             subtitle: adding ? "The shop's stock stays where it is. Move some here with a transfer, or count it in." : "") {
+        Stack(gap: 4) {
+          Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(180px, 1fr))", gap: 3) {
+            Field("Name", value: name, placeholder: "The warehouse");
+            if (adding) { Field("Short code", value: code, placeholder: "warehouse", hint: "Letters and digits. It never changes."); }
+            Field("Street", value: street);
+            Field("Postcode", value: postCode);
+            Field("City", value: city);
+            if (!adding) { Field("Opening hours", value: hours, placeholder: "Weekdays 10–18"); }
+          }
+          Checkbox("Sends parcels from here", value: ships);
+          Checkbox("Customers collect orders here", value: collects);
+          if (!adding && editing != null && !editing!.IsDefault) { Checkbox("In use", value: active); }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: Close);
+            Button("Save", onPress: Save, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

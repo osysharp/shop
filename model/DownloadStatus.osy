@@ -1,0 +1,34 @@
+// Digital products — a variant that is a FILE: a PDF, an audio file, a zip. Staff upload it privately; a customer who
+// paid gets a download, from a link in the mail and from their account, that works a set number of times for a set
+// number of days.
+//
+// ⚑ THE FILE IS NEVER PUBLIC. It is uploaded with `Upload(privately: true)`, which stores it outside public/ at a path
+//   the platform chooses, and it is reached only through `File.SignedUrl` — a link that opens that one file for fifteen
+//   minutes — made for somebody who holds a download of it. The variant's path is the desk's to read.
+//
+// ⚑ A DOWNLOAD IS A ROW PER ORDER LINE, opened by the order's workflow when it is paid. Whoever holds its link (a
+//   `DownloadLink` grant, in the mail) or placed the order from their account (the account page) may fetch it; each
+//   fetch is counted by the download's own workflow, as the shop, and past its limit or its last day it opens nothing.
+//   A refund or a void closes it.
+//
+// ⚑ NOTHING SHIPS. A bag of nothing but files and gift cards is delivered by mail (`Fulfilment.Digital`): no delivery
+//   is charged, no carrier is booked, and the order goes from paid to delivered on its own. In a bag with goods the
+//   goods ship as always and the files are ready the moment it is paid.
+//
+// ⚑ THE RIGHT OF WITHDRAWAL: a consumer loses the 14 days for digital content that is not on a tangible medium once
+//   its supply has begun with their express consent and their acknowledgement that they lose the right (Directive
+//   2011/83/EU, art. 16(m); in Sweden 2 kap. 11 § lagen (2005:59) om distansavtal och avtal utanför affärslokaler).
+//   So the checkout asks for exactly that when the bag holds a file (`Download.AgreeToDelivery`), the order keeps when
+//   it was given, and the confirmation says so (art. 8(7)(b)).
+
+namespace Osysharp.Shop;
+
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum DownloadStatus {
+  [Label("Open")] Open,
+  [Label("Used up")] UsedUp,
+  [Label("Closed")] Closed,
+}

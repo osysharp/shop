@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.WebAnalytics;
+
+/// Where the store's pages are, and its currency — what the frame's analytics needs to name a page's events.
+public class ShopAnalyticsSetup {
+  public string ProductPath = "";
+  public string CheckoutPath = "";
+  public string Currency = "";
+
+  [Server, AllowAnonymous]
+  public static ShopAnalyticsSetup Current() {
+    var setup = App.Setting<ShopSetup>();
+    return new ShopAnalyticsSetup { ProductPath = setup.ProductPath, CheckoutPath = setup.CheckoutPath, Currency = ShopSettings.TheShop().Currency };
+  }
+}

@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+/// An order was called off before it was paid — cancelled, lapsed, voided, or it could not be had.
+[Event("Order cancelled")]
+public sealed class OrderCancelled {
+  public Order Order;
+  public override string Sentence() { return $"Order {Order.Reference} was called off."; }
+}

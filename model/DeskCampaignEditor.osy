@@ -1,0 +1,110 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// One newsletter open for writing, over the desk. Its own unit of work: Save commits it (and a test or a send commits
+/// it first, so what goes out is what is on screen); Close discards anything unsaved and closes.
+[Authorize(IsShopStaff)]
+public component DeskCampaignEditor(ShopCampaign campaign) {
+  string testTo = "";
+  string html = "";
+  string refusal = "";
+  string note = "";
+  List<string> offered = [];
+  List<ListInfo> lists = [];
+  string sending = "";
+
+  on mount { lists = ListInfo.AllDeclared(); Refresh(); }
+
+  action Refresh() {
+    // The preview greets a reader with a first and a last name, so `{subscriber.firstname}` shows what it does.
+    var mail = ShopCampaign.PreviewMail(campaign.Id, "Alex Reader");
+    html = mail.Html;
+    offered = mail.Placeholders;
+    refusal = campaign.Refusal();
+  }
+  action Saved(int updated, int created, int deleted) { Refresh(); }
+  action Save() {
+    UnitOfWork.Commit();
+    Refresh();
+    note = refusal == "" ? "Saved." : "";
+  }
+  action SendTest() {
+    UnitOfWork.Commit();
+    var why = ShopCampaign.SendTest(campaign.Id, testTo);
+    Refresh();
+    if (why != "") { refusal = why; note = ""; return; }
+    note = $"A test is on its way to {testTo.Trim()} — it waits in the outbox, on the Mail tab.";
+  }
+  action Close() { Dialog.Discard(); }
+  action AskSend(string key) { sending = key; note = ""; }
+  action SendToList() {
+    if (sending == "") { return; }
+    UnitOfWork.Commit();
+    var report = ShopCampaign.SendToList(campaign.Id, sending);
+    sending = "";
+    Refresh();
+    if (report.Problem != "") { refusal = report.Problem; note = ""; return; }
+    note = $"Sent to {report.Sent} {(report.Sent == 1 ? "reader" : "readers")} — each waits in the outbox, on the Mail tab."
+      + (report.AlreadySent > 0 ? $" {report.AlreadySent} had it already." : "")
+      + (report.Skipped > 0 ? $" {report.Skipped} not sent: not confirmed yet, or stopped." : "");
+  }
+
+  render {
+    Box(w: "100%", h: "100%", bg: Colors.Scrim, overflowY: Overflow.Auto, p: 4) {
+      Stack(role: UiRole.Dialog, label: "Newsletter", gap: 4, maxW: "1200px", mx: "auto", bg: Colors.Surface, color: Colors.OnSurface,
+            rounded: Radius.Lg, shadow: Shadow.Deep, p: 5) {
+        Row(gap: 4, align: Align.Start, wrap: Wrapping.Wrap) {
+          Stack(gap: 2, w: "100%", maxW: "34rem") {
+            Field("Subject", value: campaign.Subject);
+            Field("Inbox line", value: campaign.Preview, hint: "What an inbox shows beside the subject.");
+            Text("The newsletter — written in Markdown", fontWeight: FontWeight.Semibold);
+            MarkdownEditor(ownerType: "ShopCampaign", ownerId: campaign.Id, property: "Body", density: compact, saved: Saved);
+            Text("You can use: " + string.Join("  ", offered.Select(k => "{" + k + "}")), color: Colors.TextMuted,
+                 fontSize: FontSize.Label);
+            if (refusal != "") { Alert(refusal, tone: Tone.Danger); }
+            if (note != "") { Alert(note, tone: Tone.Success); }
+            Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+              Box(grow: 1) { Field("Send a test to", value: testTo, type: "email", placeholder: "you@yourshop.se", onEnter: SendTest); }
+              Button("Send a test", onPress: SendTest, tone: Tone.Primary);
+            }
+            if (lists.Count > 0) {
+              Stack(gap: 2, pt: 2, borderTW: 1, border: Colors.Border, label: "Send to a list") {
+                if (sending == "") {
+                  Row(gap: 2, wrap: Wrapping.Wrap) {
+                    foreach (var l in lists) { Button($"Send to {l.Name}…", onPress: () => AskSend(l.Key)); }
+                  }
+                } else {
+                  Text($"Send it to everyone confirmed on {lists.First(l => l.Key == sending).Name}? A reader it has reached already is not mailed again.");
+                  Row(gap: 2) {
+                    Button("Send it now", onPress: SendToList, tone: Tone.Primary);
+                    Button("Not yet", onPress: () => AskSend(""), tone: Tone.Ghost);
+                  }
+                }
+              }
+            }
+            Row(gap: 2) {
+              Button("Save", onPress: Save);
+              Button("Close", onPress: Close);
+            }
+          }
+          Stack(gap: 2, grow: 1, minW: "20rem") {
+            // The inbox row as a reader sees it — the inbox line is hidden inside the mail itself, so it shows here.
+            Stack(gap: 0, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md, label: "In the inbox") {
+              Text(ShopSettings.Single().Name, fontWeight: FontWeight.Semibold);
+              Row(gap: 2, minW: "0") {
+                Text(campaign.Subject, fontWeight: FontWeight.Semibold, whiteSpace: "nowrap", shrink: 0);
+                Text(campaign.Preview ?? "", color: Colors.TextMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minW: "0");
+              }
+            }
+            Frame(html, title: $"Preview: {campaign.Subject}", h: 900, borderW: 1, border: Colors.Border, rounded: Radius.Md);
+          }
+        }
+      }
+    }
+  }
+}

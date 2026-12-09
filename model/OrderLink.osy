@@ -1,0 +1,24 @@
+// The customer's link to an order. An order is read by the account it was placed from, by the visit
+// that placed it, by staff and packers — and by whoever holds a signed `OrderLink` to it. The reference alone opens
+// nothing: it is printed on the parcel, read out on the phone and counts up by one, so it proves nothing about who
+// is asking.
+//
+// ⚑ EVERY WAY BACK TO AN ORDER CARRIES THE LINK. The order confirmation and every later mail about it ("See your
+//   order"), the address a payment provider sends the customer back to (`/paid/{link}/…`), and the receipt placing
+//   answers (`Receipt.Link`). A store serves the order's page at `ShopSetup.OrderPath` + `/{link}`:
+//
+//       [Route("/order/{link}")] [AllowAnonymous]
+//       component OrderPage(OrderLink link) { render { ShopOrderByLink(link); } }
+//
+//   A link that does not check out — altered, expired, from another shop — never reaches the page: the platform
+//   answers it with the app's `InvalidLinkSurface`.
+
+namespace Osysharp.Shop;
+
+/// The link to one order that the customer is given — in every mail about it, on the page a payment comes back to,
+/// and on the receipt. It opens that order (and its lines and figures, never who it is for or where it goes:
+/// `OrderContact` names no grant) for a year: long enough for the whole of an order's life — paying, the parcel, the
+/// days to change one's mind, a return — and for the receipt a guest keeps to open when they come back with a
+/// question months later. Nothing takes it back while the order exists: a paid, sent or refunded order is still the
+/// customer's to look at.
+public grant OrderLink for Order { Expires = TimeSpan.FromDays(365); }

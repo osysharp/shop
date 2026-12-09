@@ -55,7 +55,7 @@ void staff_take_an_order_on_the_phone_and_the_customer_pays_it_through_the_link(
     Assert.Equal(OrderStatus.Reserved, order.Status);
     var mailed = ShopMail.Single(m => m.Order == order && m.Subject.Contains("ready to pay"));
     Assert.Contains("/pay/", mailed.Text);
-    link = SendPayLink(order, false);
+    link = PayLink.Send(order, false);
   }
   Ui.Visit(link.Substring(link.IndexOf("/pay/")));
   Assert.Visible("Pay €190");
@@ -73,7 +73,7 @@ void a_link_that_does_not_work_says_so() {
 [Test(Floor)]
 void the_customer_sends_their_order_somewhere_else_and_reads_the_shops_message() {
   var reference = MajasDelivery("v-acct-move");
-  runas (Desk) { MessageCustomer(Order.Single(o => o.Reference == reference), "We roast on Monday — it ships that afternoon."); }
+  runas (Desk) { OrderNote.SendToCustomer(Order.Single(o => o.Reference == reference), "We roast on Monday — it ships that afternoon."); }
   SignInAt("maja@example.test", "maja-pass-1", "/account");
   Assert.Visible("We roast on Monday — it ships that afternoon.");
   Ui.Click("Change address…", within: reference);

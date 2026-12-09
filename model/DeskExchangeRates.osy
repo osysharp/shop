@@ -1,0 +1,112 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Prices in other currencies, on the desk's settings: which the app offers, the rates the job last wrote and their
+/// date, what went wrong last time — and the way to start, fetch now, or stop. Nothing when the app lists no provider.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskExchangeRates() {
+  RatesOnTheDesk? view = null;
+  List<SoldOnTheDesk> sold = [];
+  string note = "";
+  // The sold currency being set up: its rounding, its free-delivery threshold, and a delivery option's own price.
+  SoldOnTheDesk? editing = null;
+  PriceRounding rounding = PriceRounding.To95;
+  decimal freeFrom = 0;
+  List<string> deliveryPrices = [];
+  string problem = "";
+  on mount { view = RatesOnTheDesk.Current(); sold = ExchangeRate.SoldCurrenciesOnTheDesk(); }
+  action Sell(string code, bool yes) {
+    problem = "";
+    try {
+      ExchangeRate.SellInCurrency(code, yes);
+      sold = ExchangeRate.SoldCurrenciesOnTheDesk(); view = RatesOnTheDesk.Current();
+      // Stopping a sale moves what was agreed in it: say where it went.
+      note = yes ? "" : $"{code} is only shown now. Anything agreed in {code} moves to {view!.Own}: a subscription at today's rate, its subscriber told first; a gift card in {code} can be reissued in {view!.Own} on the Gift cards tab.";
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Edit(SoldOnTheDesk s) {
+    editing = s; rounding = s.Rounding; freeFrom = s.FreeDeliveryFrom; problem = "";
+    deliveryPrices = s.Delivery.Select(d => d.Set).ToList();
+  }
+  action CloseEdit() { editing = null; }
+  action SaveEdit() {
+    problem = "";
+    try {
+      ExchangeRate.SetCurrencySale(editing!.Currency, rounding, freeFrom);
+      for (var i = 0; i < editing!.Delivery.Count; i = i + 1) { SoldDeliveryPrice.Set(editing!.Currency, editing!.Delivery[i].Id, deliveryPrices[i]); }
+      editing = null; sold = ExchangeRate.SoldCurrenciesOnTheDesk();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  // Starts the job AND asks now: staff pressed a button and read the rates on the next line, while the job's own
+  // first fetch runs on a clock after its commit (ExchangeRateRefresh).
+  action Start() { note = RateWatch.FetchNow(); view = RatesOnTheDesk.Current(); }
+  action Fetch() { note = RateWatch.FetchNow(); view = RatesOnTheDesk.Current(); if (note == "") { note = "Fetched."; } }
+  action Stop() { RateWatch.Stop(); view = RatesOnTheDesk.Current(); note = "Prices are shown in the shop's own currency only."; }
+
+  render {
+    if (view != null && view!.Listed) {
+      Stack(gap: 2, label: "Prices in other currencies") {
+        SectionLabel("Prices in other currencies");
+        Text($"Visitors may see prices in {string.Join(", ", view!.Offered)} at the {view!.Source}'s rate. A currency the shop only SHOWS is an estimate, and the order is charged in {view!.Own}. One it SELLS in has real prices, and the order is placed, invoiced and charged in it; the books stay in {view!.Own}.",
+             color: Colors.TextMuted, fontSize: FontSize.Label);
+        foreach (var r in view!.Rates) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 2, py: 1, borderTW: 1, border: Colors.Border, label: $"rate {r.Currency}", wrap: Wrapping.Wrap) {
+            Stack(gap: 0) {
+              Text($"1 {view!.Own} = {r.PerUnit:0.####} {r.Currency}" + (r.Sold ? " · sold" : " · shown"));
+              Text(r.Usable ? $"rate of {r.Date}" : (r.Date == "" ? "no rate yet" : $"stale, rate of {r.Date}"), color: r.Usable ? Colors.TextMuted : Colors.Danger,
+                   fontSize: FontSize.Label);
+            }
+            Row(gap: 2) {
+              if (!r.Sold) { Button($"Sell in {r.Currency}", onPress: () => Sell(r.Currency, true), size: Size.Sm); }
+              if (r.Sold) {
+                foreach (var s in sold.Where(x => x.Currency == r.Currency)) { Button("Prices and delivery…", onPress: () => Edit(s), size: Size.Sm); }
+                Button("Only show it", onPress: () => Sell(r.Currency, false), size: Size.Sm, tone: Tone.Ghost);
+              }
+            }
+          }
+          foreach (var s in sold.Where(x => x.Currency == r.Currency)) {
+            foreach (var n in s.NotOffered) { Text($"Not offered in {r.Currency} — {n}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+          }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        if (view!.Problem != "") { Text(view!.Problem, color: Colors.Danger, fontSize: FontSize.Label); }
+        Row(gap: 2, align: Align.Center) {
+          if (!view!.Running) { Button("Show prices in other currencies", onPress: Start, size: Size.Sm, tone: Tone.Primary); }
+          if (view!.Running) {
+            Button("Fetch the rates now", onPress: Fetch, size: Size.Sm);
+            Button("Stop", onPress: Stop, size: Size.Sm, tone: Tone.Ghost);
+          }
+          if (note != "") { Text(note, color: Colors.TextMuted, fontSize: FontSize.Label); }
+        }
+      }
+    }
+    if (editing != null) {
+      Dialog($"Selling in {editing!.Currency}", onDismiss: CloseEdit,
+             subtitle: "A size with no price of its own in it is sold at its own price converted at the day's rate, rounded like this.") {
+        Stack(gap: 4) {
+          Dropdown("Rounding", value: rounding);
+          DecimalField($"Free delivery from, in {editing!.Currency}", value: freeFrom,
+                       hint: editing!.FreeDeliveryConverted > 0 ? $"0: from {editing!.FreeDeliveryConverted:0.##} {editing!.Currency}, the shop's own converted." : "0: never free.");
+          SectionLabel($"Delivery in {editing!.Currency}");
+          foreach (var at in Enumerable.Range(0, editing!.Delivery.Count)) {
+            var line = editing!.Delivery[at];
+            Field(line.Label, value: deliveryPrices[at], placeholder: $"{line.Converted:0.00}", hint: "Empty: its own price converted and rounded.");
+          }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: CloseEdit);
+            Button("Save", onPress: SaveEdit, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

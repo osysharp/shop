@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+using Osysharp.MailingLists;
+
+/// What a shop's sign-up makes: a `ShopAccount`, in the language the visitor was reading (in a shop that speaks more
+/// than one) — `ShopAccount.Setup()` names it.
+public class ShopAccountKinds : AccountKinds {
+  public override User New(string email, string name) {
+    return new ShopAccount {
+      Email = email,
+      Language = App.Languages.Count > 1 ? App.CultureOf(Session.Language) : null,
+    };
+  }
+}

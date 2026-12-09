@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ── stock ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum StockReason {
+  [Label("Delivery in")] Received,
+  [Label("Count corrected")] Correction,
+  [Label("Damaged or lost")] Damaged,
+  [Label("Returned")] Returned,
+  [Label("Sent to another location")] TransferOut,
+  [Label("Arrived from another location")] TransferIn,
+  // The moves an ORDER makes, recorded by `StockLocation.MoveStockAt` like every other — so the shelf can be explained by what sold.
+  [Label("Held for an order")] Reserved,
+  [Label("Sold")] Sold,
+  [Label("Order called off")] OrderCancelled,
+}

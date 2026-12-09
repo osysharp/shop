@@ -56,11 +56,11 @@ void a_customer_exchanges_a_size_and_the_new_one_goes_out_when_the_old_one_is_in
     Assert.Equal(120m, Invoice.Single(i => i.Order == replacement).Total);
     // Both timelines say so.
     var original = Order.Single(o => o.Reference == reference);
-    var asked = OrderTimeline(original).Single(e => e.What == "Exchange asked for");
+    var asked = OrderEvent.Timeline(original).Single(e => e.What == "Exchange asked for");
     Assert.Contains("Loafer (39)", asked.Detail);
     Assert.Contains(replacementRef, asked.Detail);
-    Assert.True(OrderTimeline(original).Any(e => e.What == "Exchange settled"));
-    Assert.True(OrderTimeline(replacement).Any(e => e.What == "Exchange for order " + reference));
+    Assert.True(OrderEvent.Timeline(original).Any(e => e.What == "Exchange settled"));
+    Assert.True(OrderEvent.Timeline(replacement).Any(e => e.What == "Exchange for order " + reference));
   }
 }
 
@@ -84,7 +84,7 @@ void an_exchange_for_something_dearer_is_paid_through_a_link_for_the_difference(
     Assert.Equal("Mailed to maja@example.test", OrderEvent.Single(e => e.Order == replacement && e.Kind == OrderEventKind.PayLinkSent).Text);
     var mailed = ShopMail.Single(m => m.Order == replacement && m.Subject.Contains("ready to pay"));
     Assert.Contains("Pay €70", mailed.Text);
-    MarkPaid(replacement, "");
+    OrderDesk.MarkPaid(replacement, "");
     Workflow.Settle(replacement);
     Assert.Equal(OrderStatus.Paid, replacement.Status);
   }

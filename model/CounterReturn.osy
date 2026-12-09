@@ -1,0 +1,93 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// Goods brought back over the counter: the clerk says which lines and how many; the shop's workflow takes them back
+/// — a return with its credit note, the goods back on this counter's shelf, the money back the way it was paid (card
+/// by the provider or on the terminal, Swish by Swish, store credit to the account) — and writes what came of it.
+public entity CounterReturn {
+  [Required] Order Order;
+  [Required] Principal ServedBy;
+  [MaxLength(300)] string? Reason;
+  /// The customer would rather have store credit — only for a sale with an account.
+  bool AsCredit = false;
+  /// What came back goes on sale again.
+  bool Restock = true;
+  CounterReturnStatus Status;                        // no default — CounterReturning owns it
+  // Written by the shop:
+  ReturnRequest? Return;
+  decimal Amount = 0;
+  /// Of `Amount`, what the clerk gives back BY HAND on the shop's own card terminal — "" of it for a provider's refund.
+  decimal ByHand = 0;
+  [MaxLength(300)] string? Settled;
+  [MaxLength(300)] string? Problem;
+  [ForeignKey(Of)] CounterReturnLine[] Lines;
+  security {
+    allow create when IsShopCounter
+      where ServedBy == user && SellsAt(Order.Location) && Order.Fulfilment == Fulfilment.Collect && Return == null
+            && Amount == 0 && ByHand == 0 && Settled == null;
+    allow read when IsAuthenticated where ServedBy == user;
+    allow read when IsShopStaff;
+  }
+
+  /// Takes a counter return's goods back — as the shop: the checks a return has everywhere (`ReturnLine.CheckReturnable`), a return
+  /// on the order, received at the counter's location and refunded the way it was paid (`ReturnRequest.Settle`).
+  public void Settle() {
+    this.Amount = 0m;
+    this.ByHand = 0m;
+    this.Settled = null;
+    this.Problem = null;
+    var order = this.Order;
+    var lines = this.Lines.ToList();
+    try {
+      if (lines.Count == 0) { throw new Exception("Choose what is coming back."); }
+      if (lines.Any(l => l.Line.Order.Id != order.Id)) { throw new Exception("That line is from another sale."); }
+      foreach (var l in lines) { ReturnLine.CheckReturnable(l.Line, l.Quantity, false); }
+      if (this.AsCredit && order.Account == null) { throw new Exception("That sale has no account to keep store credit on — give the money back instead."); }
+      var ret = new ReturnRequest { Order = order, RequestedAt = DateTime.UtcNow, AsCredit = this.AsCredit };
+      foreach (var l in lines) {
+        new ReturnLine { Return = ret, Line = l.Line, Quantity = l.Quantity, Reason = this.Reason };
+      }
+      UnitOfWork.Commit();
+      ret.Settle(this.Restock, this.AsCredit, order.Location);
+      this.Return = ret;
+      this.Amount = ret.Amount;
+      var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
+      var byProvider = order.PaymentRef != null && provider != null && !provider.IsManual;
+      var toMoney = ret.Amount - ret.CreditAmount - ret.GiftCardAmount;
+      this.ByHand = byProvider ? 0m : toMoney;
+      List<string> said = [];
+      if (ret.CreditAmount > 0) { said.Add($"{ShopSettings.OrderMoney(ret.CreditAmount, order)} to their store credit"); }
+      if (ret.GiftCardAmount > 0) { said.Add($"{ShopSettings.OrderMoney(ret.GiftCardAmount, order)} back on the gift card"); }
+      if (toMoney > 0) {
+        said.Add(byProvider ? $"{ShopSettings.OrderMoney(toMoney, order)} back to their {order.PaymentLabel ?? order.PaymentMethod}"
+                            : $"give {ShopSettings.OrderMoney(toMoney, order)} back on the card terminal");
+      }
+      var sentence = string.Join("; ", said);
+      this.Settled = said.Count == 0 ? "Nothing to give back." : sentence.Substring(0, 1).ToUpper() + sentence.Substring(1) + ".";
+    }
+    catch (Exception ex) {
+      this.Problem = ex.Message;
+    }
+  }
+
+  /// Takes goods back over the counter from a sale the counter handed over. Answers what came of it — how much, and
+  /// where the money went — or throws the sentence to show.
+  [Authorize(IsShopCounter)]
+  public static CounterReturn TakeBack(Osysharp.Shop.Order order, List<CounterBack> back, string reason, bool asCredit, bool restock) {
+    var picked = back.Where(b => b.Line != null && b.Quantity > 0).ToList();
+    if (picked.Count == 0) { throw new Exception("Choose what is coming back, and how many."); }
+    var r = new CounterReturn { Order = order, ServedBy = Session.CurrentUser!, Reason = reason.Trim() == "" ? null : reason.Trim(),
+                                AsCredit = asCredit, Restock = restock };
+    foreach (var b in picked) { new CounterReturnLine { Of = r, Line = b.Line!, Quantity = b.Quantity }; }
+    UnitOfWork.Commit();
+    CounterReturning.RaiseSettle(r);
+    var done = CounterReturn.Single(x => x.Id == r.Id);
+    if (done.Problem != null) { throw new Exception(done.Problem!); }
+    return done;
+  }
+}

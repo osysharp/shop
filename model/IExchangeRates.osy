@@ -1,0 +1,51 @@
+// Prices in the visitor's own currency — per currency, SHOWN or SOLD.
+//
+// SHOWN (every offered currency, until the desk says otherwise) is a DISPLAY: the order, its invoice, its VAT and its
+// payment stay in the shop's own currency (`ShopSettings.Currency`), and a price says "≈ €15.20", and wherever money
+// changes hands "≈ €15.20 · charged as 165 kr".
+//
+// SOLD (`ExchangeRate.Sold`, the desk's "Sell in EUR") is a SALE in that currency: a price is the shop's real price in
+// it — the variant's own (`VariantPrice`, a price list staff keep and the spreadsheet carries), else its own price
+// converted at the day's rate and made a price somebody would set (`PriceRounding`: .95, .90, whole units, 5s, 10s).
+// The customer sees that price with no "≈", the order is placed, invoiced and CHARGED in it, and the day's rate is
+// recorded on the order and on its invoice, which states the VAT in the shop's own currency too (EU VAT Directive
+// art. 230). The books stay in the shop's currency: each sale at its invoice's rate, and the difference to what the
+// payout actually brought in as a currency gain or loss (Osysharp.Shop.Bookkeeping).
+//
+//   · delivery in a sold currency: each option's price set for it (`SoldDeliveryPrice`), else its own converted and
+//     rounded; free from the currency's own threshold (`FreeDeliveryFrom`), else the shop's converted and rounded.
+//   · a gift card is in ONE currency, the one it was bought in, and pays only for an order in it (GiftCardStatus.osy).
+//   · store credit is kept in the shop's own currency and pays only for an order in it (StoreCredit.osy); an order in a
+//     sold currency is refunded the way it was paid, never into credit.
+//   · a subscription is agreed and renewed in the currency it was bought in (the subscriptions kit); when the shop
+//     stops selling in it, the subscription moves to the shop's own at that day's rate, with the price notice's lead time.
+//   · a fixed-amount discount code needs its amount set for the currency (Osysharp.Shop.Discounts).
+//   · a way to pay that cannot take the currency is not offered — Swish is kronor only, Klarna pairs each country with
+//     its own currency, a transfer is paid into the shop's own account (`IPaymentProvider.CurrencyRefusal`).
+//
+//     app.Shop = new ShopSetup {
+//       …,
+//       ExchangeRates = new EcbRates(),                    // Osysharp.Shop.ExchangeRates, or any IExchangeRates
+//       DisplayCurrencies = ["EUR", "NOK", "DKK", "USD"],  // offered besides the shop's own
+//     };
+//
+// ⚑ THE RATES ARE FETCHED BY A JOB, NEVER BY A PAGE. `RateWatch.Start()` (the desk, or the app's data) makes the one
+//   `RateWatch` row; its workflow asks the provider as it starts and every six hours after, and writes one
+//   `ExchangeRate` row per offered currency, against the shop's own. A page only reads those rows.
+// ⚑ A STALE RATE CONVERTS NOTHING. Every rate carries `UsableUntil` — its date plus `ShopSetup.RatesStaleAfterDays` —
+//   and past it the price is shown in the shop's own currency, as if no other had been chosen. A wrong price is worse
+//   than an untranslated one.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// Where the shop's exchange rates come from — a provider the app lists (`ShopSetup.ExchangeRates`), as it lists its
+/// payment and delivery providers. `Osysharp.Shop.ExchangeRates` asks the European Central Bank.
+public interface IExchangeRates {
+  /// Who publishes the rates, as a visitor may be told: "European Central Bank".
+  string Source { get; }
+  /// The latest sheet. Throws `ExternalServiceException` when the source cannot be reached or answers nonsense.
+  RateSheet Fetch();
+}

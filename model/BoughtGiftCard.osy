@@ -1,0 +1,20 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// ── the customer's side ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// A gift card the signed-in customer bought, as their account shows it — to whom, when, for how much. Never what is
+/// left on it: that is the recipient's.
+public class BoughtGiftCard {
+  /// The card's currency (ISO 4217).
+  public string Currency = "";
+  public string Ending = "";
+  public decimal Amount = 0;
+  public string To = "";
+  public string OrderReference = "";
+  /// "Sent 3 October", "Goes on 24 December", "Voided".
+  public string State = "";
+  public string ValidUntil = "";
+}

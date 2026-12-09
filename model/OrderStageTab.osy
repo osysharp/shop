@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// One tab of the orders list.
+public class OrderStageTab {
+  public string Key = "";
+  public string Label = "";
+}

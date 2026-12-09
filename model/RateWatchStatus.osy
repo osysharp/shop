@@ -1,0 +1,6 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+public enum RateWatchStatus { Watching, Stopped }

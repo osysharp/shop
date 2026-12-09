@@ -1,0 +1,131 @@
+// An order staff take for a customer at the desk: a bag of its own, priced and placed for them.
+namespace Osysharp.Shop;
+
+public static class DeskOrder {
+  // ── an order taken on the desk ────────────────────────────────────────────────────────────────────────────────────
+  //
+  // ⚑ THE SAME ORDER AS THE WEB'S. Staff fill a bag of the desk's own and place it through the checkout's own path
+  //   (`Bag.Place`): priced again from the catalogue, delivery and VAT from the address, the stock taken by the order's
+  //   workflow, the confirmation mailed. Only the payment differs — nobody is at a payment page, so it is paid by a link
+  //   mailed to the customer, or by hand.
+
+  /// A new, empty bag for an order staff take on the desk — its own, which no visitor can name.
+  [Authorize(IsShopStaff)]
+  public static Bag Start() {
+    var bag = new Bag { VisitId = "desk-" + Security.RandomHex(16) };
+    UnitOfWork.Commit();
+    return bag;
+  }
+
+  /// Puts `quantity` of a variant in a desk order's bag — more of it when it is there already. Refuses what is not for
+  /// sale, or not in stock.
+  [Authorize(IsShopStaff)]
+  public static void Put(Bag bag, Variant variant, int quantity) {
+    if (bag.VisitId == null || !bag.VisitId.StartsWith("desk-")) { throw new Exception("That is not an order being taken on the desk."); }
+    if (quantity < 1) { throw new Exception("Add one or more."); }
+    if (variant.Product.Status != ProductStatus.Listed) { throw new Exception($"{variant.Product.Name} is not for sale."); }
+    var line = bag.Lines.FirstOrDefault(l => l.Variant == variant);
+    var want = (line == null ? 0 : line.Quantity) + quantity;
+    var have = variant.Buyable();
+    if (!variant.Unlimited && want > have) {
+      throw new Exception(have == 0 ? $"{BagLine.VariantName(variant)} has sold out." : $"There are only {have} of {BagLine.VariantName(variant)}.");
+    }
+    if (line == null) { new BagLine { Bag = bag, Variant = variant, Quantity = quantity, PriceWhenAdded = variant.PriceOf() }; }
+    else { line.Quantity = want; }
+    UnitOfWork.Commit();
+  }
+
+  /// Listed sizes whose product's name holds `search`, or whose SKU is it — at most eight.
+  [Authorize(IsShopStaff)]
+  public static List<DeskPick> Find(string search) {
+    var s = search.Trim().ToLower();
+    if (s == "") { return []; }
+    return Variant.Include(v => v.Product).Where(v => v.Product.Status == ProductStatus.Listed).ToList()
+      .Where(v => v.Product.Name.ToLower().Contains(s) || (v.Sku ?? "").ToLower() == s).Take(8)
+      .Select(v => new DeskPick { Variant = v, Name = BagLine.VariantName(v), Price = v.PriceOf(), Stock = v.Stock, Unlimited = v.Unlimited }).ToList();
+  }
+
+  /// What a desk order holds so far.
+  [Authorize(IsShopStaff)]
+  public static List<DeskLine> Lines(Bag bag) {
+    return bag.Lines.ToList().Select(l => new DeskLine { Line = l, Name = BagLine.VariantName(l.Variant), Quantity = l.Quantity,
+                                                         Amount = l.UnitPrice() * l.Quantity, MinimumAge = l.Variant.Product.MinimumAge }).ToList();
+  }
+
+  /// Takes a line out of a desk order.
+  [Authorize(IsShopStaff)]
+  public static void PutBack(BagLine line) {
+    line.Delete();
+    UnitOfWork.Commit();
+  }
+
+  /// What a desk order costs, delivered `delivery` way to `country` — the checkout's own totals for this bag.
+  [Authorize(IsShopStaff)]
+  public static CheckoutTotals Quote(Bag bag, string delivery, string country) {
+    var shop = ShopSettings.TheShop();
+    var totals = new CheckoutTotals { Goods = bag.Subtotal() };
+    totals.Adjustments = StockLocation.AdjustmentsFor(StockLocation.BasketOf(bag, country));
+    totals.Discount = totals.Adjustments.Sum(a => a.Amount);
+    var way = StockLocation.DeliveryChoicesFor(bag, country).FirstOrDefault(d => d.Id == delivery);
+    totals.Delivery = way == null ? 0m : way.Price;
+    totals.DeliveryLabel = way == null ? "" : way.Label;
+    totals.Total = totals.Goods - totals.Discount + totals.Delivery;
+    var vatCountry = way != null && way.NeedsAddress ? StockLocation.CountryCode(country) : "";
+    // A desk order carries no gift cards to pay with; one it sells as a single-purpose voucher carries its VAT.
+    totals.Vat = bag.VatDue(totals.Delivery, totals.Discount, shop, vatCountry, 0m).Sum(r => r.Vat);
+    totals.Net = totals.Total - totals.Vat;
+    totals.ToPay = totals.Total;
+    return totals;
+  }
+
+  /// The ways a desk order can reach `country`, priced for its bag.
+  [Authorize(IsShopStaff)]
+  public static List<DeliveryChoice> Deliveries(Bag bag, string country) {
+    // A carrier's pickup point is chosen by the customer at a checkout — a phone sale goes by the others.
+    return StockLocation.DeliveryChoicesFor(bag, country).Where(d => !d.ChoosePoint).ToList();
+  }
+
+  /// Places a desk order — through the checkout's own path, so it is priced, taxed, reserved and confirmed exactly as a
+  /// web order is — for the customer staff took it from. An account with the same address gets it in its order history.
+  /// `sendPayLink` mails the customer a link to pay it through the shop's provider (`PayLink.Send`). Answers the receipt.
+  [Authorize(IsShopStaff)]
+  public static Receipt Place(Bag bag, DeskCustomer customer, string delivery, string payment, bool sendPayLink) {
+    if (bag.VisitId == null || !bag.VisitId.StartsWith("desk-")) { throw new Exception("That is not an order being taken on the desk."); }
+    if (bag.Lines.Count() == 0) { throw new Exception("Add what they are buying first."); }
+    if (customer.Name.Trim() == "") { throw new Exception("Who is it for? Give their name."); }
+    if (!customer.Email.Contains("@")) { throw new Exception("We need their email address — the confirmation goes there."); }
+    var shop = ShopSettings.TheShop();
+    var country = customer.Country.Trim() == "" ? shop.HomeCountry : customer.Country.Trim();
+    var way = Deliveries(bag, country).FirstOrDefault(d => d.Id == delivery);
+    if (way == null) { throw new Exception("Choose how it reaches them."); }
+    if (way.NeedsAddress && (customer.Street.Trim() == "" || customer.PostCode.Trim() == "" || customer.City.Trim() == "")) {
+      throw new Exception("For delivery we need the whole address.");
+    }
+    var pay = ProviderChoice.PaymentChoices(!way.NeedsAddress).FirstOrDefault(p => p.Key == payment);
+    if (pay == null) { throw new Exception("That way to pay is not on offer for this order — choose another."); }
+    if (bag.AgeNeeded() > 0) {
+      if (customer.BornOn == null) { throw new Exception($"Something in it is sold only to people {bag.AgeNeeded()} or older — give the date of birth you checked."); }
+      bag.BuyerBornOn = customer.BornOn;
+    }
+    var email = customer.Email.Trim().ToLower();
+    var account = ShopAccount.FirstOrDefault(a => a.Email == email);
+    var placement = new Placement {
+      Name = customer.Name, Email = email, Phone = customer.Phone, Street = customer.Street, PostCode = customer.PostCode,
+      City = customer.City, Country = way.NeedsAddress ? country : "", Way = way, Pay = pay,
+      Fulfilment = way.NeedsAddress ? Fulfilment.Deliver : Fulfilment.Collect,
+      VatCountry = way.NeedsAddress ? StockLocation.CountryCode(country) : "",
+      // Nobody is at a payment page: it is paid through a link, or by hand.
+      StartPayment = false,
+      ByShop = true,
+    };
+    var receipt = bag.Place(placement, account);
+    var order = Order.Single(o => o.Reference == receipt.Reference);
+    var me = Session.CurrentUser;
+    new OrderEvent { Order = order, Kind = OrderEventKind.TakenOnTheDesk, At = DateTime.UtcNow,
+                     Who = me == null ? "the shop" : $"{OrderEvent.AccountName(me!)} (staff)" };
+    bag.Delete();
+    UnitOfWork.Commit();
+    if (sendPayLink && order.Status == OrderStatus.Reserved) { receipt.PayUrl = PayLink.Send(order, true); }
+    return receipt;
+  }
+}

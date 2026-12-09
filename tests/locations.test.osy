@@ -92,12 +92,12 @@ void a_collection_is_picked_at_its_counter_and_a_parcel_from_the_warehouse() {
     Assert.Equal(1, StockLevel.Single(s => s.Location == w).Reserved);
     Assert.Equal(2, Pick("Loafer", "38").Reserved);
     // Paid: the hold at the warehouse is sold, the counter's still held.
-    MarkPaid(sent, "");
+    OrderDesk.MarkPaid(sent, "");
     Workflow.Settle(sent);
     Assert.Equal(0, StockLevel.Single(s => s.Location == w).Reserved);
     Assert.Equal(1, Pick("Loafer", "38").Reserved);
     // The carrier books it from the warehouse's address, not its own sender.
-    MarkSent(sent, "");
+    OrderDesk.MarkSent(sent, "");
     Workflow.Settle(sent);
     Assert.Contains("#from=12030", sent.TrackingUrl);
   }

@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// One file in the downloads mail.
+public class DownloadMailLine {
+  /// What was bought — "The Brewing Guide".
+  public string Name = "";
+  /// The file — "brewing-guide.pdf".
+  public string File = "";
+  public string Link = "";
+}

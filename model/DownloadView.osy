@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// A download as its page and the account show it.
+public class DownloadView {
+  public Download? Download = null;
+  /// What was bought, and the file.
+  public string Product = "";
+  public string File = "";
+  public string OrderReference = "";
+  public int Left = 0;
+  /// The last day it opens — "3 November 2026".
+  public string Until = "";
+  /// "" when it opens now; otherwise why not, in the customer's words.
+  public string Problem = "";
+}

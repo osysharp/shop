@@ -1,0 +1,20 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+/// One thing in a bag opened from a link, as it stands NOW — the shop's price today, and whether it can still be had.
+public class ResumeBagLine {
+  public Guid Product;
+  public Guid Variant;
+  public string Name = "";
+  /// "250 g" — the variant's label, "" when the product has only one.
+  public string Size = "";
+  public int Quantity = 1;
+  /// Today's price for one, and for all of them.
+  public decimal Price = 0;
+  public decimal Amount = 0;
+  /// "" when it can come along as it is; otherwise what has changed ("Sold out", "Only 2 left").
+  public string Problem = "";
+}

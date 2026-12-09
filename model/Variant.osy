@@ -7,7 +7,7 @@ using Osysharp.Seo;
 
 /// What a customer actually buys: a product in one size and/or one colour, with its own stock.
 ///
-/// ⚑ STOCK IS ONLY EVER TAKEN BY AN ORDER'S WORKFLOW (see Orders.osy), which writes as the system. A visitor cannot
+/// ⚑ STOCK IS ONLY EVER TAKEN BY AN ORDER'S WORKFLOW (see Order.osy), which writes as the system. A visitor cannot
 ///   write it. Every move is `Stock -= n` / `+= n` through `StockLocation.MoveStockAt` — one statement held to `[Min(0)]`, so two
 ///   orders racing for the last one cannot both have it — and is recorded as a `StockMove`.
 public entity Variant {
@@ -29,12 +29,12 @@ public entity Variant {
   /// Units held by orders that are not paid yet — taken from `Stock`, and back in it if the order lapses. Written by
   /// the order's workflow alone, like `Stock`.
   [Min(0)] int Reserved = 0;
-  /// Moved with every change at the DEFAULT location of a shop that has others too (Locations.osy): that location's
+  /// Moved with every change at the DEFAULT location of a shop that has others too (StockLocation.osy): that location's
   /// share is the total less theirs, a floor no `[Min]` can state, so two changes there at once must meet. Never read.
   [ConcurrencyCheck] int DefaultTurn = 0;
   /// Overrides the product's price for this variant — a larger size that costs more.
   decimal? Price;
-  /// Its own prices in the currencies the shop SELLS in (Currencies.osy) — the price list. Without one in a currency,
+  /// Its own prices in the currencies the shop SELLS in (IExchangeRates.osy) — the price list. Without one in a currency,
   /// its price is converted at the day's rate and rounded by that currency's rule.
   [ForeignKey(Variant)] VariantPrice[] Prices;
   int Rank = 0;
@@ -43,7 +43,7 @@ public entity Variant {
   /// For a gift card: the buyer writes the amount (between the shop's `GiftCardMin` and `GiftCardMax`) instead of
   /// paying the variant's price.
   bool AnyAmount = false;
-  /// A FILE the customer downloads once the order is paid — a PDF, an audio file, a zip (Downloads.osy). Nothing is
+  /// A FILE the customer downloads once the order is paid — a PDF, an audio file, a zip (DownloadStatus.osy). Nothing is
   /// packed, sent or counted: it is never out of stock. Set by `Download.SetFile`, never by hand.
   bool IsDownload = false;
   /// Where the file is — uploaded PRIVATELY (`Upload(privately: true)`), outside public/, reachable only through a
@@ -257,5 +257,21 @@ public entity Variant {
   public string LookSizeName() {
     var label = this.Label();
     return label == "" ? "One size" : label;
+  }
+
+  /// Changes a variant's stock by `change` (negative takes away), and records why. Answers the new stock. Anybody
+  /// waiting for it to come back is mailed when it does.
+  /// With locations, the change is at the default one — `StockLocation.AdjustStockAt` names another.
+  [Authorize(IsShopStaff)]
+  public int Adjust(int change, StockReason reason, string note) {
+    StockLocation.AdjustStockAt(StockLocation.ShopDefault(), this, change, reason, note);
+    return this.Stock;
+  }
+
+  /// Variants at or under `threshold` in stock, among what is listed — what to reorder.
+  [Authorize(IsShopStaff)]
+  public static List<Variant> RunningLow(int threshold) {
+    return Variant.Where(v => v.Product.Status == ProductStatus.Listed && v.Stock <= threshold)
+      .OrderBy(v => v.Stock).ToList();
   }
 }

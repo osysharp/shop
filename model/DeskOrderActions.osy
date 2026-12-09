@@ -1,0 +1,228 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// What staff can do to one order, for the stage of the list it is shown in. A store puts it in its own order row, so
+/// the row's look is the store's and the steps are the kit's.
+///
+/// ⚑ THE ROW CARRIES ONE STAGE'S WORK, THE DIALOG CARRIES EVERYTHING. `stage` "all" (the default) shows
+///   only Details; a stage shows its own buttons, always all of them and always in the same order, greyed out on a
+///   row they do not apply to — the same button sits in the same column down the list. Details lists every move the
+///   order can make now, whatever the stage, with its tracking and label.
+public component DeskOrderActions(Order order, string stage = "all") {
+  List<string> byHand = [];
+  bool staff = false;
+  List<PackingLine> packing = [];
+  List<string> packed = [];
+  string slip = "";
+  OrderLine? partLine = null;
+  int partQty = 1;
+  string partReason = "";
+  bool partRestock = true;
+  string partNote = "";
+  string asking = "";
+  string reason = "";
+  string tracking = "";
+  string problem = "";
+  string label = "";
+
+  on mount { byHand = OrderDesk.PaidByHandKeys(); staff = OrderDesk.IsStaffMember(); }
+  action Ask(string what) { asking = what; reason = ""; tracking = ""; problem = ""; }
+  action Close() { asking = ""; }
+  action Received() { OrderDesk.MarkPaid(order, ""); }
+  action Send() {
+    // Sent: the order's details open on its label and tracking, which is what the packer reaches for next.
+    try { label = OrderDesk.MarkSent(order, tracking); packing = order.PackingList(); packed = []; slip = ""; asking = "details"; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Collected() { OrderDesk.MarkSent(order, ""); }
+  action Picking() { OrderDesk.StartPicking(order); }
+  action Packed() { OrderDesk.MarkPacked(order); }
+  action Arrived() { OrderDesk.MarkDelivered(order); }
+  action ConfirmCancel() {
+    try { OrderDesk.Cancel(order, reason); asking = ""; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action ConfirmRefund() {
+    try { OrderDesk.Refund(order, reason, true); asking = ""; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Label() { label = OrderDesk.LabelLink(order); }
+  action Details() { packing = order.PackingList(); packed = []; slip = ""; asking = "details"; }
+  action Tick(string id) {
+    if (packed.Contains(id)) { packed.Remove(id); } else { packed.Add(id); }
+  }
+  action Slip() { slip = order.PackingSlipLink(); }
+  action RefundSome() {
+    problem = "";
+    partNote = "";
+    if (partLine == null) { problem = "Choose what to refund."; return; }
+    try {
+      ReturnRequest.RefundPart(partLine, partQty, partReason, partRestock);
+      partNote = $"Refunded {partQty} × {partLine.ProductName}.";
+      packing = order.PackingList();
+      partLine = null; partQty = 1; partReason = "";
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Row(gap: 2, justify: Justify.End, align: Align.Center) {
+      // Money — taking it, calling an order off, giving it back — is staff's; a packer is not shown it at all.
+      var collect = order.Fulfilment == Fulfilment.Collect;
+      if (stage == "waiting" && staff) {
+        Button("Payment received", onPress: Received, disabled: !(order.Status == OrderStatus.Reserved && byHand.Contains(order.PaymentMethod)));
+        Button("Cancel…", onPress: () => Ask("cancel"), disabled: order.Status != OrderStatus.Reserved);
+      }
+      if (stage == "paid") { Button("Start picking", onPress: Picking, disabled: order.Status != OrderStatus.Paid); }
+      if (stage == "picking") {
+        Button(collect ? "Ready to collect" : "Packed", onPress: Packed, disabled: order.Status != OrderStatus.Picking);
+      }
+      if (stage == "paid" || stage == "picking" || stage == "packed") {
+        if (collect) { Button("Collected", onPress: Collected, tone: Tone.Primary, disabled: !order.IsBeingPrepared()); }
+        else { Button("Send…", onPress: () => Ask("send"), tone: Tone.Primary, disabled: !order.IsBeingPrepared()); }
+      }
+      if (stage == "sent") {
+        Button("Delivered", onPress: Arrived, disabled: !(order.Status == OrderStatus.Fulfilled && !collect));
+      }
+      // A refund that was requested but never reached the provider can be pressed again — it refunds once.
+      if (staff && stage != "all" && stage != "waiting") {
+        Button("Refund…", onPress: () => Ask("refund"),
+               disabled: !(order.IsBeingPrepared() || order.IsSent() || order.Status == OrderStatus.RefundRequested));
+      }
+      // Every row ends in the same button.
+      Button("Details", onPress: Details, tone: Tone.Ghost);
+    }
+    if (asking == "details") {
+      Dialog($"{order.Reference}", onDismiss: Close,
+             subtitle: $"{order.StatusText()} · placed {order.PlacedAt.ToString("d MMM, HH:mm")} · {order.DeliveryLabel ?? order.Fulfilment.Label}") {
+        Stack(gap: 5) {
+          Stack(gap: 2) {
+            SectionLabel($"To pack — {packing.Sum(l => l.Quantity)} item(s)");
+            foreach (var l in packing) {
+              Row(gap: 3, align: Align.Center, label: l.Name) {
+                if (l.Photo != "") { Image(src: File.Url(l.Photo), alt: l.Name, w: "48px", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover); }
+                Button(packed.Contains(l.LineId) ? "✓" : " ", onPress: () => Tick(l.LineId), size: Size.Sm,
+                       tone: packed.Contains(l.LineId) ? Tone.Success : Tone.Default);
+                Box(grow: 1) { Text($"{l.Quantity} × {l.Name}{(l.Variant == "" ? "" : " — " + l.Variant)}"); }
+                if (l.Sku != "") { Text(l.Sku, color: Colors.TextMuted, fontSize: FontSize.Label); }
+              }
+            }
+            if (packing.Count > 0 && packed.Count == packing.Count) { Alert("Everything is in the parcel.", tone: Tone.Success); }
+            DeskAgeLine(order);
+          }
+          // Every move the order can make now, whatever tab it was opened from.
+          Stack(gap: 2, label: "What can be done now") {
+            SectionLabel("What can be done now");
+            Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+              if (staff && order.Status == OrderStatus.Reserved) {
+                if (byHand.Contains(order.PaymentMethod)) { Button("Payment received", onPress: Received); }
+                Button("Cancel…", onPress: () => Ask("cancel"));
+              }
+              if (order.Status == OrderStatus.Paid) { Button("Start picking", onPress: Picking); }
+              if (order.Status == OrderStatus.Picking) {
+                Button(order.Fulfilment == Fulfilment.Collect ? "Ready to collect" : "Packed", onPress: Packed);
+              }
+              if (order.IsBeingPrepared()) {
+                if (order.Fulfilment == Fulfilment.Collect) { Button("Collected", onPress: Collected, tone: Tone.Primary); }
+                else { Button("Send…", onPress: () => Ask("send"), tone: Tone.Primary); }
+              }
+              if (order.Status == OrderStatus.Fulfilled && order.Fulfilment == Fulfilment.Deliver) {
+                Button("Delivered", onPress: Arrived);
+              }
+              if (staff && (order.IsBeingPrepared() || order.IsSent() || order.Status == OrderStatus.RefundRequested)) {
+                Button("Refund…", onPress: () => Ask("refund"));
+              }
+              if (order.IsSent()) {
+                if (order.TrackingUrl != null) { TextLink("Track", to: order.TrackingUrl); }
+                if (label != "") { TextLink("Label (PDF)", to: label); }
+                else if (order.LabelPath != null) { Button("Label", onPress: Label, tone: Tone.Ghost); }
+              }
+              if (OrderDesk.NothingToDo(order, staff)) { Text("Nothing — this order is closed.", color: Colors.TextMuted); }
+            }
+          }
+          // Where it goes — and a new address, before it goes out.
+          DeskOrderAddress(order);
+          Stack(gap: 1) {
+            SectionLabel("Payment and delivery");
+            Text($"{order.PaymentLabel ?? order.PaymentMethod}{(order.PaidAt == null ? " — not paid yet" : " — paid " + order.PaidAt.Value.ToString("d MMM"))}");
+            Text($"{order.DeliveryLabel ?? order.Fulfilment.Label}{(order.Tracking == null ? "" : " · " + order.Tracking)}", color: Colors.TextMuted);
+          }
+          if (staff) { DeskPayLink(order); }
+          if (order.PaidAt != null) { OrderProgress(order); }
+          // Notes, and everything that happened to it — above the refunds, where whoever packs it reads a note in time.
+          DeskOrderHistory(order);
+          // Part of it back: returned at the counter or by post — or, before it goes out, a piece that turned out
+          // not to be there. The rest of the order carries on.
+          if (staff && (order.IsBeingPrepared() || order.IsSent())) {
+            Stack(gap: 2) {
+              SectionLabel(order.IsSent() ? "Refund part of it — a return" : "Refund part of it — not in stock after all");
+              Dropdown("Item", value: partLine, options: order.Lines.ToList(), placeholder: "Choose") {
+                l => Text($"{l.Quantity} × {l.ProductName}{(l.VariantLabel == null ? "" : " — " + l.VariantLabel)}");
+              }
+              Row(gap: 3, align: Align.End, wrap: Wrapping.Wrap) {
+                Box(w: "120px") { NumberField("How many", value: partQty, min: 1); }
+                Box(grow: 1) { Field("Why", value: partReason, placeholder: order.IsSent() ? "Too small" : "Not on the shelf"); }
+              }
+              if (order.IsSent()) { Checkbox("It goes back in stock", value: partRestock); }
+              if (problem != "") { Alert(problem, tone: Tone.Danger); }
+              if (partNote != "") { Alert(partNote, tone: Tone.Success); }
+              Row(justify: Justify.End) { Button("Refund these", onPress: RefundSome, tone: Tone.Danger); }
+            }
+          }
+          Row(gap: 3, justify: Justify.End) {
+            if (slip == "") { Button("Packing slip (PDF)", onPress: Slip); }
+            else { TextLink("Open the packing slip", to: slip); }
+            Button("Close", onPress: Close);
+          }
+        }
+      }
+    }
+    if (asking == "send") {
+      Dialog($"Send {order.Reference}", onDismiss: Close,
+             subtitle: $"{order.DeliveryLabel ?? "Delivery"}. A carrier that books parcels makes the label and the tracking number; "
+                     + "for one you post yourself, add its tracking number if it has one. The customer is mailed either way.") {
+        Stack(gap: 4) {
+          Field("Tracking number (optional)", value: tracking, placeholder: "Left empty when the carrier gives one");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Not yet", onPress: Close);
+            Button("Send it", onPress: Send, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+    if (asking == "cancel") {
+      Dialog($"Cancel {order.Reference}?", onDismiss: Close,
+             subtitle: "The reservation ends and its goods go back on sale.") {
+        Stack(gap: 4) {
+          Field("Reason", value: reason, placeholder: "Customer changed their mind", hint: "Kept on the order, for whoever reads it next.");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Keep it", onPress: Close);
+            Button("Cancel order", onPress: ConfirmCancel, tone: Tone.Danger);
+          }
+        }
+      }
+    }
+    if (asking == "refund") {
+      Dialog($"Refund {order.Reference}?", onDismiss: Close,
+             subtitle: byHand.Contains(order.PaymentMethod)
+               ? "Recorded as refunded and the goods go back on sale. Send the money back yourself."
+               : $"The money goes back through {order.PaymentLabel ?? order.PaymentMethod}, and the goods go back on sale.") {
+        Stack(gap: 4) {
+          Field("Reason", value: reason, placeholder: "Customer returned it", hint: "Kept on the order, for whoever reads it next.");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Keep it", onPress: Close);
+            Button("Refund", onPress: ConfirmRefund, tone: Tone.Danger);
+          }
+        }
+      }
+    }
+  }
+}

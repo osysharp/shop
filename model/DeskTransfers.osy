@@ -1,0 +1,40 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Stock on the road between locations: received when it arrives, called off when it never went. Nothing for a shop
+/// with none on the way.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskTransfers(Action onChange) {
+  live var open = StockTransfer.Include(t => t.Variant.Product).Include(t => t.From).Include(t => t.To)
+    .Where(t => t.Status == TransferStatus.InTransit).OrderBy(t => t.SentAt).Take(200).ToList();
+  string problem = "";
+  action Receive(StockTransfer t) { problem = ""; try { t.Receive(); onChange(); } catch (Exception ex) { problem = ex.Message; } }
+  action CallOff(StockTransfer t) { problem = ""; try { t.Cancel(); onChange(); } catch (Exception ex) { problem = ex.Message; } }
+  render {
+    if (open.Count > 0) {
+      Stack(gap: 2, label: "On the way") {
+        SectionLabel("On the way");
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        foreach (var t in open) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap) {
+            Stack(gap: 0, minW: "0") {
+              Text($"{t.Quantity} × {BagLine.VariantName(t.Variant)}");
+              Text($"{t.From.Name} to {t.To.Name}, sent {t.SentAt.ToString("d MMM")}{(t.Note == null ? "" : ". " + t.Note)}",
+                   color: Colors.TextMuted, fontSize: FontSize.Label);
+            }
+            Row(gap: 2) {
+              Button("Call off", onPress: () => CallOff(t), size: Size.Sm);
+              Button("Received", onPress: () => Receive(t), tone: Tone.Primary, size: Size.Sm);
+            }
+          }
+        }
+      }
+    }
+  }
+}

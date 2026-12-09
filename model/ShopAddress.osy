@@ -1,0 +1,23 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// Where the shop is — a street, a town, and a map if there is one.
+public component ShopAddress(string heading = "Find us", string street = "", string town = "", PageLink map = "") : Address {
+  render {
+    Stack(gap: 1, label: "Address") {
+      Text(heading, fontWeight: FontWeight.Semibold);
+      if (street != "") { Text(street, color: Colors.TextMuted); }
+      if (town != "") { Text(town, color: Colors.TextMuted); }
+      if (map != "") {
+        Link(href: map, label: ShopBlocks.IsOutside(map) ? "On the map (another site)" : "On the map", color: Colors.TextSecondary) {
+          Text("On the map", textDecoration: TextDecoration.Underline);
+          if (ShopBlocks.IsOutside(map)) { Icon(Icons.ExternalLink, size: 14); }
+        }
+      }
+    }
+  }
+}

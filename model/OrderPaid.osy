@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+/// An order was paid — or, for a wholesale account that pays by invoice, confirmed on its terms and going out.
+[Event("Order paid")]
+public sealed class OrderPaid {
+  public Order Order;
+  public override string Sentence() { return $"Order {Order.Reference} was paid."; }
+
+  /// An order goes out on invoice terms: what it holds is sold, its invoice issued with the date it is due, and the
+  /// customer and the shop told — with nothing paid yet. Called by the order's workflow, as the shop, in place of a payment.
+  internal static void GiveTerms(Osysharp.Shop.Order order, int days) {
+    foreach (var l in order.Lines.Where(x => x.Held)) { StockLocation.MoveStockAt(order.Location, l.Variant, 0, -l.Quantity, StockReason.Sold, order: order); }
+    order.PaymentTermsDays = days;
+    order.InvoiceDueAt = DateTime.UtcNow.AddDays(days);
+    order.IssueInvoice();
+    GiftCardOrderLine.IssueCards(order);
+    Download.OpenFor(order);
+    order.MailShop($"On invoice — {order.Reference} is ready to pick");
+    order.TellCustomer($"Confirmed — order {order.Reference}",
+      $"Thank you. Order {order.Reference} is confirmed on your account's terms: the invoice for {ShopSettings.OrderMoney(order.Total, order)} is due on "
+      + $"{order.InvoiceDueAt!.Value.ToString("d MMMM yyyy")}. "
+      + (order.Fulfilment == Fulfilment.Deliver ? "We will mail you again when it is on its way." : "We will mail you when it is ready to collect."));
+    Raise(new OrderPaid { Order = order });
+    BoughtTogether.NoteOrder(order, 1);
+  }
+}

@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// What one location has of each variant, read once — so a checkout asks the database once, not per line.
+public class LocationStock {
+  /// Null: the default (of a shop without locations, the only one).
+  public StockLocation? Location = null;
+  public bool Ships = true;
+  public bool Collects = true;
+  public bool Active = true;
+  /// Variant id → on the shelf there.
+  public Dictionary<Guid, int> Stock = new Dictionary<Guid, int>();
+  public Dictionary<Guid, int> Reserved = new Dictionary<Guid, int>();
+}

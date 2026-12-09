@@ -1,0 +1,8 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+/// Something that is not here — a shelf, a piece — and where to go instead.
+public abstract component NotFound(string message, string linkLabel = "", string to = "");

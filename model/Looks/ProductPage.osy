@@ -1,0 +1,10 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+/// One piece's page — every photograph, its name and price, its sizes, the way into the bag, its spec sheet — and the
+/// store's own line under it (`note`: its delivery and returns). Handed the piece with its images, variants, specs and
+/// category read; null when there is no such piece.
+public abstract component ProductPage(Product? product, string note = "");

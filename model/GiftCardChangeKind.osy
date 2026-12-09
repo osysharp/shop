@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public enum GiftCardChangeKind {
+  /// A new card, from the shop — a goodwill gesture, a prize.
+  [Label("Issued")] Issue,
+  [Label("Adjusted")] Adjust,
+  [Label("Voided")] Void,
+  /// A new code for a card whose mail was lost — the old code stops working, the balance moves with it.
+  [Label("New code")] Replace,
+  [Label("Sent now")] SendNow,
+  /// Its currency is no longer sold: a new card in the shop's own, at the rate it was sold at; this one voided.
+  [Label("Reissued")] Reissue,
+}

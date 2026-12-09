@@ -78,7 +78,7 @@ void mail_about_the_account_is_in_its_language_and_an_orders_mail_in_the_orders(
   StockAlert.NotifyMe(Pick("Chelsea", "38"), "maja@example.test");
   StockAlert.NotifyMe(Pick("Chelsea", "38"), "stranger@example.test");
   runas (Desk) {
-    AdjustStock(Pick("Chelsea", "38"), 2, StockReason.Received, "");
+    Pick("Chelsea", "38").Adjust(2, StockReason.Received, "");
     Assert.StartsWith("Tillbaka hos Kit Test Shop", ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.Contains("Chelsea")).Subject);
     Assert.StartsWith("Back at Kit Test Shop", ShopMail.Single(m => m.To == "stranger@example.test").Subject);
   }

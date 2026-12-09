@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// What sending a campaign did, as the desk says it.
+public class CampaignSendReport {
+  public string Problem = "";
+  public int Sent = 0;
+  public int AlreadySent = 0;
+  public int Skipped = 0;
+}

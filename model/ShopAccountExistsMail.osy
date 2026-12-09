@@ -1,0 +1,23 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// Somebody tried to open an account with an address that has one — sent to that address instead of a second account.
+/// The sign-up page says only that a message is on its way, so a stranger learns nothing; the owner learns here.
+[Email]
+internal component ShopAccountExistsMail(string address, string signIn, string reset) {
+  language => ShopAccount.LanguageOf(address);
+  subject => $"You already have an account at {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout("You already have an account") {
+      EmailHeading("You already have an account");
+      EmailText($"Somebody — hopefully you — tried to open a {shop.Name} account with this address. It already has one, so nothing new was made.");
+      EmailText($"Sign in here: {signIn}");
+      EmailButton("Sign in", signIn);
+      EmailText($"Forgotten the password? Choose a new one: {reset}");
+      EmailNote("If it was not you, ignore this mail — nothing changed on your account.");
+    }
+  }
+}

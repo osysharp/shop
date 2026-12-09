@@ -35,8 +35,8 @@ void erasure_keeps_what_the_books_must_and_nothing_that_reaches_the_person() {
     }
     runas (Desk) {
       PayAndSend(paid);
-      var p = Order.Single(x => x.Reference == paid); MarkDelivered(p); Workflow.Settle(p);
-      var c = Order.Single(x => x.Reference == called); CancelOrder(c, "Changed her mind"); Workflow.Settle(c);
+      var p = Order.Single(x => x.Reference == paid); OrderDesk.MarkDelivered(p); Workflow.Settle(p);
+      var c = Order.Single(x => x.Reference == called); OrderDesk.Cancel(c, "Changed her mind"); Workflow.Settle(c);
     }
     runas (Maja) { ShopAccount.EraseMine(); }
     runas (Desk) {
@@ -67,7 +67,7 @@ void erasure_keeps_what_the_books_must_and_nothing_that_reaches_the_person() {
       Assert.False(RoleGrant.Any(g => g.Member == erasure.Account));
       var mailsBefore = ShopMail.Count();
       var order = Order.Single(o => o.Reference == paid);
-      RefundOrder(order, "Goodwill", false);
+      OrderDesk.Refund(order, "Goodwill", false);
       Workflow.Settle(order);
       Assert.Equal(mailsBefore, ShopMail.Count());
       Assert.False(ShopMail.Any(m => m.To == "maja@example.test"));

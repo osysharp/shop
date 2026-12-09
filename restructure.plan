@@ -7,9 +7,9 @@
 # Run `osy restructure --plan` again: it keeps your lines and checks each one.
 # `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
 #
-# folder: model/After
-# 258 declarations: 168 given a home (59 as instance members, 9 beside their type), 0 tied, 0 with no home, 90 stay.
-# names: 109 renamed, 0 need a name, 50 keep theirs.
+# folder: model/Part4
+# 212 declarations: 119 given a home (22 as instance members, 3 beside their type), 0 tied, 1 with no home, 92 stay.
+# names: 91 renamed, 0 need a name, 25 keep theirs.
 
 ## dependents — 41 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
 ../../Apps/fashion-store/vall         app
@@ -64,1046 +64,1083 @@ README.md
 # left untouched, does not parse as Osy#: ../../Docs/reference/ui/building-a-look.md:48
 # left untouched, does not parse as Osy#: ../../Docs/reference/ui/shop-listing.md:36
 # left untouched, does not parse as Osy#: ../../Docs/reference/ui/shop-listing.md:46
-# left untouched, does not parse as Osy#: README.md:170
+# left untouched, does not parse as Osy#: README.md:180
 
 ## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:11: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:13: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:15: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:16: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:18: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:19: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:21: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:22: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:24: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:25: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:40: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:7: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:81: DeskGiftCardRows
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:82: DeskGiftCardRows
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:8: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:9: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:1122: VoidGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:1123: VoidGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:11: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:13: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:15: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:16: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:18: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:197: DeskGiftCardRows
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:198: DeskGiftCardRows
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:19: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:21: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:22: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:24: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:25: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:374: DigitalConsentWords
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:375: DigitalConsentWords
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:376: DigitalConsentWords
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:379: DownloadFileLink
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:380: DownloadFileLink
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:384: DownloadMine
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:385: DownloadMine
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:408: IssueGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:409: IssueGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:40: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:412: IssueGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:415: IssueGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:433: MakeExchange
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:434: MakeExchange
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:50: AdjustGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:51: AdjustGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:54: AdjustGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:56: VoidGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:57: ReplaceGiftCardCode
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:59: AdjustGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:603: PostGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:604: PostGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:621: RefundPart
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:622: RefundPart
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:623: UnusedCardsOf
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:626: RefundPart
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:630: ReopenDownload
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:631: ReopenDownload
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:635: ReplaceGiftCardCode
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:636: ReplaceGiftCardCode
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:63: AdjustGiftCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:641: ReturnItem
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:642: ReturnItem
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:667: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:668: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:670: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:672: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:674: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:676: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:678: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:680: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:682: ReturnOutcome
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:68: AskAboutCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:699: SendGiftCardNow
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:69: AskAboutCard
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:700: SendGiftCardNow
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:720: SetDownloadFile
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:721: SetDownloadFile
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:724: SetDownloadFile
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:73: CheckReturnable
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:749: SettleReturn
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:74: CheckReturnable
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:750: SettleReturn
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:77: CheckReturnable
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:7: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:873: LocalDay
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:8: AddGiftCardToBag
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:985: DigitalConsentWords
-# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:9: AddGiftCardToBag
-# ../../starters/shop/model/Shop/RoleGrant.osy:9: Customers
-# README.md:154: ShopAccounts
-# locales/ar.osy:10: SettleReturn
-# locales/ar.osy:158: AdjustGiftCard
-# locales/ar.osy:159: AdjustGiftCard
-# locales/ar.osy:162: AdjustGiftCard
-# locales/ar.osy:164: VoidGiftCard
-# locales/ar.osy:165: ReplaceGiftCardCode
-# locales/ar.osy:167: AdjustGiftCard
-# locales/ar.osy:170: AdjustGiftCard
-# locales/ar.osy:174: AdjustGiftCard
-# locales/ar.osy:202: AskAboutCard
-# locales/ar.osy:203: AskAboutCard
-# locales/ar.osy:2474: DigitalConsentWords
-# locales/ar.osy:2475: DigitalConsentWords
-# locales/ar.osy:2476: DigitalConsentWords
-# locales/ar.osy:2489: DownloadFileLink
-# locales/ar.osy:2490: DownloadFileLink
-# locales/ar.osy:2494: DownloadMine
-# locales/ar.osy:2495: DownloadMine
-# locales/ar.osy:2499: DownloadProblem
-# locales/ar.osy:2500: DownloadProblem
-# locales/ar.osy:2501: DownloadProblem
-# locales/ar.osy:2503: DownloadProblem
-# locales/ar.osy:2504: DownloadProblem
-# locales/ar.osy:2506: DownloadProblem
-# locales/ar.osy:2507: DownloadProblem
-# locales/ar.osy:2555: EndMarkdown
-# locales/ar.osy:2556: EndMarkdown
-# locales/ar.osy:2561: EraseMyAccount
-# locales/ar.osy:2562: EraseMyAccount
-# locales/ar.osy:2566: ExchangeItem
-# locales/ar.osy:2567: ExchangeItem
-# locales/ar.osy:2596: GiftCardKindWarnings
-# locales/ar.osy:2597: GiftCardKindWarnings
-# locales/ar.osy:2599: GiftCardKindWarnings
-# locales/ar.osy:2601: GiftCardKindWarnings
-# locales/ar.osy:2603: GiftCardKindWarnings
-# locales/ar.osy:2605: GiftCardKindWarnings
-# locales/ar.osy:2606: GiftCardKindWarnings
-# locales/ar.osy:2608: GiftCardKindWarnings
-# locales/ar.osy:2609: GiftCardKindWarnings
-# locales/ar.osy:2611: GiftCardKindWarnings
-# locales/ar.osy:2613: GiftCardKindWarnings
-# locales/ar.osy:2616: GiftCardNote
-# locales/ar.osy:2617: GiftCardNote
-# locales/ar.osy:2618: RateAsSold
-# locales/ar.osy:2619: GiftCardNote
-# locales/ar.osy:2621: GiftCardNote
-# locales/ar.osy:2623: GiftCardNote
-# locales/ar.osy:2626: GiveBackWords
-# locales/ar.osy:2627: GiveBackWords
-# locales/ar.osy:2629: GiveBackWords
-# locales/ar.osy:2631: GiveBackWords
-# locales/ar.osy:2633: GiveBackWords
-# locales/ar.osy:2635: GiveBackWords
-# locales/ar.osy:2637: GiveBackWords
-# locales/ar.osy:2639: GiveBackWords
-# locales/ar.osy:2641: GiveBackWords
-# locales/ar.osy:2644: GiveBackWords
-# locales/ar.osy:2646: GiveBackWords
-# locales/ar.osy:2648: GiveBackWords
-# locales/ar.osy:2650: GiveBackWords
-# locales/ar.osy:2653: GrantCredit
-# locales/ar.osy:2654: GrantCredit
-# locales/ar.osy:2657: GrantCredit
-# locales/ar.osy:2721: IssueGiftCard
-# locales/ar.osy:2722: IssueGiftCard
-# locales/ar.osy:2724: GrantCredit
-# locales/ar.osy:2726: IssueGiftCard
-# locales/ar.osy:2729: IssueGiftCard
-# locales/ar.osy:2732: IssueGiftCard
-# locales/ar.osy:275: CancelMyOrder
-# locales/ar.osy:276: CancelMyOrder
-# locales/ar.osy:279: CancelMyOrder
-# locales/ar.osy:2826: MakeExchange
-# locales/ar.osy:2827: MakeExchange
-# locales/ar.osy:2830: MakeExchange
-# locales/ar.osy:2833: MakeExchange
-# locales/ar.osy:2837: MakeExchange
-# locales/ar.osy:2840: MakeExchange
-# locales/ar.osy:2844: MakeExchange
-# locales/ar.osy:2847: MakeExchange
-# locales/ar.osy:2851: MakeExchange
-# locales/ar.osy:2855: MakeExchange
-# locales/ar.osy:2881: MarkDown
-# locales/ar.osy:2882: MarkDown
-# locales/ar.osy:2884: ScheduleMarkDown
-# locales/ar.osy:2886: MarkDown
-# locales/ar.osy:2889: MarkDown
-# locales/ar.osy:2893: MarkDown
-# locales/ar.osy:2897: MarkDown
-# locales/ar.osy:2935: MyDataLink
-# locales/ar.osy:2936: MyDataLink
-# locales/ar.osy:314: SendItBack
-# locales/ar.osy:315: CancelMyOrder
-# locales/ar.osy:355: CheckReturnable
-# locales/ar.osy:356: CheckReturnable
-# locales/ar.osy:359: CheckReturnable
-# locales/ar.osy:362: CheckReturnable
-# locales/ar.osy:365: CheckReturnable
-# locales/ar.osy:368: CheckReturnable
-# locales/ar.osy:372: CheckReturnable
-# locales/ar.osy:376: CheckReturnable
-# locales/ar.osy:379: CheckReturnable
-# locales/ar.osy:3808: PostCredit
-# locales/ar.osy:3809: PostCredit
-# locales/ar.osy:3814: PostGiftCard
-# locales/ar.osy:3815: PostGiftCard
-# locales/ar.osy:3915: RefundPart
-# locales/ar.osy:3916: RefundPart
-# locales/ar.osy:3919: RefundPart
-# locales/ar.osy:3922: RefundPart
-# locales/ar.osy:3923: UnusedCardsOf
-# locales/ar.osy:3926: RefundPart
-# locales/ar.osy:3929: RefundPart
-# locales/ar.osy:3933: RefundPart
-# locales/ar.osy:3943: SaveMyDetails
-# locales/ar.osy:3946: ReopenDownload
-# locales/ar.osy:3947: ReopenDownload
-# locales/ar.osy:3951: ReplaceGiftCardCode
-# locales/ar.osy:3952: ReplaceGiftCardCode
-# locales/ar.osy:3996: ReturnItem
-# locales/ar.osy:3997: ReturnItem
-# locales/ar.osy:4001: ReturnItem
-# locales/ar.osy:4046: ReturnLabelOf
-# locales/ar.osy:4047: ReturnLabelOf
-# locales/ar.osy:4058: ReturnOutcome
-# locales/ar.osy:4059: ReturnOutcome
-# locales/ar.osy:4060: ReturnOutcome
-# locales/ar.osy:4062: ReturnOutcome
-# locales/ar.osy:4064: ReturnOutcome
-# locales/ar.osy:4066: ReturnOutcome
-# locales/ar.osy:4068: ReturnOutcome
-# locales/ar.osy:4070: ReturnOutcome
-# locales/ar.osy:4072: ReturnOutcome
-# locales/ar.osy:4074: ReturnOutcome
-# locales/ar.osy:4076: ReturnOutcome
-# locales/ar.osy:4099: ReturnWithLink
-# locales/ar.osy:4100: ReturnWithLink
-# locales/ar.osy:4101: ReturnWithLink
-# locales/ar.osy:4137: ScheduleMarkDown
-# locales/ar.osy:4138: ScheduleMarkDown
-# locales/ar.osy:4141: ScheduleMarkDown
-# locales/ar.osy:4152: SendGiftCardNow
-# locales/ar.osy:4153: SendGiftCardNow
-# locales/ar.osy:4157: SendItBack
-# locales/ar.osy:4158: SendItBack
-# locales/ar.osy:4161: SendItBack
-# locales/ar.osy:4164: AcceptReturn
-# locales/ar.osy:4165: SettleReturn
-# locales/ar.osy:4166: DeclineReturn
-# locales/ar.osy:4235: SetDownloadFile
-# locales/ar.osy:4236: SetDownloadFile
-# locales/ar.osy:4239: SetDownloadFile
-# locales/ar.osy:4343: SettleReturn
-# locales/ar.osy:4344: SettleReturn
-# locales/ar.osy:4347: SettleReturn
-# locales/ar.osy:4350: SettleReturn
-# locales/ar.osy:4354: SettleReturn
-# locales/ar.osy:5024: DigitalConsentWords
-# locales/ar.osy:5098: LocalDay
-# locales/ar.osy:5103: RateAsSold
-# locales/ar.osy:5163: ShopLanguageName
-# locales/ar.osy:5164: ShopLanguageName
-# locales/ar.osy:5165: ShopLanguageName
-# locales/ar.osy:5167: ShopLanguageName
-# locales/ar.osy:5168: ShopLanguageName
-# locales/ar.osy:5170: ShopLanguageName
-# locales/ar.osy:5171: ShopLanguageName
-# locales/ar.osy:5173: ShopLanguageName
-# locales/ar.osy:5174: ShopLanguageName
-# locales/ar.osy:5176: ShopLanguageName
-# locales/ar.osy:5177: ShopLanguageName
-# locales/ar.osy:5179: ShopLanguageName
-# locales/ar.osy:5180: ShopLanguageName
-# locales/ar.osy:5182: ShopLanguageName
-# locales/ar.osy:5183: ShopLanguageName
-# locales/ar.osy:5185: ShopLanguageName
-# locales/ar.osy:5186: ShopLanguageName
-# locales/ar.osy:5188: ShopLanguageName
-# locales/ar.osy:5189: ShopLanguageName
-# locales/ar.osy:5191: ShopLanguageName
-# locales/ar.osy:5192: ShopLanguageName
-# locales/ar.osy:5194: ShopLanguageName
-# locales/ar.osy:5195: ShopLanguageName
-# locales/ar.osy:5197: ShopLanguageName
-# locales/ar.osy:5198: ShopLanguageName
-# locales/ar.osy:538: CreditEntryNote
-# locales/ar.osy:5475: DigitalConsentWords
-# locales/ar.osy:6225: StartAgeCheck
-# locales/ar.osy:6226: StartAgeCheck
-# locales/ar.osy:6229: StartAgeCheck
-# locales/ar.osy:6329: UndoReturnLine
-# locales/ar.osy:6330: UndoReturnLine
-# locales/ar.osy:6356: VoidGiftCard
-# locales/ar.osy:6357: VoidGiftCard
-# locales/ar.osy:7: AcceptReturn
-# locales/ar.osy:8: AcceptReturn
-# locales/ar.osy:964: DeskGiftCardRows
-# locales/ar.osy:965: DeskGiftCardRows
-# locales/ar.osy:969: DeskGiftCardRows
-# locales/ar.osy:973: DeskGiftCardRows
-# locales/ar.osy:977: DeskGiftCardRows
-# locales/sv.osy:10: SettleReturn
-# locales/sv.osy:152: AdjustGiftCard
-# locales/sv.osy:153: AdjustGiftCard
-# locales/sv.osy:156: AdjustGiftCard
-# locales/sv.osy:158: VoidGiftCard
-# locales/sv.osy:159: ReplaceGiftCardCode
-# locales/sv.osy:161: AdjustGiftCard
-# locales/sv.osy:164: AdjustGiftCard
-# locales/sv.osy:168: AdjustGiftCard
-# locales/sv.osy:196: AskAboutCard
-# locales/sv.osy:197: AskAboutCard
-# locales/sv.osy:2468: DigitalConsentWords
-# locales/sv.osy:2469: DigitalConsentWords
-# locales/sv.osy:2470: DigitalConsentWords
-# locales/sv.osy:2483: DownloadFileLink
-# locales/sv.osy:2484: DownloadFileLink
-# locales/sv.osy:2488: DownloadMine
-# locales/sv.osy:2489: DownloadMine
-# locales/sv.osy:2493: DownloadProblem
-# locales/sv.osy:2494: DownloadProblem
-# locales/sv.osy:2495: DownloadProblem
-# locales/sv.osy:2497: DownloadProblem
-# locales/sv.osy:2498: DownloadProblem
-# locales/sv.osy:2500: DownloadProblem
-# locales/sv.osy:2501: DownloadProblem
-# locales/sv.osy:2549: EndMarkdown
-# locales/sv.osy:2550: EndMarkdown
-# locales/sv.osy:2555: EraseMyAccount
-# locales/sv.osy:2556: EraseMyAccount
-# locales/sv.osy:2560: ExchangeItem
-# locales/sv.osy:2561: ExchangeItem
-# locales/sv.osy:2590: GiftCardKindWarnings
-# locales/sv.osy:2591: GiftCardKindWarnings
-# locales/sv.osy:2593: GiftCardKindWarnings
-# locales/sv.osy:2595: GiftCardKindWarnings
-# locales/sv.osy:2597: GiftCardKindWarnings
-# locales/sv.osy:2599: GiftCardKindWarnings
-# locales/sv.osy:2600: GiftCardKindWarnings
-# locales/sv.osy:2602: GiftCardKindWarnings
-# locales/sv.osy:2603: GiftCardKindWarnings
-# locales/sv.osy:2605: GiftCardKindWarnings
-# locales/sv.osy:2607: GiftCardKindWarnings
-# locales/sv.osy:2610: GiftCardNote
-# locales/sv.osy:2611: GiftCardNote
-# locales/sv.osy:2612: RateAsSold
-# locales/sv.osy:2613: GiftCardNote
-# locales/sv.osy:2615: GiftCardNote
-# locales/sv.osy:2617: GiftCardNote
-# locales/sv.osy:2620: GiveBackWords
-# locales/sv.osy:2621: GiveBackWords
-# locales/sv.osy:2623: GiveBackWords
-# locales/sv.osy:2625: GiveBackWords
-# locales/sv.osy:2627: GiveBackWords
-# locales/sv.osy:2629: GiveBackWords
-# locales/sv.osy:2631: GiveBackWords
-# locales/sv.osy:2633: GiveBackWords
-# locales/sv.osy:2635: GiveBackWords
-# locales/sv.osy:2638: GiveBackWords
-# locales/sv.osy:2640: GiveBackWords
-# locales/sv.osy:2642: GiveBackWords
-# locales/sv.osy:2644: GiveBackWords
-# locales/sv.osy:2647: GrantCredit
-# locales/sv.osy:2648: GrantCredit
-# locales/sv.osy:2651: GrantCredit
-# locales/sv.osy:269: CancelMyOrder
-# locales/sv.osy:270: CancelMyOrder
-# locales/sv.osy:2715: IssueGiftCard
-# locales/sv.osy:2716: IssueGiftCard
-# locales/sv.osy:2718: GrantCredit
-# locales/sv.osy:2720: IssueGiftCard
-# locales/sv.osy:2723: IssueGiftCard
-# locales/sv.osy:2726: IssueGiftCard
-# locales/sv.osy:273: CancelMyOrder
-# locales/sv.osy:2813: MakeExchange
-# locales/sv.osy:2814: MakeExchange
-# locales/sv.osy:2817: MakeExchange
-# locales/sv.osy:2820: MakeExchange
-# locales/sv.osy:2824: MakeExchange
-# locales/sv.osy:2827: MakeExchange
-# locales/sv.osy:2831: MakeExchange
-# locales/sv.osy:2834: MakeExchange
-# locales/sv.osy:2838: MakeExchange
-# locales/sv.osy:2842: MakeExchange
-# locales/sv.osy:2868: MarkDown
-# locales/sv.osy:2869: MarkDown
-# locales/sv.osy:2871: ScheduleMarkDown
-# locales/sv.osy:2873: MarkDown
-# locales/sv.osy:2876: MarkDown
-# locales/sv.osy:2880: MarkDown
-# locales/sv.osy:2884: MarkDown
-# locales/sv.osy:2922: MyDataLink
-# locales/sv.osy:2923: MyDataLink
-# locales/sv.osy:308: SendItBack
-# locales/sv.osy:309: CancelMyOrder
-# locales/sv.osy:349: CheckReturnable
-# locales/sv.osy:350: CheckReturnable
-# locales/sv.osy:353: CheckReturnable
-# locales/sv.osy:356: CheckReturnable
-# locales/sv.osy:359: CheckReturnable
-# locales/sv.osy:362: CheckReturnable
-# locales/sv.osy:366: CheckReturnable
-# locales/sv.osy:370: CheckReturnable
-# locales/sv.osy:373: CheckReturnable
-# locales/sv.osy:3795: PostCredit
-# locales/sv.osy:3796: PostCredit
-# locales/sv.osy:3801: PostGiftCard
-# locales/sv.osy:3802: PostGiftCard
-# locales/sv.osy:3902: RefundPart
-# locales/sv.osy:3903: RefundPart
-# locales/sv.osy:3906: RefundPart
-# locales/sv.osy:3909: RefundPart
-# locales/sv.osy:3910: UnusedCardsOf
-# locales/sv.osy:3913: RefundPart
-# locales/sv.osy:3916: RefundPart
-# locales/sv.osy:3920: RefundPart
-# locales/sv.osy:3930: SaveMyDetails
-# locales/sv.osy:3933: ReopenDownload
-# locales/sv.osy:3934: ReopenDownload
-# locales/sv.osy:3938: ReplaceGiftCardCode
-# locales/sv.osy:3939: ReplaceGiftCardCode
-# locales/sv.osy:3983: ReturnItem
-# locales/sv.osy:3984: ReturnItem
-# locales/sv.osy:3988: ReturnItem
-# locales/sv.osy:4033: ReturnLabelOf
-# locales/sv.osy:4034: ReturnLabelOf
-# locales/sv.osy:4045: ReturnOutcome
-# locales/sv.osy:4046: ReturnOutcome
-# locales/sv.osy:4047: ReturnOutcome
-# locales/sv.osy:4049: ReturnOutcome
-# locales/sv.osy:4051: ReturnOutcome
-# locales/sv.osy:4053: ReturnOutcome
-# locales/sv.osy:4055: ReturnOutcome
-# locales/sv.osy:4057: ReturnOutcome
-# locales/sv.osy:4059: ReturnOutcome
-# locales/sv.osy:4061: ReturnOutcome
-# locales/sv.osy:4063: ReturnOutcome
-# locales/sv.osy:4086: ReturnWithLink
-# locales/sv.osy:4087: ReturnWithLink
-# locales/sv.osy:4088: ReturnWithLink
-# locales/sv.osy:4124: ScheduleMarkDown
-# locales/sv.osy:4125: ScheduleMarkDown
-# locales/sv.osy:4128: ScheduleMarkDown
-# locales/sv.osy:4139: SendGiftCardNow
-# locales/sv.osy:4140: SendGiftCardNow
-# locales/sv.osy:4144: SendItBack
-# locales/sv.osy:4145: SendItBack
-# locales/sv.osy:4148: SendItBack
-# locales/sv.osy:4151: AcceptReturn
-# locales/sv.osy:4152: SettleReturn
-# locales/sv.osy:4153: DeclineReturn
-# locales/sv.osy:4222: SetDownloadFile
-# locales/sv.osy:4223: SetDownloadFile
-# locales/sv.osy:4226: SetDownloadFile
-# locales/sv.osy:4330: SettleReturn
-# locales/sv.osy:4331: SettleReturn
-# locales/sv.osy:4334: SettleReturn
-# locales/sv.osy:4337: SettleReturn
-# locales/sv.osy:4341: SettleReturn
-# locales/sv.osy:5011: DigitalConsentWords
-# locales/sv.osy:5085: LocalDay
-# locales/sv.osy:5090: RateAsSold
-# locales/sv.osy:5150: ShopLanguageName
-# locales/sv.osy:5151: ShopLanguageName
-# locales/sv.osy:5152: ShopLanguageName
-# locales/sv.osy:5154: ShopLanguageName
-# locales/sv.osy:5155: ShopLanguageName
-# locales/sv.osy:5157: ShopLanguageName
-# locales/sv.osy:5158: ShopLanguageName
-# locales/sv.osy:5160: ShopLanguageName
-# locales/sv.osy:5161: ShopLanguageName
-# locales/sv.osy:5163: ShopLanguageName
-# locales/sv.osy:5164: ShopLanguageName
-# locales/sv.osy:5166: ShopLanguageName
-# locales/sv.osy:5167: ShopLanguageName
-# locales/sv.osy:5169: ShopLanguageName
-# locales/sv.osy:5170: ShopLanguageName
-# locales/sv.osy:5172: ShopLanguageName
-# locales/sv.osy:5173: ShopLanguageName
-# locales/sv.osy:5175: ShopLanguageName
-# locales/sv.osy:5176: ShopLanguageName
-# locales/sv.osy:5178: ShopLanguageName
-# locales/sv.osy:5179: ShopLanguageName
-# locales/sv.osy:5181: ShopLanguageName
-# locales/sv.osy:5182: ShopLanguageName
-# locales/sv.osy:5184: ShopLanguageName
-# locales/sv.osy:5185: ShopLanguageName
-# locales/sv.osy:532: CreditEntryNote
-# locales/sv.osy:5462: DigitalConsentWords
-# locales/sv.osy:6212: StartAgeCheck
-# locales/sv.osy:6213: StartAgeCheck
-# locales/sv.osy:6216: StartAgeCheck
-# locales/sv.osy:6316: UndoReturnLine
-# locales/sv.osy:6317: UndoReturnLine
-# locales/sv.osy:6343: VoidGiftCard
-# locales/sv.osy:6344: VoidGiftCard
-# locales/sv.osy:7: AcceptReturn
-# locales/sv.osy:8: AcceptReturn
-# locales/sv.osy:958: DeskGiftCardRows
-# locales/sv.osy:959: DeskGiftCardRows
-# locales/sv.osy:963: DeskGiftCardRows
-# locales/sv.osy:967: DeskGiftCardRows
-# locales/sv.osy:971: DeskGiftCardRows
-# model/After/GiftCards.osy:1044: Customers
-# model/After/ui/Account.osy:215: Ask
-# model/Catalogue.osy:75: Customers
-# model/Locations.osy:46: Customers
-# model/Vat.osy:17: Reduced
-# model/Vat.osy:7: Reduced
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:153: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:154: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:155: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:157: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:158: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:160: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:161: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:163: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:164: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:167: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:168: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:169: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:171: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:172: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:175: SetCounterQuantity
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:176: SetCounterQuantity
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:50: CounterSale
+# ../../Apps/grounds-and-grapes/locales/ar.Osysharp.Shop.osy:51: CounterSale
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:356: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:357: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:359: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:361: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:363: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:365: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:367: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:369: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:371: DeskReturnOutcome
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:448: OrderTimeline
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:449: OrderTimeline
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:453: OrderTimeline
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:457: OrderTimeline
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:461: OrderTimeline
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:615: RefundOrder
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:616: RefundOrder
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:647: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:648: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:649: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:651: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:652: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:654: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:655: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:657: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:658: ReturnKindText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:685: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:686: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:687: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:689: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:690: ReturnStatusText
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:704: SetCounterQuantity
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:705: SetCounterQuantity
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:728: SetProductGiftCard
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:729: SetProductGiftCard
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:96: CounterSale
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.Shop.osy:97: CounterSale
+# locales/ar.osy:105: AddToCounterSale
+# locales/ar.osy:106: AddToCounterSale
+# locales/ar.osy:108: AddToDeskOrder
+# locales/ar.osy:110: AddToCounterSale
+# locales/ar.osy:114: AddToCounterSale
+# locales/ar.osy:118: AddToCounterSale
+# locales/ar.osy:122: AddToCounterSale
+# locales/ar.osy:125: AddToDeskOrder
+# locales/ar.osy:128: AddToDeskOrder
+# locales/ar.osy:129: AddToDeskOrder
+# locales/ar.osy:131: PlaceDeskOrder
+# locales/ar.osy:133: AddToDeskOrder
+# locales/ar.osy:137: AddToDeskOrder
+# locales/ar.osy:142: AddVariant
+# locales/ar.osy:143: AddVariant
+# locales/ar.osy:146: AddVariant
+# locales/ar.osy:1943: DeskReturnOutcome
+# locales/ar.osy:1944: DeskReturnOutcome
+# locales/ar.osy:1946: DeskReturnOutcome
+# locales/ar.osy:1948: DeskReturnOutcome
+# locales/ar.osy:1950: DeskReturnOutcome
+# locales/ar.osy:1952: DeskReturnOutcome
+# locales/ar.osy:1954: DeskReturnOutcome
+# locales/ar.osy:1956: DeskReturnOutcome
+# locales/ar.osy:1958: DeskReturnOutcome
+# locales/ar.osy:1960: DeskReturnOutcome
+# locales/ar.osy:1962: DeskReturnOutcome
+# locales/ar.osy:207: AskForCustomer
+# locales/ar.osy:208: AskForCustomer
+# locales/ar.osy:212: AskToMove
+# locales/ar.osy:213: AskToMove
+# locales/ar.osy:216: AskToMove
+# locales/ar.osy:220: AskToMove
+# locales/ar.osy:2546: EmailCounterReceipt
+# locales/ar.osy:2547: EmailCounterReceipt
+# locales/ar.osy:2550: EmailCounterReceipt
+# locales/ar.osy:269: CancelCounterSale
+# locales/ar.osy:270: CancelCounterSale
+# locales/ar.osy:2736: LimitCounter
+# locales/ar.osy:2737: LimitCounter
+# locales/ar.osy:2798: LocationDoes
+# locales/ar.osy:2799: LocationDoes
+# locales/ar.osy:2800: LocationDoes
+# locales/ar.osy:2802: LocationDoes
+# locales/ar.osy:2803: LocationDoes
+# locales/ar.osy:2805: LocationDoes
+# locales/ar.osy:2806: LocationDoes
+# locales/ar.osy:2808: LocationDoes
+# locales/ar.osy:2809: LocationDoes
+# locales/ar.osy:2820: MailCounterReceipt
+# locales/ar.osy:2821: MailCounterReceipt
+# locales/ar.osy:284: CancelOrder
+# locales/ar.osy:285: CancelOrder
+# locales/ar.osy:2875: MarkDelivered
+# locales/ar.osy:2876: MarkDelivered
+# locales/ar.osy:290: CardPaidAtCounter
+# locales/ar.osy:2912: MarkPacked
+# locales/ar.osy:2913: MarkPacked
+# locales/ar.osy:2918: MarkSent
+# locales/ar.osy:2919: MarkSent
+# locales/ar.osy:291: CardPaidAtCounter
+# locales/ar.osy:2924: MessageCustomer
+# locales/ar.osy:2925: MessageCustomer
+# locales/ar.osy:2928: MessageCustomer
+# locales/ar.osy:2931: MessageCustomer
+# locales/ar.osy:2949: NoteOnOrder
+# locales/ar.osy:2950: NoteOnOrder
+# locales/ar.osy:2953: NoteOnOrder
+# locales/ar.osy:295: CardPaidAtCounter
+# locales/ar.osy:2985: OrderStageTabs
+# locales/ar.osy:2986: OrderStageTabs
+# locales/ar.osy:2989: OrderStageTabs
+# locales/ar.osy:298: MarkPaid
+# locales/ar.osy:2992: OrderStageTabs
+# locales/ar.osy:2996: OrderTimeline
+# locales/ar.osy:2997: OrderTimeline
+# locales/ar.osy:299: SendPayLink
+# locales/ar.osy:3001: OrderTimeline
+# locales/ar.osy:3005: OrderTimeline
+# locales/ar.osy:3008: OrderTimeline
+# locales/ar.osy:3011: OrderTimeline
+# locales/ar.osy:3015: OrderTimeline
+# locales/ar.osy:3018: OrderTimeline
+# locales/ar.osy:3021: OrderTimeline
+# locales/ar.osy:3024: OrderTimeline
+# locales/ar.osy:3027: OrderTimeline
+# locales/ar.osy:3030: OrderTimeline
+# locales/ar.osy:3032: StatusWords
+# locales/ar.osy:3034: OrderTimeline
+# locales/ar.osy:3037: OrderTimeline
+# locales/ar.osy:3040: OrderTimeline
+# locales/ar.osy:3043: OrderTimeline
+# locales/ar.osy:3045: StatusWords
+# locales/ar.osy:3047: OrderTimeline
+# locales/ar.osy:3050: OrderTimeline
+# locales/ar.osy:3053: OrderTimeline
+# locales/ar.osy:3056: OrderTimeline
+# locales/ar.osy:3059: OrderTimeline
+# locales/ar.osy:3062: OrderTimeline
+# locales/ar.osy:3065: OrderTimeline
+# locales/ar.osy:3068: OrderTimeline
+# locales/ar.osy:3071: OrderTimeline
+# locales/ar.osy:3074: OrderTimeline
+# locales/ar.osy:3077: OrderTimeline
+# locales/ar.osy:3079: StatusWords
+# locales/ar.osy:3081: OrderTimeline
+# locales/ar.osy:3084: OrderTimeline
+# locales/ar.osy:3088: OrderTimeline
+# locales/ar.osy:3092: OrderTimeline
+# locales/ar.osy:3096: OrderTimeline
+# locales/ar.osy:3100: OrderTimeline
+# locales/ar.osy:311: ChangeMyOrderAddress
+# locales/ar.osy:312: ChangeMyOrderAddress
+# locales/ar.osy:3218: OrderStageTabs
+# locales/ar.osy:326: CheckCounterBag
+# locales/ar.osy:327: CheckCounterBag
+# locales/ar.osy:331: CheckCounterOrder
+# locales/ar.osy:332: CheckCounterOrder
+# locales/ar.osy:336: CheckCounterOrder
+# locales/ar.osy:3387: OrderStageTabs
+# locales/ar.osy:3397: OrderStageTabs
+# locales/ar.osy:3649: PayByLink
+# locales/ar.osy:3650: PayByLink
+# locales/ar.osy:3654: PayByLink
+# locales/ar.osy:3658: PayByLink
+# locales/ar.osy:3661: PayByLink
+# locales/ar.osy:3664: PayByLink
+# locales/ar.osy:3669: PaymentRequestFor
+# locales/ar.osy:3670: PaymentRequestFor
+# locales/ar.osy:3702: PlaceCounterSale
+# locales/ar.osy:3703: PlaceCounterSale
+# locales/ar.osy:3706: PlaceCounterSale
+# locales/ar.osy:3709: PlaceCounterSale
+# locales/ar.osy:3713: PlaceCounterSale
+# locales/ar.osy:3716: PlaceCounterSale
+# locales/ar.osy:3720: PlaceDeskOrder
+# locales/ar.osy:3721: PlaceDeskOrder
+# locales/ar.osy:3724: PlaceDeskOrder
+# locales/ar.osy:3727: PlaceDeskOrder
+# locales/ar.osy:3730: PlaceDeskOrder
+# locales/ar.osy:3734: PlaceDeskOrder
+# locales/ar.osy:3739: PlaceDeskOrder
+# locales/ar.osy:3742: PlaceDeskOrder
+# locales/ar.osy:3901: RefundOrder
+# locales/ar.osy:3902: RefundOrder
+# locales/ar.osy:3906: RefundOrder
+# locales/ar.osy:3910: RefundOrder
+# locales/ar.osy:4005: ReturnKindText
+# locales/ar.osy:4006: ReturnKindText
+# locales/ar.osy:4007: ReturnKindText
+# locales/ar.osy:4009: ReturnKindText
+# locales/ar.osy:4010: ReturnKindText
+# locales/ar.osy:4012: ReturnKindText
+# locales/ar.osy:4013: ReturnKindText
+# locales/ar.osy:4015: ReturnKindText
+# locales/ar.osy:4016: ReturnKindText
+# locales/ar.osy:4019: ReturnLabelLine
+# locales/ar.osy:4020: ReturnLabelLine
+# locales/ar.osy:4022: ReturnLabelLine
+# locales/ar.osy:4024: ReturnLabelLine
+# locales/ar.osy:4026: ReturnLabelLine
+# locales/ar.osy:4028: ReturnLabelLine
+# locales/ar.osy:4029: ReturnLabelLine
+# locales/ar.osy:4031: ReturnLabelLine
+# locales/ar.osy:4032: ReturnLabelLine
+# locales/ar.osy:4034: ReturnLabelLine
+# locales/ar.osy:4036: ReturnLabelLine
+# locales/ar.osy:4038: ReturnLabelLine
+# locales/ar.osy:4040: ReturnLabelLine
+# locales/ar.osy:4042: ReturnLabelLine
+# locales/ar.osy:4043: ReturnLabelLine
+# locales/ar.osy:4079: ReturnStatusText
+# locales/ar.osy:4080: ReturnStatusText
+# locales/ar.osy:4081: ReturnStatusText
+# locales/ar.osy:4083: ReturnStatusText
+# locales/ar.osy:4084: ReturnStatusText
+# locales/ar.osy:4124: ScanIntoCounterSale
+# locales/ar.osy:4125: ScanIntoCounterSale
+# locales/ar.osy:4129: ScanIntoCounterSale
+# locales/ar.osy:4132: ScanIntoCounterSale
+# locales/ar.osy:4169: SendPayLink
+# locales/ar.osy:4170: SendPayLink
+# locales/ar.osy:4219: SetCounterQuantity
+# locales/ar.osy:4220: SetCounterQuantity
+# locales/ar.osy:4252: SetProductCustoms
+# locales/ar.osy:4253: SetProductCustoms
+# locales/ar.osy:4256: SetProductCustoms
+# locales/ar.osy:4260: SetProductGiftCard
+# locales/ar.osy:4261: SetProductGiftCard
+# locales/ar.osy:4332: SettleCounterReturn
+# locales/ar.osy:4333: SettleCounterReturn
+# locales/ar.osy:4336: SettleCounterReturn
+# locales/ar.osy:4339: SettleCounterReturn
+# locales/ar.osy:480: CounterCode
+# locales/ar.osy:481: CounterCode
+# locales/ar.osy:484: CounterCode
+# locales/ar.osy:487: CounterCode
+# locales/ar.osy:489: CounterCode
+# locales/ar.osy:4909: ScanIntoCounterSale
+# locales/ar.osy:492: CounterPayChoices
+# locales/ar.osy:493: CounterPayChoices
+# locales/ar.osy:497: CounterPayState
+# locales/ar.osy:498: CounterPayState
+# locales/ar.osy:501: CounterPayState
+# locales/ar.osy:505: CounterPayState
+# locales/ar.osy:509: CounterPayState
+# locales/ar.osy:513: CounterReceiptLink
+# locales/ar.osy:514: CounterReceiptLink
+# locales/ar.osy:519: CounterWay
+# locales/ar.osy:520: CounterWay
+# locales/ar.osy:522: CounterSale
+# locales/ar.osy:525: CreateProduct
+# locales/ar.osy:526: CreateProduct
+# locales/ar.osy:528: UpdateProduct
+# locales/ar.osy:530: CreateProduct
+# locales/ar.osy:532: UpdateProduct
+# locales/ar.osy:6233: StartCounterPayment
+# locales/ar.osy:6234: StartCounterPayment
+# locales/ar.osy:6237: StartCounterPayment
+# locales/ar.osy:6242: StartCounterSale
+# locales/ar.osy:6243: StartCounterSale
+# locales/ar.osy:6246: StartCounterSale
+# locales/ar.osy:6249: PlaceCounterSale
+# locales/ar.osy:6250: CounterSalesToday
+# locales/ar.osy:6258: StartPicking
+# locales/ar.osy:6259: StartPicking
+# locales/ar.osy:6264: StatusDetail
+# locales/ar.osy:6265: StatusDetail
+# locales/ar.osy:6267: StatusDetail
+# locales/ar.osy:6270: StatusWords
+# locales/ar.osy:6271: StatusWords
+# locales/ar.osy:6272: StatusWords
+# locales/ar.osy:6274: StatusWords
+# locales/ar.osy:6275: StatusWords
+# locales/ar.osy:6278: StatusWords
+# locales/ar.osy:6279: StatusWords
+# locales/ar.osy:6281: StatusWords
+# locales/ar.osy:6282: StatusWords
+# locales/ar.osy:6284: StatusWords
+# locales/ar.osy:6285: StatusWords
+# locales/ar.osy:6287: StatusWords
+# locales/ar.osy:6288: StatusWords
+# locales/ar.osy:6290: StatusWords
+# locales/ar.osy:6291: StatusWords
+# locales/ar.osy:6294: StatusWords
+# locales/ar.osy:6295: StatusWords
+# locales/ar.osy:6297: StatusWords
+# locales/ar.osy:6298: StatusWords
+# locales/ar.osy:6300: StatusWords
+# locales/ar.osy:6301: StatusWords
+# locales/ar.osy:6303: StatusWords
+# locales/ar.osy:6304: StatusWords
+# locales/ar.osy:6307: TakeBackAtCounter
+# locales/ar.osy:6308: TakeBackAtCounter
+# locales/ar.osy:6339: UpdateProduct
+# locales/ar.osy:6340: UpdateProduct
+# locales/sv.osy:100: AddToCounterSale
+# locales/sv.osy:102: AddToDeskOrder
+# locales/sv.osy:104: AddToCounterSale
+# locales/sv.osy:108: AddToCounterSale
+# locales/sv.osy:112: AddToCounterSale
+# locales/sv.osy:116: AddToCounterSale
+# locales/sv.osy:119: AddToDeskOrder
+# locales/sv.osy:122: AddToDeskOrder
+# locales/sv.osy:123: AddToDeskOrder
+# locales/sv.osy:125: PlaceDeskOrder
+# locales/sv.osy:127: AddToDeskOrder
+# locales/sv.osy:131: AddToDeskOrder
+# locales/sv.osy:136: AddVariant
+# locales/sv.osy:137: AddVariant
+# locales/sv.osy:140: AddVariant
+# locales/sv.osy:1937: DeskReturnOutcome
+# locales/sv.osy:1938: DeskReturnOutcome
+# locales/sv.osy:1940: DeskReturnOutcome
+# locales/sv.osy:1942: DeskReturnOutcome
+# locales/sv.osy:1944: DeskReturnOutcome
+# locales/sv.osy:1946: DeskReturnOutcome
+# locales/sv.osy:1948: DeskReturnOutcome
+# locales/sv.osy:1950: DeskReturnOutcome
+# locales/sv.osy:1952: DeskReturnOutcome
+# locales/sv.osy:1954: DeskReturnOutcome
+# locales/sv.osy:1956: DeskReturnOutcome
+# locales/sv.osy:201: AskForCustomer
+# locales/sv.osy:202: AskForCustomer
+# locales/sv.osy:206: AskToMove
+# locales/sv.osy:207: AskToMove
+# locales/sv.osy:210: AskToMove
+# locales/sv.osy:214: AskToMove
+# locales/sv.osy:2540: EmailCounterReceipt
+# locales/sv.osy:2541: EmailCounterReceipt
+# locales/sv.osy:2544: EmailCounterReceipt
+# locales/sv.osy:263: CancelCounterSale
+# locales/sv.osy:264: CancelCounterSale
+# locales/sv.osy:2730: LimitCounter
+# locales/sv.osy:2731: LimitCounter
+# locales/sv.osy:2785: LocationDoes
+# locales/sv.osy:2786: LocationDoes
+# locales/sv.osy:2787: LocationDoes
+# locales/sv.osy:2789: LocationDoes
+# locales/sv.osy:278: CancelOrder
+# locales/sv.osy:2790: LocationDoes
+# locales/sv.osy:2792: LocationDoes
+# locales/sv.osy:2793: LocationDoes
+# locales/sv.osy:2795: LocationDoes
+# locales/sv.osy:2796: LocationDoes
+# locales/sv.osy:279: CancelOrder
+# locales/sv.osy:2807: MailCounterReceipt
+# locales/sv.osy:2808: MailCounterReceipt
+# locales/sv.osy:284: CardPaidAtCounter
+# locales/sv.osy:285: CardPaidAtCounter
+# locales/sv.osy:2862: MarkDelivered
+# locales/sv.osy:2863: MarkDelivered
+# locales/sv.osy:2899: MarkPacked
+# locales/sv.osy:289: CardPaidAtCounter
+# locales/sv.osy:2900: MarkPacked
+# locales/sv.osy:2905: MarkSent
+# locales/sv.osy:2906: MarkSent
+# locales/sv.osy:2911: MessageCustomer
+# locales/sv.osy:2912: MessageCustomer
+# locales/sv.osy:2915: MessageCustomer
+# locales/sv.osy:2918: MessageCustomer
+# locales/sv.osy:292: MarkPaid
+# locales/sv.osy:2936: NoteOnOrder
+# locales/sv.osy:2937: NoteOnOrder
+# locales/sv.osy:293: SendPayLink
+# locales/sv.osy:2940: NoteOnOrder
+# locales/sv.osy:2972: OrderStageTabs
+# locales/sv.osy:2973: OrderStageTabs
+# locales/sv.osy:2976: OrderStageTabs
+# locales/sv.osy:2979: OrderStageTabs
+# locales/sv.osy:2983: OrderTimeline
+# locales/sv.osy:2984: OrderTimeline
+# locales/sv.osy:2988: OrderTimeline
+# locales/sv.osy:2992: OrderTimeline
+# locales/sv.osy:2995: OrderTimeline
+# locales/sv.osy:2998: OrderTimeline
+# locales/sv.osy:3002: OrderTimeline
+# locales/sv.osy:3005: OrderTimeline
+# locales/sv.osy:3008: OrderTimeline
+# locales/sv.osy:3011: OrderTimeline
+# locales/sv.osy:3014: OrderTimeline
+# locales/sv.osy:3017: OrderTimeline
+# locales/sv.osy:3019: StatusWords
+# locales/sv.osy:3021: OrderTimeline
+# locales/sv.osy:3024: OrderTimeline
+# locales/sv.osy:3027: OrderTimeline
+# locales/sv.osy:3030: OrderTimeline
+# locales/sv.osy:3032: StatusWords
+# locales/sv.osy:3034: OrderTimeline
+# locales/sv.osy:3037: OrderTimeline
+# locales/sv.osy:3040: OrderTimeline
+# locales/sv.osy:3043: OrderTimeline
+# locales/sv.osy:3046: OrderTimeline
+# locales/sv.osy:3049: OrderTimeline
+# locales/sv.osy:3052: OrderTimeline
+# locales/sv.osy:3055: OrderTimeline
+# locales/sv.osy:3058: OrderTimeline
+# locales/sv.osy:305: ChangeMyOrderAddress
+# locales/sv.osy:3061: OrderTimeline
+# locales/sv.osy:3064: OrderTimeline
+# locales/sv.osy:3066: StatusWords
+# locales/sv.osy:3068: OrderTimeline
+# locales/sv.osy:306: ChangeMyOrderAddress
+# locales/sv.osy:3071: OrderTimeline
+# locales/sv.osy:3075: OrderTimeline
+# locales/sv.osy:3079: OrderTimeline
+# locales/sv.osy:3083: OrderTimeline
+# locales/sv.osy:3087: OrderTimeline
+# locales/sv.osy:3205: OrderStageTabs
+# locales/sv.osy:320: CheckCounterBag
+# locales/sv.osy:321: CheckCounterBag
+# locales/sv.osy:325: CheckCounterOrder
+# locales/sv.osy:326: CheckCounterOrder
+# locales/sv.osy:330: CheckCounterOrder
+# locales/sv.osy:3374: OrderStageTabs
+# locales/sv.osy:3384: OrderStageTabs
+# locales/sv.osy:3636: PayByLink
+# locales/sv.osy:3637: PayByLink
+# locales/sv.osy:3641: PayByLink
+# locales/sv.osy:3645: PayByLink
+# locales/sv.osy:3648: PayByLink
+# locales/sv.osy:3651: PayByLink
+# locales/sv.osy:3656: PaymentRequestFor
+# locales/sv.osy:3657: PaymentRequestFor
+# locales/sv.osy:3689: PlaceCounterSale
+# locales/sv.osy:3690: PlaceCounterSale
+# locales/sv.osy:3693: PlaceCounterSale
+# locales/sv.osy:3696: PlaceCounterSale
+# locales/sv.osy:3700: PlaceCounterSale
+# locales/sv.osy:3703: PlaceCounterSale
+# locales/sv.osy:3707: PlaceDeskOrder
+# locales/sv.osy:3708: PlaceDeskOrder
+# locales/sv.osy:3711: PlaceDeskOrder
+# locales/sv.osy:3714: PlaceDeskOrder
+# locales/sv.osy:3717: PlaceDeskOrder
+# locales/sv.osy:3721: PlaceDeskOrder
+# locales/sv.osy:3726: PlaceDeskOrder
+# locales/sv.osy:3729: PlaceDeskOrder
+# locales/sv.osy:3888: RefundOrder
+# locales/sv.osy:3889: RefundOrder
+# locales/sv.osy:3893: RefundOrder
+# locales/sv.osy:3897: RefundOrder
+# locales/sv.osy:3992: ReturnKindText
+# locales/sv.osy:3993: ReturnKindText
+# locales/sv.osy:3994: ReturnKindText
+# locales/sv.osy:3996: ReturnKindText
+# locales/sv.osy:3997: ReturnKindText
+# locales/sv.osy:3999: ReturnKindText
+# locales/sv.osy:4000: ReturnKindText
+# locales/sv.osy:4002: ReturnKindText
+# locales/sv.osy:4003: ReturnKindText
+# locales/sv.osy:4006: ReturnLabelLine
+# locales/sv.osy:4007: ReturnLabelLine
+# locales/sv.osy:4009: ReturnLabelLine
+# locales/sv.osy:4011: ReturnLabelLine
+# locales/sv.osy:4013: ReturnLabelLine
+# locales/sv.osy:4015: ReturnLabelLine
+# locales/sv.osy:4016: ReturnLabelLine
+# locales/sv.osy:4018: ReturnLabelLine
+# locales/sv.osy:4019: ReturnLabelLine
+# locales/sv.osy:4021: ReturnLabelLine
+# locales/sv.osy:4023: ReturnLabelLine
+# locales/sv.osy:4025: ReturnLabelLine
+# locales/sv.osy:4027: ReturnLabelLine
+# locales/sv.osy:4029: ReturnLabelLine
+# locales/sv.osy:4030: ReturnLabelLine
+# locales/sv.osy:4066: ReturnStatusText
+# locales/sv.osy:4067: ReturnStatusText
+# locales/sv.osy:4068: ReturnStatusText
+# locales/sv.osy:4070: ReturnStatusText
+# locales/sv.osy:4071: ReturnStatusText
+# locales/sv.osy:4111: ScanIntoCounterSale
+# locales/sv.osy:4112: ScanIntoCounterSale
+# locales/sv.osy:4116: ScanIntoCounterSale
+# locales/sv.osy:4119: ScanIntoCounterSale
+# locales/sv.osy:4156: SendPayLink
+# locales/sv.osy:4157: SendPayLink
+# locales/sv.osy:4206: SetCounterQuantity
+# locales/sv.osy:4207: SetCounterQuantity
+# locales/sv.osy:4239: SetProductCustoms
+# locales/sv.osy:4240: SetProductCustoms
+# locales/sv.osy:4243: SetProductCustoms
+# locales/sv.osy:4247: SetProductGiftCard
+# locales/sv.osy:4248: SetProductGiftCard
+# locales/sv.osy:4319: SettleCounterReturn
+# locales/sv.osy:4320: SettleCounterReturn
+# locales/sv.osy:4323: SettleCounterReturn
+# locales/sv.osy:4326: SettleCounterReturn
+# locales/sv.osy:474: CounterCode
+# locales/sv.osy:475: CounterCode
+# locales/sv.osy:478: CounterCode
+# locales/sv.osy:481: CounterCode
+# locales/sv.osy:483: CounterCode
+# locales/sv.osy:486: CounterPayChoices
+# locales/sv.osy:487: CounterPayChoices
+# locales/sv.osy:4896: ScanIntoCounterSale
+# locales/sv.osy:491: CounterPayState
+# locales/sv.osy:492: CounterPayState
+# locales/sv.osy:495: CounterPayState
+# locales/sv.osy:499: CounterPayState
+# locales/sv.osy:503: CounterPayState
+# locales/sv.osy:507: CounterReceiptLink
+# locales/sv.osy:508: CounterReceiptLink
+# locales/sv.osy:513: CounterWay
+# locales/sv.osy:514: CounterWay
+# locales/sv.osy:516: CounterSale
+# locales/sv.osy:519: CreateProduct
+# locales/sv.osy:520: CreateProduct
+# locales/sv.osy:522: UpdateProduct
+# locales/sv.osy:524: CreateProduct
+# locales/sv.osy:526: UpdateProduct
+# locales/sv.osy:6220: StartCounterPayment
+# locales/sv.osy:6221: StartCounterPayment
+# locales/sv.osy:6224: StartCounterPayment
+# locales/sv.osy:6229: StartCounterSale
+# locales/sv.osy:6230: StartCounterSale
+# locales/sv.osy:6233: StartCounterSale
+# locales/sv.osy:6236: PlaceCounterSale
+# locales/sv.osy:6237: CounterSalesToday
+# locales/sv.osy:6245: StartPicking
+# locales/sv.osy:6246: StartPicking
+# locales/sv.osy:6251: StatusDetail
+# locales/sv.osy:6252: StatusDetail
+# locales/sv.osy:6254: StatusDetail
+# locales/sv.osy:6257: StatusWords
+# locales/sv.osy:6258: StatusWords
+# locales/sv.osy:6259: StatusWords
+# locales/sv.osy:6261: StatusWords
+# locales/sv.osy:6262: StatusWords
+# locales/sv.osy:6265: StatusWords
+# locales/sv.osy:6266: StatusWords
+# locales/sv.osy:6268: StatusWords
+# locales/sv.osy:6269: StatusWords
+# locales/sv.osy:6271: StatusWords
+# locales/sv.osy:6272: StatusWords
+# locales/sv.osy:6274: StatusWords
+# locales/sv.osy:6275: StatusWords
+# locales/sv.osy:6277: StatusWords
+# locales/sv.osy:6278: StatusWords
+# locales/sv.osy:6281: StatusWords
+# locales/sv.osy:6282: StatusWords
+# locales/sv.osy:6284: StatusWords
+# locales/sv.osy:6285: StatusWords
+# locales/sv.osy:6287: StatusWords
+# locales/sv.osy:6288: StatusWords
+# locales/sv.osy:6290: StatusWords
+# locales/sv.osy:6291: StatusWords
+# locales/sv.osy:6294: TakeBackAtCounter
+# locales/sv.osy:6295: TakeBackAtCounter
+# locales/sv.osy:6326: UpdateProduct
+# locales/sv.osy:6327: UpdateProduct
+# locales/sv.osy:99: AddToCounterSale
+# model/Orders.osy:102: LabelLink
 
 ## homes — name, kind, home, as; why; how many references name it
-AcceptReturn            function  -> ReturnRequest       instance (ret)      # first parameter · 6 references in 2 files
-AddGiftCardToBag        function  -> GiftCardChoice      static              # names it most · 14 references in 7 files
-AdjustGiftCard          function  -> GiftCard            instance (card)     # first parameter · 7 references in 3 files
-AgeCheckNow             function  -> AgeCheck            static              # names it most · 9 references in 2 files
-AgeCheckValidFor        function  -> AgeCheck            static              # its users · 1 reference in 1 file
-AgeSeal                 function  -> AgeCheck            static              # its users · 2 references in 1 file
-AgeVerifiedWith         function  -> AgeCheck            static              # pinned · 3 references in 3 files
-AgreeToDigitalDelivery  function  -> Download            static              # pinned · 5 references in 2 files
-AmStaff                 function  -> ShopAccount         static              # pinned · 3 references in 2 files
-AmountDue               function  -> ReturnRequest       static              # its users · 33 references in 17 files
-AnswerCheck             function  -> GiftCardCheck       instance (check)    # first parameter · 1 reference in 1 file
-AnswerReturnAsk         function  -> ReturnAsk           instance (ask)      # first parameter · 1 reference in 1 file
-ApplyGiftCard           function  -> BagGiftCard         static              # pinned · 19 references in 6 files
-ApplyGiftCardChange     function  -> GiftCardChange      instance (change)   # first parameter · 1 reference in 1 file
-Ask                     function  -> ShopAccount         instance (account)  # first parameter · 2 references in 1 file
-AskAboutCard            function  -> GiftCardCheck       static              # returns its type · 3 references in 2 files
-AskForDifference        function  -> ReturnRequest       static              # its users · 1 reference in 1 file
-BagGiftCards            function  -> BagGiftCard         static              # returns its type · 4 references in 2 files
-BagHoldsDownloads       function  -> Download            static              # pinned · 3 references in 2 files
-BookReturnParcel        function  -> ReturnRequest       instance (ret)      # first parameter · 2 references in 1 file
-BooksKeepUntil          function  -> ShopAccount         static              # its users · 5 references in 2 files
-CancelAgeCheck          function  -> AgeCheck            static              # names it most · 1 reference in 1 file
-CancelMyOrder           function  -> ShopAccount         static              # pinned · 4 references in 3 files
-CardHash                function  -> GiftCard            static              # pinned · 4 references in 1 file
-CardLeft                function  -> GiftCard            instance (card)     # first parameter · 1 reference in 1 file
-CardVatPercent          function  -> GiftCard            static              # pinned · 3 references in 2 files
-CardWait                function  -> GiftCard            instance (card)     # first parameter · 1 reference in 1 file
-CheckReturnable         function  -> ReturnLine          static              # names it most · 5 references in 2 files
-CloseDownloads          function  -> Download            static              # names it most · 2 references in 1 file
-CreditBalanceOf         function  -> StoreCredit         static              # pinned · 7 references in 4 files
-CreditEntryNote         function  -> StoreCreditEntry    instance (e)        # first parameter · 1 reference in 1 file
-CreditFor               function  -> StoreCredit         static              # pinned · 2 references in 2 files
-CreditOf                function  -> ShopAccount         instance (account)  # first parameter · 3 references in 2 files
-CreditViewOf            function  -> ShopAccount         instance (account)  # first parameter · 2 references in 1 file
-CustomerDataLink        function  -> ShopAccount         instance (account)  # first parameter · 1 reference in 1 file
-Customers               function  -> ShopAccount         static              # names it most · 5 references in 3 files
-DataLink                function  -> ShopAccount         instance (account)  # first parameter · 2 references in 1 file
-DeclineReturn           function  -> ReturnRequest       instance (ret)      # first parameter · 4 references in 3 files
-DeliverGiftCard         function  -> GiftCard            instance (card)     # first parameter · 4 references in 1 file
-DeskGiftCardRows        function  -> GiftCard            static              # names it most · 6 references in 4 files
-DigitalConsentWords     function  -> Download            static              # pinned · 5 references in 5 files
-DownloadFileLink        function  -> Download            static              # pinned · 1 reference in 1 file
-DownloadFor             function  -> Download            static              # pinned · 5 references in 3 files
-DownloadMine            function  -> Download            instance (d)        # first parameter · 4 references in 2 files
-DownloadProblem         function  -> Download            instance (d)        # first parameter · 2 references in 1 file
-DownloadViewOf          function  -> Download            instance (d)        # first parameter · 3 references in 1 file
-DownloadsOf             function  -> Download            static              # names it most · no references
-EndMarkdown             function  -> Sale                static              # names it most · 3 references in 2 files
-Erase                   function  -> ShopAccount         instance (account)  # first parameter · 1 reference in 1 file
-EraseCustomer           function  -> ShopAccount         instance (account)  # first parameter · 2 references in 2 files
-EraseMyAccount          function  -> ShopAccount         static              # pinned · 10 references in 6 files
-ErasureBlockedBy        function  -> ShopAccount         instance (account)  # first parameter · 2 references in 1 file
-ExchangeChoices         function  -> ReturnRequest       static              # pinned · 4 references in 2 files
-ExchangeDifference      function  -> ReturnRequest       static              # pinned · 4 references in 2 files
-ExchangeForCustomer     function  -> ReturnRequest       static              # returns its type · 3 references in 1 file
-ExchangeItem            function  -> ReturnRequest       static              # returns its type · 8 references in 3 files
-ExtendDownload          function  -> Download            instance (d)        # first parameter · 2 references in 1 file
-FetchDownload           function  -> Download            instance (d)        # first parameter · 2 references in 1 file
-ForgetAgeChecks         function  -> AgeCheck            static              # names it most · 2 references in 2 files
-ForgetContact           function  -> ShopAccount         static              # its users · 2 references in 1 file
-ForgetSavedMethods      function  -> ShopAccount         instance (account)  # first parameter · 1 reference in 1 file
-GiftCardBalance         function  -> GiftCard            static              # pinned · 22 references in 5 files
-GiftCardFor             function  -> GiftCard            static              # pinned · no references
-GiftCardInShopMoney     function  -> GiftCard            static              # names it most · 2 references in 1 file
-GiftCardKey             function  -> GiftCard            static              # pinned · 11 references in 6 files
-GiftCardKindWarnings    function  -> GiftCard            static              # pinned · 7 references in 3 files
-GiftCardLedger          function  -> GiftCard            instance (card)     # first parameter · 6 references in 3 files
-GiftCardNote            function  -> GiftCardEntry       instance (e)        # first parameter · 1 reference in 1 file
-GiftCardOf              function  -> GiftCardChoice      static              # returns its type · 1 reference in 1 file
-GiftCardProblem         function  -> GiftCard            static              # pinned · 1 reference in 1 file
-GiftCardUses            function  -> BagGiftCard         static              # names it most · 4 references in 4 files
-GiftCardVatSentences    function  -> GiftCard            static              # pinned · 5 references in 2 files
-GiftCardsFor            function  -> BagGiftCard         static              # pinned · no references
-GiftCardsPending        function  -> ReturnRequest       static              # names it most · 1 reference in 1 file
-GiftCardsUnspent        function  -> GiftCard            static              # names it most · 1 reference in 1 file
-GiveBackWords           function  -> StoreCredit         static              # pinned · 2 references in 2 files
-GiveCreditBack          function  -> StoreCredit         static              # pinned · 4 references in 1 file
-GiveGiftCardsBack       function  -> ReturnRequest       static              # its users · 5 references in 2 files
-GrantCredit             function  -> ShopAccount         instance (account)  # first parameter · 12 references in 9 files
-IssueGiftCard           function  -> GiftCard            static              # returns its type · 6 references in 4 files
-IssueGiftCards          function  -> GiftCardOrderLine   static              # names it most · 2 references in 2 files
-LocalDay                function  -> GiftCard            static              # pinned · 15 references in 4 files
-MakeExchange            function  -> ReturnRequest       static              # returns its type · 2 references in 1 file
-MarkDown                function  -> Sale                static              # returns its type · 6 references in 3 files
-MyCreditBalance         function  -> ShopAccount         static              # pinned · 19 references in 8 files
-MyDataLink              function  -> ShopAccount         static              # pinned · 2 references in 2 files
-MyDownloads             function  -> Download            static              # names it most · 7 references in 2 files
-MyGiftCards             function  -> GiftCard            static              # names it most · 4 references in 2 files
-MyReturns               function  -> ReturnRequest       static              # returns its type · no references
-MyShopAccount           function  -> ShopAccount         static              # returns its type · 42 references in 23 files
-MyStoreCredit           function  -> ShopAccount         static              # pinned · 12 references in 4 files
-NewCardCode             function  -> GiftCard            static              # pinned · 2 references in 1 file
-NewGiftCard             function  -> GiftCard            static              # returns its type · 5 references in 1 file
-NormalCardCode          function  -> GiftCard            static              # pinned · 5 references in 2 files
-OnSale                  function  -> Sale                static              # names it most · 4 references in 1 file
-OpenDownloads           function  -> Download            static              # names it most · 2 references in 2 files
-OpenHandle              function  -> AgeCheck            static              # names it most · 3 references in 1 file
-OrdersOf                function  -> ShopAccount         instance (customer) # first parameter · 2 references in 2 files
-Overlap                 function  -> Sale                static              # its users · 2 references in 1 file
-ParcelOf                function  -> ReturnRequest       instance (ret)      # first parameter · 3 references in 2 files
-PersonalData            function  -> ShopAccount         instance (account)  # first parameter · 4 references in 3 files
-PostCredit              function  -> ShopAccount         instance (account)  # first parameter · 4 references in 2 files
-PostGiftCard            function  -> GiftCard            instance (card)     # first parameter · 7 references in 1 file
-PriceAt                 function  -> Sale                static              # names it most · 8 references in 3 files
-PurgeExpiredRetention   function  -> ShopAccount         static              # its users · 2 references in 2 files
-RateAsSold              function  -> GiftCard            instance (card)     # first parameter · 3 references in 3 files
-ReceiveReturn           function  -> ReturnRequest       instance (ret)      # first parameter · 16 references in 11 files
-ReceiveReturnAsCredit   function  -> ReturnRequest       instance (ret)      # first parameter · 1 reference in 1 file
-ReceiveReturnAt         function  -> ReturnRequest       instance (ret)      # first parameter · 2 references in 2 files
-Reduced                 function  -> Sale                static              # its users · 3 references in 1 file
-RefundPart              function  -> ReturnRequest       static              # returns its type · 8 references in 5 files
-RefundThrough           function  -> ReturnRequest       instance (ret)      # first parameter · 2 references in 1 file
-RefundableOf            function  -> ReturnLine          static              # names it most · 5 references in 3 files
-ReissueCard             function  -> GiftCardChange      instance (change)   # first parameter · 1 reference in 1 file
-ReissueGiftCard         function  -> GiftCard            instance (card)     # first parameter · 6 references in 3 files
-ReissueRefusal          function  -> GiftCard            instance (card)     # first parameter · 2 references in 1 file
-RememberMyLanguage      function  -> ShopAccount         static              # pinned · 8 references in 4 files
-RemoveGiftCard          function  -> BagGiftCard         instance (applied)  # first parameter · 1 reference in 1 file
-ReopenDownload          function  -> Download            instance (d)        # first parameter · 1 reference in 1 file
-ReplaceGiftCardCode     function  -> GiftCard            instance (card)     # first parameter · 2 references in 2 files
-ReturnItem              function  -> ReturnRequest       static              # returns its type · 25 references in 16 files
-ReturnLabelOf           function  -> ReturnRequest       instance (ret)      # first parameter · 6 references in 3 files
-ReturnOutcome           function  -> ReturnRequest       instance (ret)      # first parameter · 2 references in 2 files
-ReturnSettledSubject    function  -> ReturnRequest       instance (ret)      # first parameter · 1 reference in 1 file
-ReturnSettledText       function  -> ReturnRequest       instance (ret)      # first parameter · 1 reference in 1 file
-ReturnWithLink          function  -> ReturnAsk           static              # names it most · 6 references in 2 files
-SaleOn                  function  -> Sale                instance (sale)     # first parameter · 6 references in 3 files
-SaveMyDetails           function  -> ShopAccount         static              # pinned · 6 references in 3 files
-ScheduleMarkDown        function  -> Sale                static              # returns its type · 3 references in 1 file
-SendGiftCardNow         function  -> GiftCard            instance (card)     # first parameter · 1 reference in 1 file
-SendItBack              function  -> ReturnRequest       instance (ret)      # first parameter · 5 references in 3 files
-SetDownloadFile         function  -> Download            static              # pinned · 3 references in 2 files
-SettleNotPackedLines    function  -> ReturnRequest       instance (ret)      # first parameter · 1 reference in 1 file
-SettleReturn            function  -> ReturnRequest       instance (ret)      # first parameter · 4 references in 2 files
-ShopAccounts            function  -> ShopAccount         static              # pinned · 21 references in 21 files
-ShopLanguageName        function  -> ShopAccount         static              # pinned · 1 reference in 1 file
-ShopLanguageOf          function  -> ShopAccount         static              # names it most · 4 references in 3 files
-ShopNameOf              function  -> ShopAccount         static              # pinned · 6 references in 5 files
-ShopSpokenLanguage      function  -> ShopAccount         static              # pinned · 3 references in 2 files
-SinglePurposePaid       function  -> GiftCard            static              # pinned · 3 references in 3 files
-StartAgeCheck           function  -> AgeCheck            static              # names it most · 8 references in 2 files
-StartDownload           function  -> Download            static              # pinned · 5 references in 3 files
-StoreCreditKey          function  -> StoreCredit         static              # pinned · 6 references in 4 files
-TakeCredit              function  -> StoreCredit         static              # pinned · 1 reference in 1 file
-TakeGiftCards           function  -> OrderGiftCard       static              # names it most · 1 reference in 1 file
-TakeRefundedCard        function  -> GiftCard            instance (card)     # first parameter · 2 references in 1 file
-TellAboutCredit         function  -> ShopAccount         instance (account)  # first parameter · 1 reference in 1 file
-UndoReturnLine          function  -> ReturnLine          instance (line)     # first parameter · 2 references in 2 files
-UnusedCardsOf           function  -> GiftCard            static              # names it most · 3 references in 1 file
-UsableCards             function  -> GiftCard            static              # returns its type · 2 references in 1 file
-UseStoreCredit          function  -> StoreCredit         static              # pinned · 11 references in 5 files
-UsingStoreCredit        function  -> StoreCredit         static              # pinned · 3 references in 3 files
-VatIn                   function  -> ReturnRequest       static              # pinned · 8 references in 5 files
-VerifiedAgeCheck        function  -> AgeCheck            static              # returns its type · 2 references in 2 files
-ViewOf                  function  -> AgeCheck            instance (check)    # first parameter · 7 references in 1 file
-VoidCardsSoldBy         function  -> GiftCard            static              # names it most · 2 references in 1 file
-VoidGiftCard            function  -> GiftCard            instance (card)     # first parameter · 2 references in 2 files
-VoucherVatOf            function  -> GiftCard            static              # pinned · 1 reference in 1 file
-WriteOffCard            function  -> GiftCard            instance (card)     # first parameter · 3 references in 1 file
+AccountName                function  -> OrderEvent          static              # pinned · 6 references in 2 files
+AddProductPhoto            function  -> Product             instance (product)  # pinned · 3 references in 2 files
+AddToCounterSale           function  -> Counter             static              # pinned · 9 references in 5 files
+AddToDeskOrder             function  -> DeskOrder           static              # pinned · 11 references in 3 files
+AddVariant                 function  -> Product             instance (product)  # pinned · 2 references in 2 files
+AddressCanChange           function  -> OrderContact        static              # pinned · 2 references in 2 files
+AddressLine                function  -> OrderContact        static              # pinned · 2 references in 1 file
+AddressLocked              function  -> OrderContact        static              # pinned · 1 reference in 1 file
+AdjustStock                function  -> Variant             instance (variant)  # pinned · 7 references in 4 files
+ArchiveProduct             function  -> Product             instance (product)  # pinned · 1 reference in 1 file
+AskForCustomer             function  -> CounterCustomer     static              # pinned · 3 references in 3 files
+AskToMove                  function  -> OrderContact        static              # pinned · 2 references in 1 file
+AttachCounterCustomer      function  -> CounterCustomer     static              # pinned · 1 reference in 1 file
+BookShopPickup             function  -> ShopPickup          static              # pinned · 4 references in 2 files
+CanSellAt                  function  -> Counter             static              # pinned · 4 references in 1 file
+CancelCounterSale          function  -> Counter             static              # pinned · 2 references in 2 files
+CancelOrder                function  -> OrderDesk           static              # pinned · 10 references in 6 files
+CardPaidAtCounter          function  -> Counter             static              # pinned · 5 references in 3 files
+CarrierKeyOf               function  -> ShopPickup          static              # pinned · 5 references in 3 files
+ChangeMyOrderAddress       function  -> OrderContact        static              # pinned · 5 references in 2 files
+ChangeOrderAddress         function  -> OrderContact        static              # pinned · 5 references in 2 files
+CheckCounterBag            function  -> Counter             static              # pinned · 10 references in 1 file
+CheckCounterOrder          function  -> Counter             static              # pinned · 6 references in 1 file
+ConfirmCounterCustomer     function  -> CounterCustomer     instance (c)        # pinned · 1 reference in 1 file
+ConfirmCustomer            function  -> CounterCustomer     instance (ask)      # pinned · 4 references in 3 files
+ConfirmedCounterCustomer   function  -> CounterCustomer     static              # pinned · 4 references in 2 files
+CountReasons               function  -> StockMove           static              # pinned · 1 reference in 1 file
+CounterCardKey             function  -> Counter             static              # pinned · 13 references in 5 files
+CounterCode                function  -> Counter             static              # pinned · 3 references in 3 files
+CounterCodeFits            function  -> CounterCustomer     instance (c)        # pinned · 1 reference in 1 file
+CounterCodeText            function  -> CounterCustomer     static              # pinned · 1 reference in 1 file
+CounterFind                function  -> Counter             static              # pinned · 1 reference in 1 file
+CounterFindSale            function  -> Counter             static              # pinned · 2 references in 2 files
+CounterPayChoices          function  -> Counter             static              # pinned · 3 references in 2 files
+CounterPayState            function  -> Counter             static              # pinned · 7 references in 3 files
+CounterPaymentsFor         function  -> Counter             static              # pinned · 2 references in 2 files
+CounterReceiptLink         function  -> Counter             static              # pinned · 2 references in 2 files
+CounterReceiptPath         function  -> Counter             static              # pinned · 4 references in 1 file
+CounterReturnLines         function  -> Counter             static              # pinned · 5 references in 2 files
+CounterSale                function  -> Counter             static              # pinned · 8 references in 4 files
+CounterSalesToday          function  -> Counter             static              # pinned · 2 references in 2 files
+CounterWay                 function  -> Counter             static              # pinned · 2 references in 2 files
+CreateProduct              function  -> Product             static              # pinned · 3 references in 2 files
+CustomerViewOf             function  -> CounterCustomer     instance (c)        # pinned · 3 references in 1 file
+DeskDeliveryChoices        function  -> DeskOrder           static              # pinned · 2 references in 2 files
+DeskFindVariants           function  -> DeskOrder           static              # pinned · 2 references in 2 files
+DeskOrderLines             function  -> DeskOrder           static              # pinned · 1 reference in 1 file
+DeskOrderQuote             function  -> DeskOrder           static              # pinned · 2 references in 2 files
+DeskReturnOutcome          function  -> ReturnRequest       instance (r)        # pinned · 1 reference in 1 file
+DropCustomer               function  -> CounterCustomer     static              # pinned · 1 reference in 1 file
+EmailCounterReceipt        function  -> Counter             static              # pinned · 1 reference in 1 file
+EndPayLinks                function  -> PayLink             static              # pinned · 4 references in 2 files
+HandOverAtCounter          function  -> Counter             static              # pinned · 1 reference in 1 file
+InOrderStage               function  -> OrderDesk           static              # pinned · 15 references in 5 files
+IsStaffMember              function  -> OrderDesk           static              # pinned · 8 references in 4 files
+LabelLink                  function  -> OrderDesk           static              # pinned · 2 references in 2 files
+LimitCounter               function  -> Counter             static              # pinned · 4 references in 3 files
+LimitRole                  function  -> ShopRoleLimit       static              # pinned · 2 references in 2 files
+LocationDoes               function  -> StockLocation       instance (l)        # pinned · 1 reference in 1 file
+LowStock                   function  -> Variant             static              # pinned · 1 reference in 1 file
+MailCounterReceipt         function  -> Counter             static              # pinned · 2 references in 2 files
+MarkDelivered              function  -> OrderDesk           static              # pinned · 8 references in 7 files
+MarkPacked                 function  -> OrderDesk           static              # pinned · 8 references in 7 files
+MarkPaid                   function  -> OrderDesk           static              # pinned · 78 references in 46 files
+MarkSent                   function  -> OrderDesk           static              # pinned · 39 references in 24 files
+MessageCustomer            function  -> OrderNote           static              # pinned · 6 references in 4 files
+MessagesAbout              function  -> OrderNote           static              # pinned · 1 reference in 1 file
+MoveOrder                  function  -> OrderContact        static              # pinned · 4 references in 1 file
+MovePhoto                  function  -> ProductImage        instance (image)    # pinned · 3 references in 2 files
+MyCounters                 function  -> Counter             static              # pinned · 4 references in 3 files
+MyOrderContact             function  -> OrderContact        static              # pinned · 1 reference in 1 file
+NoteOnOrder                function  -> OrderNote           static              # pinned · 6 references in 2 files
+NothingToDo                function  -> OrderDesk           static              # pinned · 1 reference in 1 file
+OrderStageTabs             function  -> OrderDesk           static              # pinned · 4 references in 4 files
+OrderStatusesIn            function  -> OrderDesk           static              # pinned · 3 references in 1 file
+OrderTimeline              function  -> OrderEvent          static              # pinned · 15 references in 5 files
+PaidByHandKeys             function  -> OrderDesk           static              # pinned · 1 reference in 1 file
+ParcelCount                function  -> ShopPickup          static              # pinned · 1 reference in 1 file
+ParcelsFor                 function  -> ShopPickup          static              # pinned · 3 references in 2 files
+ParcelsToLabel             function  -> OrderDesk           static              # pinned · 6 references in 3 files
+PayByLink                  function  -> PayLink             static              # pinned · 5 references in 3 files
+PayLinkFor                 function  -> PayLink             static              # pinned · 9 references in 3 files
+PaymentRequestFor          function  -> ShopPayments        static              # pinned · 5 references in 5 files
+PickupCarriers             function  -> ShopPickup          static              # pinned · 2 references in 2 files
+PlaceCounterSale           function  -> Counter             static              # pinned · 7 references in 3 files
+PlaceDeskOrder             function  -> DeskOrder           static              # pinned · 8 references in 3 files
+RefundOrder                function  -> OrderDesk           static              # pinned · 25 references in 18 files
+RemoveCounterGiftCard      function  -> Counter             static              # pinned · 1 reference in 1 file
+RemoveFromDeskOrder        function  -> DeskOrder           static              # pinned · 1 reference in 1 file
+RemovePhoto                function  -> ProductImage        instance (image)    # pinned · 2 references in 2 files
+ReturnKindText             function  -> ReturnRequest       instance (r)        # pinned · 1 reference in 1 file
+ReturnLabelLine            function  -> ReturnRequest       instance (r)        # pinned · 1 reference in 1 file
+ReturnStatusText           function  -> ReturnRequest       instance (r)        # pinned · 1 reference in 1 file
+ScanIntoCounterSale        function  -> Counter             static              # pinned · 3 references in 2 files
+SendCounterCode            function  -> CounterCustomer     instance (c)        # pinned · 1 reference in 1 file
+SendParcels                function  -> OrderDesk           static              # pinned · 3 references in 2 files
+SendPayLink                function  -> PayLink             static              # pinned · 15 references in 8 files
+SetCounterQuantity         function  -> Counter             static              # pinned · 2 references in 1 file
+SetProductCustoms          function  -> Product             instance (product)  # pinned · 2 references in 2 files
+SetProductGiftCard         function  -> Product             instance (product)  # pinned · 1 reference in 1 file
+SetProductVat              function  -> Product             instance (product)  # pinned · 4 references in 3 files
+SettleCounterReturn        function  -> CounterReturn       instance (r)        # pinned · 1 reference in 1 file
+SlugOf                     function  -> Product             static              # pinned · 5 references in 5 files
+StartCounterPayment        function  -> Counter             static              # pinned · 3 references in 2 files
+StartCounterSale           function  -> Counter             static              # pinned · 10 references in 4 files
+StartDeskOrder             function  -> DeskOrder           static              # pinned · 8 references in 3 files
+StartPicking               function  -> OrderDesk           static              # pinned · 6 references in 6 files
+StatusDetail               function  -> OrderEvent          static              # pinned · 3 references in 1 file
+StatusMoves                function  -> OrderEvent          static              # pinned · 1 reference in 1 file
+StatusWords                function  -> OrderEvent          static              # pinned · 3 references in 1 file
+StockMoveNote              function  -> StockMove           instance (m)        # pinned · 1 reference in 1 file
+TakeBackAtCounter          function  -> CounterReturn       static              # pinned · 4 references in 2 files
+TodaysLabels               function  -> OrderDesk           static              # pinned · 5 references in 2 files
+UpdateProduct              function  -> Product             instance (product)  # pinned · 3 references in 2 files
+VoidOrder                  function  -> OrderDesk           static              # pinned · 1 reference in 1 file
+WhoIs                      function  -> OrderEvent          static              # pinned · 1 reference in 1 file
 
 ## beside — a workflow stays its own type, in its tracked entity's file
-DownloadAccess          workflow  -> Download            # it tracks Download; a workflow stays its own type
-ErasureRun              workflow  -> ShopErasure         # it tracks ShopErasure; a workflow stays its own type
-GiftCardChanging        workflow  -> GiftCardChange      # it tracks GiftCardChange; a workflow stays its own type
-GiftCardChecking        workflow  -> GiftCardCheck       # it tracks GiftCardCheck; a workflow stays its own type
-GiftCardLife            workflow  -> GiftCard            # it tracks GiftCard; a workflow stays its own type
-ReturnAsking            workflow  -> ReturnAsk           # it tracks ReturnAsk; a workflow stays its own type
-ReturnLifecycle         workflow  -> ReturnRequest       # it tracks ReturnRequest; a workflow stays its own type
-SaleLife                workflow  -> Sale                # it tracks Sale; a workflow stays its own type
-StoreCreditGranting     workflow  -> StoreCreditGrant    # it tracks StoreCreditGrant; a workflow stays its own type
+CounterCustomerLife        workflow  -> CounterCustomer     # it tracks CounterCustomer; a workflow stays its own type
+CounterReturning           workflow  -> CounterReturn       # it tracks CounterReturn; a workflow stays its own type
+ReturnLifecycle            workflow  -> ReturnRequest       # it tracks ReturnRequest; a workflow stays its own type
 
 ## stays
-AgeCheck                entity    # a type of its own
-AgeCheckAnswer          class     # kept a type of its own: your `keep` line
-AgeCheckStart           class     # kept a type of its own: your `keep` line
-AgeCheckStatus          enum      # an enum keeps its name and place (it may type a stored field)
-AgeCheckView            class     # kept a type of its own: your `keep` line
-AgeVerifier             class     # a class with behaviour stays its own type
-BagGiftCard             entity    # a type of its own
-BoughtGiftCard          class     # kept a type of its own: your `keep` line
-CheckoutDigitalConsent  component # a type of its own
-CheckoutGiftCard        component # a type of its own
-CustomerRow             class     # kept a type of its own: your `keep` line
-DataExport              class     # kept a type of its own: your `keep` line
-DataExportMail          class     # kept a type of its own: your `keep` line
-DataExportOrder         class     # kept a type of its own: your `keep` line
-DataExportReturn        class     # kept a type of its own: your `keep` line
-DeskDownloadFile        component # a type of its own
-DeskGiftCards           component # a type of its own
-Download                entity    # a type of its own
-DownloadLink            class     # kept a type of its own: your `keep` line
-DownloadMailLine        class     # kept a type of its own: your `keep` line
-DownloadStatus          enum      # an enum keeps its name and place (it may type a stored field)
-DownloadView            class     # kept a type of its own: your `keep` line
-ErasureStatus           enum      # an enum keeps its name and place (it may type a stored field)
-GiftCard                entity    # a type of its own
-GiftCardBalanceView     class     # kept a type of its own: your `keep` line
-GiftCardChange          entity    # a type of its own
-GiftCardChangeKind      enum      # an enum keeps its name and place (it may type a stored field)
-GiftCardChangeStatus    enum      # an enum keeps its name and place (it may type a stored field)
-GiftCardCheck           entity    # a type of its own
-GiftCardCheckStatus     enum      # an enum keeps its name and place (it may type a stored field)
-GiftCardChoice          entity    # a type of its own
-GiftCardEntry           entity    # a type of its own
-GiftCardEntryKind       enum      # an enum keeps its name and place (it may type a stored field)
-GiftCardLedgerLine      class     # kept a type of its own: your `keep` line
-GiftCardOrderLine       entity    # a type of its own
-GiftCardRow             class     # kept a type of its own: your `keep` line
-GiftCardStatus          enum      # an enum keeps its name and place (it may type a stored field)
-GiftCardUse             class     # kept a type of its own: your `keep` line
-GiveBackCause           enum      # an enum keeps its name and place (it may type a stored field)
-OrderGiftCard           entity    # a type of its own
-OrderProgress           component # a type of its own
-PriceOnDate             class     # kept a type of its own: your `keep` line
-ProgressStep            component # a type of its own
-ReturnAsk               entity    # a type of its own
-ReturnAskStatus         enum      # an enum keeps its name and place (it may type a stored field)
-ReturnLabelView         class     # kept a type of its own: your `keep` line
-ReturnLine              entity    # a type of its own
-ReturnParcel            class     # kept a type of its own: your `keep` line
-ReturnRequest           entity    # a type of its own
-ReturnStatus            enum      # an enum keeps its name and place (it may type a stored field)
-Sale                    entity    # a type of its own
-SaleSize                entity    # a type of its own
-SaleState               enum      # an enum keeps its name and place (it may type a stored field)
-ShopAccount             entity    # a type of its own
-ShopAccountButton       component # a type of its own
-ShopAccountKinds        class     # a class with behaviour stays its own type
-ShopAccountMails        class     # a class with behaviour stays its own type
-ShopAccountPanel        component # a type of its own
-ShopAddressCodeStep     component # a type of its own
-ShopChooseNewPassword   component # a type of its own
-ShopConfirmAddress      component # a type of its own
-ShopDownload            component # a type of its own
-ShopErasure             entity    # a type of its own
-ShopForgotPassword      component # a type of its own
-ShopGiftCardBalance     component # a type of its own
-ShopLineNote            component # a type of its own
-ShopMyData              component # a type of its own
-ShopMyDetails           component # a type of its own
-ShopMyDownloads         component # a type of its own
-ShopMyGiftCards         component # a type of its own
-ShopMyNewsletters       component # a type of its own
-ShopMySignIn            component # a type of its own
-ShopMyStoreCredit       component # a type of its own
-ShopNotifyMe            component # a type of its own
-ShopNotifyWhenBack      component # a type of its own
-ShopOrderHistory        component # a type of its own
-ShopProductView         component # a type of its own
-ShopResumeBag           component # a type of its own
-ShopRole                enum      # an enum keeps its name and place (it may type a stored field)
-ShopRoleLimit           entity    # a type of its own
-ShopSignIn              component # a type of its own
-ShopSignUp              component # a type of its own
-ShopVisitSync           component # a type of its own
-StoreCredit             entity    # a type of its own
-StoreCreditEntry        entity    # a type of its own
-StoreCreditGrant        entity    # a type of its own
-StoreCreditGrantStatus  enum      # an enum keeps its name and place (it may type a stored field)
-StoreCreditKind         enum      # an enum keeps its name and place (it may type a stored field)
-StoreCreditLine         class     # kept a type of its own: your `keep` line
-StoreCreditView         class     # kept a type of its own: your `keep` line
+Category                   entity    # a type of its own
+Counter                    class     # a class with behaviour stays its own type
+CounterBack                class     # kept a type of its own: your `keep` line
+CounterCustomer            entity    # a type of its own
+CounterCustomerStatus      enum      # an enum keeps its name and place (it may type a stored field)
+CounterCustomerView        class     # kept a type of its own: your `keep` line
+CounterLine                class     # kept a type of its own: your `keep` line
+CounterPayChoice           class     # kept a type of its own: your `keep` line
+CounterPayView             class     # kept a type of its own: your `keep` line
+CounterPayment             entity    # a type of its own
+CounterPick                class     # kept a type of its own: your `keep` line
+CounterReturn              entity    # a type of its own
+CounterReturnLine          entity    # a type of its own
+CounterReturnPick          class     # kept a type of its own: your `keep` line
+CounterReturnStatus        enum      # an enum keeps its name and place (it may type a stored field)
+CounterSaleRow             class     # kept a type of its own: your `keep` line
+CounterSaleView            class     # kept a type of its own: your `keep` line
+DeskAgeLine                component # a type of its own
+DeskCampaignEditor         component # a type of its own
+DeskCampaigns              component # a type of its own
+DeskCustomer               class     # kept a type of its own: your `keep` line
+DeskCustomers              component # a type of its own
+DeskExchangeRates          component # a type of its own
+DeskFigures                component # a type of its own
+DeskFirstSettings          component # a type of its own
+DeskLabels                 component # a type of its own
+DeskLine                   class     # kept a type of its own: your `keep` line
+DeskLocations              component # a type of its own
+DeskMailPreview            component # a type of its own
+DeskNewOrder               component # a type of its own
+DeskOrder                  class     # a class with behaviour stays its own type
+DeskOrderActions           component # a type of its own
+DeskOrderAddress           component # a type of its own
+DeskOrderHistory           component # a type of its own
+DeskOrders                 component # a type of its own
+DeskOutbox                 component # a type of its own
+DeskPayLink                component # a type of its own
+DeskPick                   class     # kept a type of its own: your `keep` line
+DeskPickups                component # a type of its own
+DeskProductEditor          component # a type of its own
+DeskProductWriterSettings  component # a type of its own
+DeskProducts               component # a type of its own
+DeskReturns                component # a type of its own
+DeskSettings               component # a type of its own
+DeskShopSettings           component # a type of its own
+DeskStock                  component # a type of its own
+DeskTransfers              component # a type of its own
+FulfilFrom                 class     # kept a type of its own: your `keep` line
+GiftCardGoodwill           component # a type of its own
+LabelToPrint               class     # kept a type of its own: your `keep` line
+LineKind                   enum      # an enum keeps its name and place (it may type a stored field)
+LocationStock              class     # kept a type of its own: your `keep` line
+OrderContact               entity    # a type of its own
+OrderDesk                  class     # a class with behaviour stays its own type
+OrderEvent                 entity    # a type of its own
+OrderEventKind             enum      # an enum keeps its name and place (it may type a stored field)
+OrderNote                  entity    # a type of its own
+OrderStageTab              class     # kept a type of its own: your `keep` line
+Pay                        class     # kept a type of its own: your `keep` line
+PayLink                    class     # a class with behaviour stays its own type
+PayLinkLine                class     # kept a type of its own: your `keep` line
+PayLinkView                class     # kept a type of its own: your `keep` line
+PickupCarrier              class     # kept a type of its own: your `keep` line
+Product                    entity    # a type of its own
+ProductImage               entity    # a type of its own
+ProductSort                enum      # an enum keeps its name and place (it may type a stored field)
+ProductStatus              enum      # an enum keeps its name and place (it may type a stored field)
+ReturnRequest              entity    # a type of its own
+ReturnStatus               enum      # an enum keeps its name and place (it may type a stored field)
+ShopChangeOrderAddress     component # a type of its own
+ShopCounter                component # a type of its own
+ShopCounterPage            component # a type of its own
+ShopDesk                   component # a type of its own
+ShopDeskPage               component # a type of its own
+ShopPayByLink              component # a type of its own
+ShopPayments               class     # a class with behaviour stays its own type
+ShopPickup                 entity    # a type of its own
+ShopReturnsPage            component # a type of its own
+ShopRole                   enum      # an enum keeps its name and place (it may type a stored field)
+ShopRoleLimit              entity    # a type of its own
+ShopStaffSignInPage        component # a type of its own
+StockAtRow                 class     # kept a type of its own: your `keep` line
+StockLevel                 entity    # a type of its own
+StockLocation              entity    # a type of its own
+StockMove                  entity    # a type of its own
+StockOrigin                enum      # an enum keeps its name and place (it may type a stored field)
+StockReason                enum      # an enum keeps its name and place (it may type a stored field)
+StockRow                   class     # kept a type of its own: your `keep` line
+TimelineEntry              class     # kept a type of its own: your `keep` line
+TransferStatus             enum      # an enum keeps its name and place (it may type a stored field)
+Variant                    entity    # a type of its own
+VatClass                   enum      # an enum keeps its name and place (it may type a stored field)
 
 ## ties — nothing is guessed: each stays where it is until you pin it
 
 ## no home — nothing ties it to one of the folder's types; it stays
+OrderStatusCount           class     # 1 reference in 1 file
 
 ## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
 
 ## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
-AgeCheckValidFor
-AgeSeal
-AnswerCheck
-AnswerReturnAsk
-ApplyGiftCardChange
-Ask
-AskForDifference
-BookReturnParcel
-CardLeft
-CardWait
-CreditViewOf
-DataLink
-DownloadProblem
-DownloadViewOf
-ErasureBlockedBy
-ExtendDownload
-FetchDownload
-ForgetContact
-GiftCardsPending
-MakeExchange
-OpenHandle
-Overlap
-Reduced
-RefundThrough
-ReissueCard
-ReissueRefusal
-ReturnSettledSubject
-ReturnSettledText
-SettleNotPackedLines
-TakeRefundedCard
-ViewOf
-WriteOffCard
+AddressLine
+AddressLocked
+AskToMove
+CanSellAt
+CheckCounterOrder
+ConfirmCounterCustomer
+CounterCodeFits
+CounterCodeText
+CounterReceiptPath
+CustomerViewOf
+SendCounterCode
+SettleCounterReturn
+StatusDetail
+StatusMoves
+StatusWords
+WhoIs
 
 ## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
-ShopAddressCodeStep     # drawn only by ShopSignIn, ShopSignUp
-OrderProgress           # drawn only by DeskOrderActions, ShopOrderHistory
-ProgressStep            # drawn only by OrderProgress
+ShopChangeOrderAddress     # drawn only by ShopOrderHistory
 
 ## pins
-pin AgeVerifiedWith -> AgeCheck
-pin AgreeToDigitalDelivery -> Download
-pin AmStaff -> ShopAccount
-pin ApplyGiftCard -> BagGiftCard
-pin BagHoldsDownloads -> Download
-pin CancelMyOrder -> ShopAccount
-pin CardHash -> GiftCard
-pin CardVatPercent -> GiftCard
-pin CreditBalanceOf -> StoreCredit
-pin CreditFor -> StoreCredit
-pin DigitalConsentWords -> Download
-pin DownloadFileLink -> Download
-pin DownloadFor -> Download
-pin EraseMyAccount -> ShopAccount
-pin ExchangeChoices -> ReturnRequest
-pin ExchangeDifference -> ReturnRequest
-pin GiftCardBalance -> GiftCard
-pin GiftCardFor -> GiftCard
-pin GiftCardKey -> GiftCard
-pin GiftCardKindWarnings -> GiftCard
-pin GiftCardProblem -> GiftCard
-pin GiftCardVatSentences -> GiftCard
-pin GiftCardsFor -> BagGiftCard
-pin GiveBackWords -> StoreCredit
-pin GiveCreditBack -> StoreCredit
-pin LocalDay -> GiftCard
-pin MyCreditBalance -> ShopAccount
-pin MyDataLink -> ShopAccount
-pin MyStoreCredit -> ShopAccount
-pin NewCardCode -> GiftCard
-pin NormalCardCode -> GiftCard
-pin RememberMyLanguage -> ShopAccount
-pin SaveMyDetails -> ShopAccount
-pin SetDownloadFile -> Download
-pin ShopAccounts -> ShopAccount
-pin ShopLanguageName -> ShopAccount
-pin ShopNameOf -> ShopAccount
-pin ShopSpokenLanguage -> ShopAccount
-pin SinglePurposePaid -> GiftCard
-pin StartDownload -> Download
-pin StoreCreditKey -> StoreCredit
-pin TakeCredit -> StoreCredit
-pin UseStoreCredit -> StoreCredit
-pin UsingStoreCredit -> StoreCredit
-pin VatIn -> ReturnRequest
-pin VoucherVatOf -> GiftCard
-keep AgeCheckAnswer
-keep AgeCheckStart
-keep AgeCheckView
-keep BoughtGiftCard
-keep CustomerRow
-keep DataExport
-keep DataExportMail
-keep DataExportOrder
-keep DataExportReturn
-keep DownloadLink
-keep DownloadMailLine
-keep DownloadView
-keep GiftCardBalanceView
-keep GiftCardLedgerLine
-keep GiftCardRow
-keep GiftCardUse
-keep PriceOnDate
-keep ReturnLabelView
-keep ReturnParcel
-keep StoreCreditLine
-keep StoreCreditView
+pin AccountName -> OrderEvent
+pin AddProductPhoto -> Product
+pin AddToCounterSale -> Counter
+pin AddToDeskOrder -> DeskOrder
+pin AddVariant -> Product
+pin AddressCanChange -> OrderContact
+pin AddressLine -> OrderContact
+pin AddressLocked -> OrderContact
+pin AdjustStock -> Variant
+pin ArchiveProduct -> Product
+pin AskForCustomer -> CounterCustomer
+pin AskToMove -> OrderContact
+pin AttachCounterCustomer -> CounterCustomer
+pin BookShopPickup -> ShopPickup
+pin CanSellAt -> Counter
+pin CancelCounterSale -> Counter
+pin CancelOrder -> OrderDesk
+pin CardPaidAtCounter -> Counter
+pin CarrierKeyOf -> ShopPickup
+pin ChangeMyOrderAddress -> OrderContact
+pin ChangeOrderAddress -> OrderContact
+pin CheckCounterBag -> Counter
+pin CheckCounterOrder -> Counter
+pin ConfirmCounterCustomer -> CounterCustomer
+pin ConfirmCustomer -> CounterCustomer
+pin ConfirmedCounterCustomer -> CounterCustomer
+pin CountReasons -> StockMove
+pin CounterCardKey -> Counter
+pin CounterCode -> Counter
+pin CounterCodeFits -> CounterCustomer
+pin CounterCodeText -> CounterCustomer
+pin CounterFind -> Counter
+pin CounterFindSale -> Counter
+pin CounterPayChoices -> Counter
+pin CounterPayState -> Counter
+pin CounterPaymentsFor -> Counter
+pin CounterReceiptLink -> Counter
+pin CounterReceiptPath -> Counter
+pin CounterReturnLines -> Counter
+pin CounterSale -> Counter
+pin CounterSalesToday -> Counter
+pin CounterWay -> Counter
+pin CreateProduct -> Product
+pin CustomerViewOf -> CounterCustomer
+pin DeskDeliveryChoices -> DeskOrder
+pin DeskFindVariants -> DeskOrder
+pin DeskOrderLines -> DeskOrder
+pin DeskOrderQuote -> DeskOrder
+pin DeskReturnOutcome -> ReturnRequest
+pin DropCustomer -> CounterCustomer
+pin EmailCounterReceipt -> Counter
+pin EndPayLinks -> PayLink
+pin HandOverAtCounter -> Counter
+pin InOrderStage -> OrderDesk
+pin IsStaffMember -> OrderDesk
+pin LabelLink -> OrderDesk
+pin LimitCounter -> Counter
+pin LimitRole -> ShopRoleLimit
+pin LocationDoes -> StockLocation
+pin LowStock -> Variant
+pin MailCounterReceipt -> Counter
+pin MarkDelivered -> OrderDesk
+pin MarkPacked -> OrderDesk
+pin MarkPaid -> OrderDesk
+pin MarkSent -> OrderDesk
+pin MessageCustomer -> OrderNote
+pin MessagesAbout -> OrderNote
+pin MoveOrder -> OrderContact
+pin MovePhoto -> ProductImage
+pin MyCounters -> Counter
+pin MyOrderContact -> OrderContact
+pin NoteOnOrder -> OrderNote
+pin NothingToDo -> OrderDesk
+pin OrderStageTabs -> OrderDesk
+pin OrderStatusesIn -> OrderDesk
+pin OrderTimeline -> OrderEvent
+pin PaidByHandKeys -> OrderDesk
+pin ParcelCount -> ShopPickup
+pin ParcelsFor -> ShopPickup
+pin ParcelsToLabel -> OrderDesk
+pin PayByLink -> PayLink
+pin PayLinkFor -> PayLink
+pin PaymentRequestFor -> ShopPayments
+pin PickupCarriers -> ShopPickup
+pin PlaceCounterSale -> Counter
+pin PlaceDeskOrder -> DeskOrder
+pin RefundOrder -> OrderDesk
+pin RemoveCounterGiftCard -> Counter
+pin RemoveFromDeskOrder -> DeskOrder
+pin RemovePhoto -> ProductImage
+pin ReturnKindText -> ReturnRequest
+pin ReturnLabelLine -> ReturnRequest
+pin ReturnStatusText -> ReturnRequest
+pin ScanIntoCounterSale -> Counter
+pin SendCounterCode -> CounterCustomer
+pin SendParcels -> OrderDesk
+pin SendPayLink -> PayLink
+pin SetCounterQuantity -> Counter
+pin SetProductCustoms -> Product
+pin SetProductGiftCard -> Product
+pin SetProductVat -> Product
+pin SettleCounterReturn -> CounterReturn
+pin SlugOf -> Product
+pin StartCounterPayment -> Counter
+pin StartCounterSale -> Counter
+pin StartDeskOrder -> DeskOrder
+pin StartPicking -> OrderDesk
+pin StatusDetail -> OrderEvent
+pin StatusMoves -> OrderEvent
+pin StatusWords -> OrderEvent
+pin StockMoveNote -> StockMove
+pin TakeBackAtCounter -> CounterReturn
+pin TodaysLabels -> OrderDesk
+pin UpdateProduct -> Product
+pin VoidOrder -> OrderDesk
+pin WhoIs -> OrderEvent
+keep CounterBack
+keep CounterCustomerView
+keep CounterLine
+keep CounterPayChoice
+keep CounterPayView
+keep CounterPick
+keep CounterReturnPick
+keep CounterSaleRow
+keep CounterSaleView
+keep DeskCustomer
+keep DeskLine
+keep DeskPick
+keep FulfilFrom
+keep LabelToPrint
+keep LocationStock
+keep OrderStageTab
+keep Pay
+keep PayLinkLine
+keep PayLinkView
+keep PickupCarrier
+keep StockAtRow
+keep StockRow
+keep TimelineEntry
+private CounterCodeText
+private CustomerViewOf
+private StatusDetail
+private StatusMoves
+private StatusWords
+private WhoIs
 
 ## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
-AcceptReturn            ret.AcceptReturn                   ret.Accept                         # yours
-AddGiftCardToBag        GiftCardChoice.AddGiftCardToBag    GiftCardChoice.PutInBag            # yours
-AdjustGiftCard          card.AdjustGiftCard                card.Adjust                        # needs a name: one word (candidate `Adjust`); yours
-AgeCheckNow             AgeCheck.AgeCheckNow               AgeCheck.Now                       # needs a name: one word (candidate `Now`); yours
-AgeCheckValidFor        AgeCheck.ValidFor                  AgeCheck.ValidFor
-AgeSeal                 AgeCheck.AgeSeal                   AgeCheck.SealOf                    # needs a name: the name of a field of its home (`Seal`); yours
-AgeVerifiedWith         AgeCheck.VerifiedWith              AgeCheck.VerifiedWith
-AgreeToDigitalDelivery  Download.AgreeToDigitalDelivery    Download.AgreeToDelivery           # yours
-AmStaff                 ShopAccount.AmStaff                ShopAccount.AmStaff
-AmountDue               ReturnRequest.AmountDue            ReturnRequest.AmountDue
-AnswerCheck             check.AnswerCheck                  check.Answer                       # yours
-AnswerReturnAsk         ask.AnswerReturnAsk                ask.Answer                         # needs a name: one word (candidate `Answer`); yours
-ApplyGiftCard           BagGiftCard.ApplyGiftCard          BagGiftCard.Apply                  # yours
-ApplyGiftCardChange     change.ApplyGiftCardChange         change.Apply                       # needs a name: one word (candidate `Apply`); yours
-Ask                     account.Ask                        account.Ask
-AskAboutCard            GiftCardCheck.AskAboutCard         GiftCardCheck.Ask                  # yours
-AskForDifference        ReturnRequest.AskForDifference     ReturnRequest.AskForDifference
-BagGiftCards            BagGiftCard.BagGiftCards           BagGiftCard.Mine                   # needs a name: empty; yours
-BagHoldsDownloads       Download.BagHolds                  Download.InBag                     # yours
-BookReturnParcel        ret.BookReturnParcel               ret.BookParcel                     # yours
-BooksKeepUntil          ShopAccount.BooksKeepUntil         ShopAccount.BooksKeepUntil
-CancelAgeCheck          AgeCheck.CancelAgeCheck            AgeCheck.Cancel                    # needs a name: one word (candidate `Cancel`); yours
-CancelMyOrder           ShopAccount.CancelMyOrder          ShopAccount.CancelMyOrder
-CardHash                GiftCard.CardHash                  GiftCard.Hash                      # needs a name: one word (candidate `Hash`); yours
-CardLeft                card.CardLeft                      card.Left                          # needs a name: one word (candidate `Left`); yours
-CardVatPercent          GiftCard.CardVatPercent            GiftCard.VatPercentIn              # needs a name: the name of a field of its home (`VatPercent`); yours
-CardWait                card.CardWait                      card.Wait                          # needs a name: one word (candidate `Wait`); yours
-CheckReturnable         ReturnLine.CheckReturnable         ReturnLine.CheckReturnable
-CloseDownloads          Download.CloseDownloads            Download.CloseFor                  # needs a name: one word (candidate `Close`); yours
-CreditBalanceOf         StoreCredit.BalanceOf              StoreCredit.BalanceOf
-CreditEntryNote         e.CreditEntryNote                  e.LedgerNote                       # yours
-CreditFor               StoreCredit.CreditFor              StoreCredit.Covers                 # needs a name: a lone preposition (`For`); yours
-CreditOf                account.CreditOf                   account.Credit                     # yours
-CreditViewOf            account.CreditViewOf               account.CreditView                 # yours
-CustomerDataLink        account.CustomerDataLink           account.CustomerDataLink
-Customers               ShopAccount.Customers              ShopAccount.Customers
-DataLink                account.DataLink                   account.DataLink
-DeclineReturn           ret.DeclineReturn                  ret.Decline                        # yours
-DeliverGiftCard         card.DeliverGiftCard               card.Deliver                       # needs a name: one word (candidate `Deliver`); yours
-DeskGiftCardRows        GiftCard.DeskRows                  GiftCard.DeskRows
-DigitalConsentWords     Download.DigitalConsentWords       Download.ConsentWords              # yours
-DownloadFileLink        Download.FileLink                  Download.FileLink
-DownloadFor             Download.DownloadFor               Download.ViewFor                   # needs a name: a lone preposition (`For`); yours
-DownloadMine            d.DownloadMine                     d.FetchMine                        # needs a name: one word (candidate `Mine`); yours
-DownloadProblem         d.DownloadProblem                  d.Problem                          # needs a name: one word (candidate `Problem`); yours
-DownloadViewOf          d.ViewOf                           d.View                             # yours
-DownloadsOf             Download.DownloadsOf               Download.OfOrder                   # needs a name: a lone preposition (`Of`); yours
-EndMarkdown             Sale.EndMarkdown                   Sale.EndMarkdown
-Erase                   account.Erase                      account.EraseFromShop              # yours: not `Erase`, which is User.Erase it ends with
-EraseCustomer           account.EraseCustomer              account.EraseCustomer
-EraseMyAccount          ShopAccount.EraseMyAccount         ShopAccount.EraseMine              # yours
-ErasureBlockedBy        account.ErasureBlockedBy           account.ErasureBlockedBy
-ExchangeChoices         ReturnRequest.ExchangeChoices      ReturnRequest.ExchangeChoices
-ExchangeDifference      ReturnRequest.ExchangeDifference   ReturnRequest.ExchangeDifference
-ExchangeForCustomer     ReturnRequest.ExchangeForCustomer  ReturnRequest.ExchangeForCustomer
-ExchangeItem            ReturnRequest.ExchangeItem         ReturnRequest.Exchange             # yours
-ExtendDownload          d.ExtendDownload                   d.Extend                           # needs a name: one word (candidate `Extend`); yours
-FetchDownload           d.FetchDownload                    d.Fetch                            # needs a name: one word (candidate `Fetch`); yours
-ForgetAgeChecks         AgeCheck.ForgetAgeChecks           AgeCheck.Forget                    # needs a name: one word (candidate `Forget`); yours
-ForgetContact           ShopAccount.ForgetContact          ShopAccount.ForgetContact
-ForgetSavedMethods      account.ForgetSavedMethods         account.ForgetSavedMethods
-GiftCardBalance         GiftCard.GiftCardBalance           GiftCard.BalanceOf                 # needs a name: the name of a field of its home (`Balance`); yours
-GiftCardFor             GiftCard.GiftCardFor               GiftCard.ForWhom                   # needs a name: a lone preposition (`For`); yours
-GiftCardInShopMoney     GiftCard.InShopMoney               GiftCard.InShopMoney
-GiftCardKey             GiftCard.GiftCardKey               GiftCard.PaymentKey                # needs a name: one word (candidate `Key`); yours
-GiftCardKindWarnings    GiftCard.KindWarnings              GiftCard.KindWarnings
-GiftCardLedger          card.GiftCardLedger                card.Ledger                        # needs a name: one word (candidate `Ledger`); yours
-GiftCardNote            e.GiftCardNote                     e.LedgerNote                       # needs a name: the name of a field of its home (`Note`); yours
-GiftCardOf              GiftCardChoice.GiftCardOf          GiftCardChoice.OnLine              # needs a name: a lone preposition (`Of`); yours
-GiftCardProblem         GiftCard.GiftCardProblem           GiftCard.OrderProblem              # needs a name: one word (candidate `Problem`); yours
-GiftCardUses            BagGiftCard.GiftCardUses           BagGiftCard.Uses                   # yours
-GiftCardVatSentences    GiftCard.VatSentences              GiftCard.VatSentences
-GiftCardsFor            BagGiftCard.GiftCardsFor           BagGiftCard.Covers                 # yours
-GiftCardsPending        ReturnRequest.GiftCardsPending     ReturnRequest.GiftCardsPending
-GiftCardsUnspent        GiftCard.GiftCardsUnspent          GiftCard.Unspent                   # needs a name: one word (candidate `Unspent`); yours
-GiveBackWords           StoreCredit.GiveBackWords          StoreCredit.GiveBackWords
-GiveCreditBack          StoreCredit.GiveCreditBack         StoreCredit.GiveBack               # yours
-GiveGiftCardsBack       ReturnRequest.GiveGiftCardsBack    ReturnRequest.GiveGiftCardsBack
-GrantCredit             account.GrantCredit                account.GrantCredit
-IssueGiftCard           GiftCard.IssueGiftCard             GiftCard.Issue                     # needs a name: one word (candidate `Issue`); yours
-IssueGiftCards          GiftCardOrderLine.IssueGiftCards   GiftCardOrderLine.IssueCards       # yours
-LocalDay                GiftCard.LocalDay                  GiftCard.LocalDay
-MakeExchange            ReturnRequest.MakeExchange         ReturnRequest.MakeExchange
-MarkDown                Sale.MarkDown                      Sale.MarkDown
-MyCreditBalance         ShopAccount.MyCreditBalance        ShopAccount.MyCreditBalance
-MyDataLink              ShopAccount.MyDataLink             ShopAccount.MyDataLink
-MyDownloads             Download.MyDownloads               Download.Mine                      # needs a name: one word (candidate `My`); yours
-MyGiftCards             GiftCard.MyGiftCards               GiftCard.Mine                      # needs a name: one word (candidate `My`); yours
-MyReturns               ReturnRequest.MyReturns            ReturnRequest.Mine                 # yours
-MyShopAccount           ShopAccount.MyShopAccount          ShopAccount.Mine                   # needs a name: one word (candidate `My`); yours
-MyStoreCredit           ShopAccount.MyStoreCredit          ShopAccount.MyStoreCredit
-NewCardCode             GiftCard.NewCardCode               GiftCard.NewCode                   # yours
-NewGiftCard             GiftCard.NewGiftCard               GiftCard.Mint                      # needs a name: one word (candidate `New`); yours
-NormalCardCode          GiftCard.NormalCardCode            GiftCard.NormalCode                # yours
-OnSale                  Sale.OnSale                        Sale.ProductsNow                   # needs a name: a lone preposition (`On`); yours
-OpenDownloads           Download.OpenDownloads             Download.OpenFor                   # needs a name: one word (candidate `Open`); yours
-OpenHandle              AgeCheck.OpenHandle                AgeCheck.OpenHandle
-OrdersOf                customer.OrdersOf                  customer.PlacedOrders              # yours
-Overlap                 Sale.Overlap                       Sale.Overlap
-ParcelOf                ret.ParcelOf                       ret.Parcel                         # yours
-PersonalData            account.PersonalData               account.PersonalData
-PostCredit              account.PostCredit                 account.PostCredit
-PostGiftCard            card.PostGiftCard                  card.Post                          # needs a name: one word (candidate `Post`); yours
-PriceAt                 Sale.PriceAt                       Sale.PriceAt
-PurgeExpiredRetention   ShopAccount.PurgeExpiredRetention  ShopAccount.PurgeExpiredRetention
-RateAsSold              card.RateAsSold                    card.RateAsSold
-ReceiveReturn           ret.ReceiveReturn                  ret.Receive                        # yours
-ReceiveReturnAsCredit   ret.ReceiveReturnAsCredit          ret.ReceiveAsCredit                # yours
-ReceiveReturnAt         ret.ReceiveReturnAt                ret.ReceiveAt                      # yours
-Reduced                 Sale.Reduced                       Sale.Reduced
-RefundPart              ReturnRequest.RefundPart           ReturnRequest.RefundPart
-RefundThrough           ret.RefundThrough                  ret.RefundThrough
-RefundableOf            ReturnLine.RefundableOf            ReturnLine.RefundableOf
-ReissueCard             change.ReissueCard                 change.Reissue                     # yours
-ReissueGiftCard         card.ReissueGiftCard               card.Reissue                       # needs a name: one word (candidate `Reissue`); yours
-ReissueRefusal          card.ReissueRefusal                card.ReissueRefusal
-RememberMyLanguage      ShopAccount.RememberMyLanguage     ShopAccount.RememberMyLanguage
-RemoveGiftCard          applied.RemoveGiftCard             applied.Withdraw                   # yours
-ReopenDownload          d.ReopenDownload                   d.Reopen                           # needs a name: one word (candidate `Reopen`); yours
-ReplaceGiftCardCode     card.ReplaceCode                   card.ReplaceCode
-ReturnItem              ReturnRequest.ReturnItem           ReturnRequest.Open                 # needs a name: one word (candidate `Item`); yours
-ReturnLabelOf           ret.LabelOf                        ret.Label                          # yours
-ReturnOutcome           ret.ReturnOutcome                  ret.Outcome                        # needs a name: one word (candidate `Outcome`); yours
-ReturnSettledSubject    ret.SettledSubject                 ret.SettledSubject
-ReturnSettledText       ret.SettledText                    ret.SettledText
-ReturnWithLink          ReturnAsk.WithLink                 ReturnAsk.WithLink
-SaleOn                  sale.SaleOn                        sale.IsOn                          # needs a name: a lone preposition (`On`); yours
-SaveMyDetails           ShopAccount.SaveMyDetails          ShopAccount.SaveMyDetails
-ScheduleMarkDown        Sale.ScheduleMarkDown              Sale.ScheduleMarkDown
-SendGiftCardNow         card.SendNow                       card.SendNow
-SendItBack              ret.SendItBack                     ret.SendItBack
-SetDownloadFile         Download.SetFile                   Download.SetFile
-SettleNotPackedLines    ret.SettleNotPackedLines           ret.SettleNotPackedLines
-SettleReturn            ret.SettleReturn                   ret.Settle                         # yours
-ShopAccounts            ShopAccount.ShopAccounts           ShopAccount.Setup                  # needs a name: empty; yours
-ShopLanguageName        ShopAccount.LanguageName           ShopAccount.LanguageName
-ShopLanguageOf          ShopAccount.LanguageOf             ShopAccount.LanguageOf
-ShopNameOf              ShopAccount.NameOf                 ShopAccount.NameOf
-ShopSpokenLanguage      ShopAccount.SpokenLanguage         ShopAccount.SpokenLanguage
-SinglePurposePaid       GiftCard.SinglePurposePaid         GiftCard.SinglePurposePaid
-StartAgeCheck           AgeCheck.StartAgeCheck             AgeCheck.Start                     # needs a name: one word (candidate `Start`); yours
-StartDownload           Download.StartDownload             Download.Start                     # needs a name: one word (candidate `Start`); yours
-StoreCreditKey          StoreCredit.StoreCreditKey         StoreCredit.PaymentKey             # needs a name: one word (candidate `Key`); yours
-TakeCredit              StoreCredit.TakeCredit             StoreCredit.Charge                 # yours
-TakeGiftCards           OrderGiftCard.TakeGiftCards        OrderGiftCard.Charge               # yours
-TakeRefundedCard        card.TakeRefundedCard              card.EmptyAfterRefund              # yours
-TellAboutCredit         account.TellAboutCredit            account.TellAboutCredit
-UndoReturnLine          line.UndoReturnLine                line.Undo                          # needs a name: one word (candidate `Undo`); yours
-UnusedCardsOf           GiftCard.UnusedCardsOf             GiftCard.UnusedOf                  # yours
-UsableCards             GiftCard.UsableCards               GiftCard.Usable                    # yours
-UseStoreCredit          StoreCredit.UseStoreCredit         StoreCredit.Use                    # needs a name: one word (candidate `Use`); yours
-UsingStoreCredit        StoreCredit.UsingStoreCredit       StoreCredit.InUse                  # needs a name: one word (candidate `Using`); yours
-VatIn                   ReturnRequest.VatIn                ReturnRequest.VatIn
-VerifiedAgeCheck        AgeCheck.VerifiedAgeCheck          AgeCheck.Verified                  # needs a name: one word (candidate `Verified`); yours
-ViewOf                  check.ViewOf                       check.View                         # yours
-VoidCardsSoldBy         GiftCard.VoidCardsSoldBy           GiftCard.VoidSoldBy                # yours
-VoidGiftCard            card.VoidGiftCard                  card.Void                          # needs a name: one word (candidate `Void`); yours
-VoucherVatOf            GiftCard.VoucherVatOf              GiftCard.VoucherVatOf
-WriteOffCard            card.WriteOffCard                  card.WriteOff                      # yours
+AccountName                OrderEvent.AccountName                    OrderEvent.AccountName
+AddProductPhoto            product.AddPhoto                          product.AttachPhoto                       # yours
+AddToCounterSale           Counter.AddToSale                         Counter.Put                               # yours
+AddToDeskOrder             DeskOrder.AddTo                           DeskOrder.Put                             # yours
+AddVariant                 product.AddVariant                        product.NewVariant                        # yours
+AddressCanChange           OrderContact.AddressCanChange             OrderContact.CanChange                    # yours
+AddressLine                OrderContact.AddressLine                  OrderContact.AddressLine
+AddressLocked              OrderContact.AddressLocked                OrderContact.WhyLocked                    # yours
+AdjustStock                variant.AdjustStock                       variant.Adjust                            # yours
+ArchiveProduct             product.ArchiveProduct                    product.Archive                           # needs a name: one word (candidate `Archive`); yours
+AskForCustomer             CounterCustomer.AskForCustomer            CounterCustomer.Ask                       # yours
+AskToMove                  OrderContact.AskToMove                    OrderContact.AskToMove
+AttachCounterCustomer      CounterCustomer.AttachCounterCustomer     CounterCustomer.Attach                    # needs a name: one word (candidate `Attach`); yours
+BookShopPickup             ShopPickup.BookShopPickup                 ShopPickup.Book                           # needs a name: one word (candidate `Book`); yours
+CanSellAt                  Counter.CanSellAt                         Counter.CanSellAt
+CancelCounterSale          Counter.CancelSale                        Counter.CancelSale
+CancelOrder                OrderDesk.CancelOrder                     OrderDesk.Cancel                          # yours
+CardPaidAtCounter          Counter.CardPaidAt                        Counter.CardPaid                          # yours
+CarrierKeyOf               ShopPickup.CarrierKeyOf                   ShopPickup.CarrierKeyOf
+ChangeMyOrderAddress       OrderContact.ChangeMyOrderAddress         OrderContact.ReaddressMine                # yours
+ChangeOrderAddress         OrderContact.ChangeOrderAddress           OrderContact.Readdress                    # yours
+CheckCounterBag            Counter.CheckBag                          Counter.CheckBag
+CheckCounterOrder          Counter.CheckOrder                        Counter.CheckOrder
+ConfirmCounterCustomer     c.ConfirmCounterCustomer                  c.MarkConfirmed                           # needs a name: one word (candidate `Confirm`); yours
+ConfirmCustomer            ask.ConfirmCustomer                       ask.Confirm                               # yours
+ConfirmedCounterCustomer   CounterCustomer.ConfirmedCounterCustomer  CounterCustomer.ConfirmedFor              # needs a name: one word (candidate `Confirmed`); yours
+CountReasons               StockMove.CountReasons                    StockMove.CountReasons
+CounterCardKey             Counter.CardKey                           Counter.CardKey
+CounterCode                Counter.CounterCode                       Counter.UseCode                           # needs a name: one word (candidate `Code`); yours
+CounterCodeFits            c.CodeFits                                c.CodeFits
+CounterCodeText            CounterCustomer.CodeText                  CounterCustomer.CodeText
+CounterFind                Counter.CounterFind                       Counter.Find                              # needs a name: one word (candidate `Find`); yours
+CounterFindSale            Counter.FindSale                          Counter.FindSale
+CounterPayChoices          Counter.PayChoices                        Counter.PayChoices
+CounterPayState            Counter.PayState                          Counter.PayState
+CounterPaymentsFor         Counter.PaymentsFor                       Counter.PaymentsFor
+CounterReceiptLink         Counter.ReceiptLink                       Counter.ReceiptLink
+CounterReceiptPath         Counter.ReceiptPath                       Counter.ReceiptPath
+CounterReturnLines         Counter.CounterReturnLines                Counter.LinesToTakeBack                   # needs a name: another type's name (`ReturnLines`); yours
+CounterSale                Counter.CounterSale                       Counter.Tally                             # needs a name: another type's name (`Sale`); yours
+CounterSalesToday          Counter.SalesToday                        Counter.SalesToday
+CounterWay                 Counter.CounterWay                        Counter.Way                               # needs a name: one word (candidate `Way`); yours
+CreateProduct              Product.CreateProduct                     Product.Draft                             # needs a name: one word (candidate `Create`); yours
+CustomerViewOf             c.ViewOf                                  c.View                                    # yours
+DeskDeliveryChoices        DeskOrder.DeskDeliveryChoices             DeskOrder.Deliveries                      # needs a name: another type's name (`DeliveryChoices`); yours
+DeskFindVariants           DeskOrder.FindVariants                    DeskOrder.Find                            # yours
+DeskOrderLines             DeskOrder.DeskOrderLines                  DeskOrder.Lines                           # needs a name: one word (candidate `Lines`); yours
+DeskOrderQuote             DeskOrder.DeskOrderQuote                  DeskOrder.Quote                           # needs a name: one word (candidate `Quote`); yours
+DeskReturnOutcome          r.DeskReturnOutcome                       r.DeskOutcome                             # yours
+DropCustomer               CounterCustomer.DropCustomer              CounterCustomer.Drop                      # yours
+EmailCounterReceipt        Counter.EmailReceipt                      Counter.EmailReceipt
+EndPayLinks                PayLink.EndPayLinks                       PayLink.End                               # needs a name: one word (candidate `End`); yours
+HandOverAtCounter          Counter.HandOverAt                        Counter.HandOver                          # yours
+InOrderStage               OrderDesk.InOrderStage                    OrderDesk.InStage                         # yours
+IsStaffMember              OrderDesk.IsStaffMember                   OrderDesk.IsStaffMember
+LabelLink                  OrderDesk.LabelLink                       OrderDesk.LabelLink
+LimitCounter               Counter.LimitCounter                      Counter.Limit                             # needs a name: one word (candidate `Limit`); yours
+LimitRole                  ShopRoleLimit.LimitRole                   ShopRoleLimit.Set                         # needs a name: the name of a field of its home (`Role`); yours
+LocationDoes               l.LocationDoes                            l.Duties                                  # needs a name: one word (candidate `Does`); yours
+LowStock                   Variant.LowStock                          Variant.RunningLow                        # yours
+MailCounterReceipt         Counter.MailReceipt                       Counter.MailReceipt
+MarkDelivered              OrderDesk.MarkDelivered                   OrderDesk.MarkDelivered
+MarkPacked                 OrderDesk.MarkPacked                      OrderDesk.MarkPacked
+MarkPaid                   OrderDesk.MarkPaid                        OrderDesk.MarkPaid
+MarkSent                   OrderDesk.MarkSent                        OrderDesk.MarkSent
+MessageCustomer            OrderNote.MessageCustomer                 OrderNote.SendToCustomer                  # yours
+MessagesAbout              OrderNote.MessagesAbout                   OrderNote.Conversation                    # yours
+MoveOrder                  OrderContact.MoveOrder                    OrderContact.Move                         # yours
+MovePhoto                  image.MovePhoto                           image.Move                                # yours
+MyCounters                 Counter.MyCounters                        Counter.Mine                              # needs a name: one word (candidate `My`); yours
+MyOrderContact             OrderContact.MyOrderContact               OrderContact.Mine                         # needs a name: one word (candidate `My`); yours
+NoteOnOrder                OrderNote.OnOrder                         OrderNote.Leave                           # yours
+NothingToDo                OrderDesk.NothingToDo                     OrderDesk.NothingToDo
+OrderStageTabs             OrderDesk.StageTabs                       OrderDesk.StageTabs
+OrderStatusesIn            OrderDesk.StatusesIn                      OrderDesk.StatusesIn
+OrderTimeline              OrderEvent.OrderTimeline                  OrderEvent.Timeline                       # needs a name: one word (candidate `Timeline`); yours
+PaidByHandKeys             OrderDesk.PaidByHandKeys                  OrderDesk.PaidByHandKeys
+ParcelCount                ShopPickup.ParcelCount                    ShopPickup.ParcelCount
+ParcelsFor                 ShopPickup.ParcelsFor                     ShopPickup.ParcelsFor
+ParcelsToLabel             OrderDesk.ParcelsToLabel                  OrderDesk.ParcelsToLabel
+PayByLink                  PayLink.ByLink                            PayLink.Checkout                          # yours
+PayLinkFor                 PayLink.PayLinkFor                        PayLink.Open                              # needs a name: a lone preposition (`For`); yours
+PaymentRequestFor          ShopPayments.PaymentRequestFor            ShopPayments.RequestFor                   # yours
+PickupCarriers             ShopPickup.PickupCarriers                 ShopPickup.Carriers                       # needs a name: one word (candidate `Carriers`); yours
+PlaceCounterSale           Counter.PlaceSale                         Counter.PlaceSale
+PlaceDeskOrder             DeskOrder.PlaceDeskOrder                  DeskOrder.Place                           # needs a name: one word (candidate `Place`); yours
+RefundOrder                OrderDesk.RefundOrder                     OrderDesk.Refund                          # yours
+RemoveCounterGiftCard      Counter.RemoveGiftCard                    Counter.WithdrawGiftCard                  # yours
+RemoveFromDeskOrder        DeskOrder.RemoveFrom                      DeskOrder.PutBack                         # yours
+RemovePhoto                image.RemovePhoto                         image.Detach                              # yours
+ReturnKindText             r.KindText                                r.KindText
+ReturnLabelLine            r.LabelLine                               r.LabelLine
+ReturnStatusText           r.StatusText                              r.StatusText
+ScanIntoCounterSale        Counter.ScanIntoSale                      Counter.Scan                              # yours
+SendCounterCode            c.SendCounterCode                         c.SendCode                                # yours
+SendParcels                OrderDesk.SendParcels                     OrderDesk.SendParcels
+SendPayLink                PayLink.SendPayLink                       PayLink.Send                              # needs a name: one word (candidate `Send`); yours
+SetCounterQuantity         Counter.SetQuantity                       Counter.SetQuantity
+SetProductCustoms          product.SetCustoms                        product.SetCustoms
+SetProductGiftCard         product.SetGiftCard                       product.SetGiftCard
+SetProductVat              product.SetVat                            product.SetVat
+SettleCounterReturn        r.SettleCounterReturn                     r.Settle                                  # needs a name: one word (candidate `Settle`); yours
+SlugOf                     Product.SlugOf                            Product.SlugOf
+StartCounterPayment        Counter.StartPayment                      Counter.StartPayment
+StartCounterSale           Counter.StartSale                         Counter.StartSale
+StartDeskOrder             DeskOrder.StartDeskOrder                  DeskOrder.Start                           # needs a name: one word (candidate `Start`); yours
+StartPicking               OrderDesk.StartPicking                    OrderDesk.StartPicking
+StatusDetail               OrderEvent.StatusDetail                   OrderEvent.StatusDetail
+StatusMoves                OrderEvent.StatusMoves                    OrderEvent.StatusMoves
+StatusWords                OrderEvent.StatusWords                    OrderEvent.StatusWords
+StockMoveNote              m.StockMoveNote                           m.Describe                                # needs a name: the name of a field of its home (`Note`); yours
+TakeBackAtCounter          CounterReturn.TakeBackAtCounter           CounterReturn.TakeBack                    # yours
+TodaysLabels               OrderDesk.TodaysLabels                    OrderDesk.TodaysLabels
+UpdateProduct              product.UpdateProduct                     product.Revise                            # needs a name: a query verb of every entity (`Update`); yours
+VoidOrder                  OrderDesk.VoidOrder                       OrderDesk.Void                            # yours
+WhoIs                      OrderEvent.WhoIs                          OrderEvent.WhoIs

@@ -1,0 +1,57 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// A writer as the desk's settings show it.
+public class ProductWriterState {
+  /// "Description writer".
+  public string Name = "";
+  /// Whether the app has it ready to switch on. When not, `NotReady` says why, and nothing can switch it on.
+  public bool Ready = true;
+  public string NotReady = "";
+  public bool On;
+  /// Who answers for it — the staff member who switched it on.
+  public string AnsweredFor = "";
+  /// How it works, and what one draft may cost — a sentence the settings show under its name.
+  public string About = "";
+  /// The drafts it wrote in the last 30 days, and what they cost, in millionths of a US dollar.
+  public int Drafts;
+  public long CostMicros;
+
+  /// The app's writer of product descriptions — the first one it has — or null.
+  internal static IProductWriter? Writer() {
+    var writers = App.Implementations<IProductWriter>();
+    return writers.Count == 0 ? null : writers[0];
+  }
+
+  /// The writer as the desk's settings show it — null when the app has none.
+  [Authorize(IsShopStaff)]
+  public static ProductWriterState? Now() {
+    var w = Writer();
+    if (w == null) { return null; }
+    return w.State();
+  }
+
+  /// Whether the product editor offers "Draft a description".
+  [Authorize(IsShopStaff)]
+  public static bool IsOn() {
+    var w = Writer();
+    return w != null && w.IsOn();
+  }
+
+  /// Switch the app's writer on — the staff member doing so answers for it.
+  [Authorize(IsShopStaff)]
+  public static void TurnOn() {
+    var w = Writer();
+    if (w == null) { throw new ValidationException("This shop has no description writer."); }
+    w.TurnOn();
+  }
+
+  /// Switch the app's writer off. What it already drafted stays offered.
+  [Authorize(IsShopStaff)]
+  public static void TurnOff() {
+    var w = Writer();
+    if (w == null) { throw new ValidationException("This shop has no description writer."); }
+    w.TurnOff();
+  }
+}

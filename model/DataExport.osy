@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+// ── the copy ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+public class DataExport {
+  public string Email = "";
+  public string? Name;
+  public string? Phone;
+  public string? Street;
+  public string? PostCode;
+  public string? City;
+  public string? Country;
+  public List<DataExportOrder> Orders = [];
+  public List<DataExportReturn> Returns = [];
+  public List<string> RestockAlerts = [];
+  public List<DataExportMail> Mails = [];
+}

@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// One line of a counter sale, as the counter shows it.
+public class CounterLine {
+  public BagLine? Line;
+  public string Name = "";
+  public int Quantity = 1;
+  public decimal Unit = 0;
+  public decimal Amount = 0;
+  /// The age the goods need — the counter asks for the ID it checked when any line has one.
+  public int MinimumAge = 0;
+}

@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// How a return goes back through the carrier: the code to show at the counter, where to follow it, and links (which
+/// expire) to its QR image and its label. Empty strings for what the carrier did not give.
+public class ReturnParcel {
+  public string Code = "";
+  public string TrackingUrl = "";
+  public string QrLink = "";
+  public string LabelLink = "";
+}

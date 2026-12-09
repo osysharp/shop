@@ -1,0 +1,33 @@
+namespace Osysharp.Shop;
+
+public class MarginFigures {
+  public decimal Margin;
+  public decimal Percent;
+  public decimal Costed;
+
+  /// The margin on goods sold in paid orders since `since`. Each line's revenue is its share of the order's goods after
+  /// the order's discount, without its VAT; its cost is what the order's workflow recorded when it was placed
+  /// (`OrderLine.UnitCost`), so a cost changed later never rewrites a past margin. Lines with no cost are left out of
+  /// the margin and counted in `Costed`.
+  internal static MarginFigures Measure(DateTime since) {
+    var lines = OrderLine.Where(l => l.Order.PaidAt != null && l.Order.PlacedAt >= since).Include(l => l.Order).ToList();
+    var all = 0m;
+    var costedRevenue = 0m;
+    var cost = 0m;
+    foreach (var l in lines) {
+      var afterDiscount = l.Order.Subtotal <= 0 ? 1m : (l.Order.Subtotal - l.Order.Discount) / l.Order.Subtotal;
+      // The cost is the shop's own money, so the revenue it is measured against is too.
+      var net = Product.InShopMoney(l.Price * l.Quantity, l.Order) * afterDiscount / (1m + l.VatPercent / 100m);
+      all = all + net;
+      if (l.UnitCost != null) {
+        costedRevenue = costedRevenue + net;
+        cost = cost + l.UnitCost!.Value * l.Quantity;
+      }
+    }
+    return new MarginFigures {
+      Margin = Math.Round(costedRevenue - cost, 2),
+      Percent = costedRevenue == 0 ? 0 : Math.Round(100m * (costedRevenue - cost) / costedRevenue, 1),
+      Costed = all == 0 ? 0 : Math.Round(100m * costedRevenue / all, 0),
+    };
+  }
+}

@@ -15,7 +15,7 @@ void SignInAsStaff() {
 [Test(Floor)]
 void the_figures_show_what_sells() {
   var reference = Buy("v-desk-fig", "Loafer", "38", 1);
-  runas (Desk) { MarkPaid(Order.Single(o => o.Reference == reference), ""); }
+  runas (Desk) { OrderDesk.MarkPaid(Order.Single(o => o.Reference == reference), ""); }
   SignInAsStaff();
   Ui.Click("Figures");
   Assert.Visible("Best sellers");
@@ -62,8 +62,8 @@ void the_packer_sends_the_packed_parcels_and_prints_the_days_labels_together() {
   runas (Desk) {
     foreach (var reference in references) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, ""); Workflow.Settle(order);
-      MarkPacked(order); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPacked(order); Workflow.Settle(order);
     }
   }
   SignInAsStaff();
@@ -164,7 +164,7 @@ void a_packer_sees_the_orders_and_nothing_about_money() {
     Bag("v-pack-ui", "Loafer", "39", 1);
     var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
-    runas (Desk) { var o = Order.Single(x => x.Reference == reference); MarkPaid(o, ""); Workflow.Settle(o); }
+    runas (Desk) { var o = Order.Single(x => x.Reference == reference); OrderDesk.MarkPaid(o, ""); Workflow.Settle(o); }
     Ui.Visit("/login");
     Ui.Fill("Email", "pia@shop.test");
     Ui.Fill("Password", "pack-pass-1");
@@ -185,7 +185,7 @@ void staff_open_an_order_to_see_what_to_pack_and_filter_by_stage() {
     Bag("v-pack-list", "Chelsea", "38", 1);
     var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
-    runas (Desk) { var o = Order.Single(x => x.Reference == reference); MarkPaid(o, ""); Workflow.Settle(o); }
+    runas (Desk) { var o = Order.Single(x => x.Reference == reference); OrderDesk.MarkPaid(o, ""); Workflow.Settle(o); }
     SignInAsStaff();
     Ui.Click("To pick · 1");
     Ui.Click("Details", within: reference);

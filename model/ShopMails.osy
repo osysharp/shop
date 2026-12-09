@@ -1,0 +1,82 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// The shop's mail, one method per kind. Each answers the kit's own template; a store that wants
+/// its own derives from this, overrides the ones it writes, and lists it in `app.Shop`:
+///
+///     public class GroundsMails : ShopMails {
+///       public override RenderedEmail OrderConfirmation(Order order, string? language = null) {
+///         return GroundsConfirmation(order, language: language);
+///       }
+///     }
+///     app.Shop = new ShopSetup { …, Mails = new GroundsMails() };
+///
+/// Every mail the shop sends is asked for HERE — never by a template's name — so an override reaches every place
+/// that mail goes out from.
+///
+/// The three the desk previews take `language`: null — every real send — is the order's own language (the one the
+/// customer shopped in); the desk passes the language whose words staff are editing, and an override passes it on
+/// (`language: language`) so its preview is in that language too.
+public class ShopMails {
+  public virtual RenderedEmail OrderConfirmation(Order order, string? language = null) {
+    return ShopOrderConfirmation(order, language: language);
+  }
+  /// Sent — or collected, for an order picked up at the counter.
+  public virtual RenderedEmail Shipped(Order order, string? language = null) { return ShopShipped(order, language: language); }
+  public virtual RenderedEmail Refunded(Order order, string? language = null) { return ShopRefunded(order, language: language); }
+  /// How to hand a return in: the carrier's code, its QR code and the label.
+  public virtual RenderedEmail ReturnCode(ReturnRequest ret) { return ShopReturnCode(ret); }
+  /// Where to post a return when no carrier label can be had — the shop's address and what to put in the parcel.
+  public virtual RenderedEmail ReturnInstructions(ReturnRequest ret) { return ShopReturnInstructions(ret); }
+  /// `language`: the language of the accounts it goes to (null: the sender's) — the alerts are rendered once per language.
+  public virtual RenderedEmail BackInStock(Variant variant, string? language = null) { return ShopBackInStock(variant, language: language); }
+  /// A code of the customer's own, from an add-on — `Osysharp.Shop.Discounts` gives one to put something right.
+  public virtual RenderedEmail GiftCode(string code, string gives, DateOnly until) { return ShopGiftCode(code, gives, until); }
+  /// A newsletter staff wrote on the desk, for one reader — see `ShopCampaign.MailTo` in ShopCampaignState.osy.
+  /// `language`: the reader's — the frame around staff's words (the footer, the way out) is in it.
+  public virtual RenderedEmail Campaign(ShopCampaign campaign, string recipientName, string? unsubscribe = null, string? language = null) {
+    return ShopCampaignMail(campaign, recipientName, unsubscribe, language: language);
+  }
+  /// The one reminder about a bag left with things in it — see ShopListMailer.osy.
+  /// `resume` is the link that opens this bag on any device (a `ResumeBag` grant) — "" sends the reader to the bag page.
+  public virtual RenderedEmail BagReminder(Bag bag, string? unsubscribe = null, string resume = "") { return ShopBagReminder(bag, unsubscribe, resume); }
+  /// Staff's message to the customer about their order, written on the desk (`OrderNote.SendToCustomer`).
+  public virtual RenderedEmail OrderMessage(Order order, string text) { return ShopOrderMessage(order, text); }
+  /// A link to pay an order the shop placed for the customer — a phone sale (`PayLink.Send`).
+  public virtual RenderedEmail PayLink(Order order, string link) { return ShopPayLinkMail(order, link); }
+  /// A gift card for whoever it is for — the one place its code is ever written (GiftCardStatus.osy).
+  public virtual RenderedEmail GiftCard(GiftCard card, string code) { return ShopGiftCardMail(card, code); }
+  /// The files a paid order bought, each with its link (DownloadStatus.osy).
+  public virtual RenderedEmail Downloads(Order order, List<DownloadMailLine> links) { return ShopDownloadsMail(order, links); }
+  /// A link to choose a new password (Osysharp.UserAccounts' `RequestPasswordReset`) — in the account's language.
+  public virtual RenderedEmail PasswordReset(ShopAccount account, string link) {
+    return ShopPasswordResetMail(account, link);
+  }
+  /// A sign-up for an address that already has an account — to that address, in its account's language: the page said
+  /// only that a message is on its way, so this is where its owner learns which.
+  public virtual RenderedEmail AccountExists(string address, string signIn, string reset) {
+    return ShopAccountExistsMail(address, signIn, reset);
+  }
+  /// What proves an address — a six-digit code and a link: the account's own (`isChange` false), or the new one it asked
+  /// to move to, which it moves to once this is used.
+  public virtual RenderedEmail ConfirmAddress(ShopAccount account, string address, string code, string link, bool isChange) {
+    return ShopConfirmAddressMail(account, address, code, link, isChange);
+  }
+  /// The account asked to move to `address` — to the OLD address, which is how the owner finds out if it was not them;
+  /// `cancelLink` calls the move off (and signs every browser out). "" when there is none to offer.
+  public virtual RenderedEmail AddressChanged(ShopAccount account, string address, bool toTheOldAddress, string cancelLink = "") {
+    return ShopAddressChangedMail(account, address, toTheOldAddress, cancelLink);
+  }
+  /// Store credit the shop gave (StoreCredit.osy).
+  public virtual RenderedEmail StoreCredit(ShopAccount account, decimal amount, string reason) {
+    return ShopStoreCreditMail(account, amount, reason);
+  }
+  /// Everything else — paid, ready to collect — in the shop's frame. ⚠ Its words are written by the CALLER, so they
+  /// are in the caller's language: a mail a customer reads in their own language is a template of its own.
+  public virtual RenderedEmail Notice(string subject, string heading, string text, string? action = null, string? href = null) {
+    return ShopNotice(subject, heading, text, action, href);
+  }
+}

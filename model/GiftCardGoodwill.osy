@@ -1,0 +1,9 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// What staff are pointed to before they give a gift card away — "usually simpler" for a sorry or a thank-you. An add-on
+/// that offers something simpler adds a link here (`: GiftCardGoodwill`); the discount codes kit adds its codes page.
+/// e.g. `public component CodesInstead() : GiftCardGoodwill { render { Link(href: "/staff/codes", label: "Discount codes") { Text("Make a discount code"); } } }`
+[Slot] public abstract component GiftCardGoodwill();

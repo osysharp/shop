@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The signed-in customer's mail from the shop: one switch per mailing list the store keeps. Turning one on asks them to
+/// confirm from their inbox first, as any sign-up does (`Osysharp.MailingLists`).
+[Composable]
+public component ShopMyNewsletters() {
+  var me = Session.CurrentUser;
+  render {
+    if (me != null) { ListChoices(me.Email, source: "account"); }
+  }
+}

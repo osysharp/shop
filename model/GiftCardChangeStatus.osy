@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum GiftCardChangeStatus {
+  [Label("Asked")] Asked,
+  [Label("Done")] Done,
+}

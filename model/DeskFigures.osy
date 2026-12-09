@@ -1,0 +1,122 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The last 30 days in numbers, what sells, what is looked at, what sits — and marking things down to clear them.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskFigures() {
+  live var shop = ShopSettings.FirstOrDefault();
+  live var sales = Sale.Where(s => s.State == SaleState.Live).OrderBy(s => s.EndsAt).Take(200).ToList();
+  ShopTotals totals = null;
+  List<ProductFigures> top = [];
+  List<ProductFigures> viewed = [];
+  List<Product> slow = [];
+  Product marking = null;
+  int percent = 30;
+  int days = 14;
+  string problem = "";
+
+  on mount { Load(); }
+  action Load() {
+    totals = ShopTotals.OverDays(30);
+    top = Product.TopSellers(30, 8);
+    viewed = Product.MostViewed(30, 8);
+    slow = Product.SlowMovers(60, 8);
+  }
+  action AskMarkDown(Product p) { marking = p; percent = 30; days = 14; problem = ""; }
+  action Close() { marking = null; }
+  action ConfirmMarkDown() {
+    try { Sale.MarkDown(marking, percent, days); marking = null; slow = Product.SlowMovers(60, 8); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action End(Sale s) { Sale.EndMarkdown(s.Product); }
+
+  render {
+    Stack(gap: 8) {
+      if (totals == null) { Spinner(); }
+      if (totals != null) {
+        Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(160px, 1fr))", gap: 4) {
+          Metric("Orders, 30 days", text: $"{totals.Orders}");
+          Metric("Revenue", text: ShopSettings.Money(totals.Revenue, shop));
+          Metric("Average order", text: ShopSettings.Money(totals.AverageOrder, shop));
+          Metric("Returns", text: $"{totals.Returns} · {ShopSettings.Money(totals.Refunded, shop)} back");
+          if (totals.CostedPercent == 0) { Metric("Margin", text: "—"); }
+          else { Metric($"Margin · {Math.Round(totals.MarginPercent, 0)}% of sales", text: ShopSettings.Money(Math.Round(totals.Margin, 0), shop)); }
+        }
+        if (totals.CostedPercent == 0) {
+          Text("The margin appears once the sizes you sell have a cost price — on each product, or imported from a spreadsheet.",
+               color: Colors.TextMuted, fontSize: FontSize.Label);
+        }
+        if (totals.CostedPercent > 0 && totals.CostedPercent < 100) {
+          Text($"The margin is over the {totals.CostedPercent}% of sales whose sizes have a cost price — add the rest on each product.",
+               color: Colors.TextMuted, fontSize: FontSize.Label);
+        }
+      }
+      Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(300px, 1fr))", gap: 6) {
+        Card("Best sellers", subtitle: "Units sold, last 30 days") {
+          Stack(gap: 2) {
+            if (top.Count == 0) { Text("Nothing sold yet.", color: Colors.TextMuted); }
+            foreach (var f in top) {
+              Row(justify: Justify.Between, gap: 3) {
+                Text(f.Product.Name);
+                Text($"{f.Units} · {ShopSettings.Money(f.Revenue, shop)}", color: Colors.TextMuted);
+              }
+            }
+          }
+        }
+        Card("Most looked at", subtitle: "Page views, and how many became sales") {
+          Stack(gap: 2) {
+            if (viewed.Count == 0) { Text("No views counted yet.", color: Colors.TextMuted); }
+            foreach (var f in viewed) {
+              Row(justify: Justify.Between, gap: 3) {
+                Text(f.Product.Name);
+                Text($"{f.Views} views · {f.Conversion}% bought", color: Colors.TextMuted);
+              }
+            }
+          }
+        }
+      }
+      Card("Sitting on the shelf", subtitle: "Listed, in stock, not sold in 60 days — mark them down to clear them") {
+        Stack(gap: 2) {
+          if (slow.Count == 0) { Text("Everything is moving.", color: Colors.TextMuted); }
+          foreach (var p in slow) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 3) {
+              Text($"{p.Name} · {ShopSettings.Money(p.Price, shop)}");
+              Button("Mark down…", onPress: () => AskMarkDown(p), size: Size.Sm);
+            }
+          }
+        }
+      }
+      Card("On sale now") {
+        Stack(gap: 2) {
+          if (sales.Count == 0) { Text("Nothing is marked down.", color: Colors.TextMuted); }
+          foreach (var s in sales) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 3) {
+              Text($"{s.Product.Name} · {s.Percent}% off until {s.EndsAt.ToString("d MMM")}");
+              Button("End sale", onPress: () => End(s), size: Size.Sm);
+            }
+          }
+        }
+      }
+    }
+    if (marking != null) {
+      Dialog($"Mark down {marking.Name}", onDismiss: Close,
+             subtitle: "The price drops everywhere at once, the old one shows struck through, and it goes back on the end date.") {
+        Stack(gap: 4) {
+          NumberField("Percent off", value: percent, min: 5, max: 90, unit: "%");
+          NumberField("For how many days", value: days, min: 1, max: 90);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Not now", onPress: Close);
+            Button("Mark down", onPress: ConfirmMarkDown, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+// ── a campaign sent to a list ────────────────────────────────────────────────────────────────────────────────
+
+/// A newsletter staff wrote, as a list sends it: one mail per reader, greeted by their name, with their own way out.
+public class ShopCampaignToList : ListCampaign {
+  public ShopCampaign Campaign;
+  public override string Key() { return $"shopcampaign-{Campaign.Id}"; }
+  public override RenderedEmail For(ListSubscriber reader, string unsubscribe) {
+    // The name they signed up with, else their account's, else what is before the @.
+    var account = ShopAccount.FirstOrDefault(a => a.Email == reader.Email);
+    var name = reader.Name ?? (account != null && account!.DisplayName.Trim() != "" ? account!.DisplayName : null)
+      ?? reader.Email.Substring(0, reader.Email.IndexOf("@"));
+    // …in the language on their account, else the one they signed up in.
+    return Campaign.MailTo(name, unsubscribe, ShopAccount.LanguageOf(reader.Email) ?? reader.Language);
+  }
+}

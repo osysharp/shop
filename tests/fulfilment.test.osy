@@ -17,7 +17,7 @@ string Placed(string visit, string delivery) {
 /// As staff: the order, marked paid.
 Order PaidNow(string reference) {
   var order = Order.Single(o => o.Reference == reference);
-  MarkPaid(order, "");
+  OrderDesk.MarkPaid(order, "");
   Workflow.Settle(order);
   return order;
 }
@@ -27,16 +27,16 @@ void a_parcel_is_picked_packed_sent_and_delivered() {
   var reference = Placed("v-steps", "courier");
   runas (Desk) {
     var order = PaidNow(reference);
-    StartPicking(order);   Workflow.Settle(order);
+    OrderDesk.StartPicking(order);   Workflow.Settle(order);
     Assert.Equal(OrderStatus.Picking, order.Status);
-    MarkPacked(order);     Workflow.Settle(order);
+    OrderDesk.MarkPacked(order);     Workflow.Settle(order);
     Assert.Equal(OrderStatus.Packed, order.Status);
-    MarkSent(order, "");   Workflow.Settle(order);
+    OrderDesk.MarkSent(order, "");   Workflow.Settle(order);
     Assert.Equal(OrderStatus.Fulfilled, order.Status);
     Assert.NotNull(order.PickingAt);
     Assert.NotNull(order.PackedAt);
     Assert.Null(order.DeliveredAt);
-    MarkDelivered(order);  Workflow.Settle(order);
+    OrderDesk.MarkDelivered(order);  Workflow.Settle(order);
     Assert.Equal(OrderStatus.Delivered, order.Status);
     Assert.NotNull(order.DeliveredAt);
     Assert.True(AddOnHeard.Any(h => h.What == "delivered " + order.Reference));
@@ -48,7 +48,7 @@ void a_sent_parcel_is_delivered_when_the_carrier_says_so() {
   var reference = Placed("v-track", "courier");
   runas (Desk) {
     var order = PaidNow(reference);
-    MarkSent(order, "");   Workflow.Settle(order);
+    OrderDesk.MarkSent(order, "");   Workflow.Settle(order);
     Assert.Equal(OrderStatus.Fulfilled, order.Status);
     Assert.NotNull(order.Tracking);
     TestClock.Advance(TimeSpan.FromHours(6));
@@ -63,9 +63,9 @@ void the_steps_are_optional_a_paid_order_goes_straight_out() {
   var reference = Placed("v-straight", "flat");
   runas (Desk) {
     var order = PaidNow(reference);
-    MarkSent(order, "PostNord 1");   Workflow.Settle(order);
+    OrderDesk.MarkSent(order, "PostNord 1");   Workflow.Settle(order);
     Assert.Equal(OrderStatus.Fulfilled, order.Status);
-    MarkDelivered(order);            Workflow.Settle(order);    // a flat rate has no carrier to ask
+    OrderDesk.MarkDelivered(order);            Workflow.Settle(order);    // a flat rate has no carrier to ask
     Assert.Equal(OrderStatus.Delivered, order.Status);
   }
 }
@@ -75,10 +75,10 @@ void a_collection_is_ready_then_collected_which_is_its_delivery() {
   var reference = Placed("v-collect", "collect");
   runas (Desk) {
     var order = PaidNow(reference);
-    MarkPacked(order);   Workflow.Settle(order);
+    OrderDesk.MarkPacked(order);   Workflow.Settle(order);
     Assert.Equal("Ready to collect", order.StatusText());
     Assert.True(ShopMail.Any(m => m.Subject.StartsWith("Ready to collect — order " + order.Reference)));
-    MarkSent(order, ""); Workflow.Settle(order);
+    OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
     Assert.Equal(OrderStatus.Delivered, order.Status);
     Assert.Equal("Collected", order.StatusText());
   }
@@ -104,14 +104,14 @@ void staff_book_the_carrier_to_come_for_the_days_parcels() {
   var reference = Placed("v-pickup", "courier");
   runas (Desk) {
     var order = PaidNow(reference);
-    MarkSent(order, ""); Workflow.Settle(order);
-    Assert.Equal(new List<string> { "Courier" }, PickupCarriers().Select(c => c.Name).ToList());   // a flat rate has no carrier
-    Assert.Equal(1, ParcelsFor("courier").Count);                           // sent today, not yet fetched
+    OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
+    Assert.Equal(new List<string> { "Courier" }, ShopPickup.Carriers().Select(c => c.Name).ToList());   // a flat rate has no carrier
+    Assert.Equal(1, ShopPickup.ParcelsFor("courier").Count);                           // sent today, not yet fetched
     var day = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
-    var pickup = BookPickup("courier", day, 1);
+    var pickup = ShopPickup.Book("courier", day, 1);
     Assert.Equal($"PU-{day.ToString("yyyyMMdd")}-1", pickup.Reference);
     Assert.Equal(1, ShopPickup.Count());
-    Assert.Contains("does not come for parcels", Assert.Throws<Exception>(() => BookPickup("flat", day, 1)).Message);
-    Assert.Contains("today or a later day", Assert.Throws<Exception>(() => BookPickup("courier", day.AddDays(-3), 1)).Message);
+    Assert.Contains("does not come for parcels", Assert.Throws<Exception>(() => ShopPickup.Book("flat", day, 1)).Message);
+    Assert.Contains("today or a later day", Assert.Throws<Exception>(() => ShopPickup.Book("courier", day.AddDays(-3), 1)).Message);
   }
 }

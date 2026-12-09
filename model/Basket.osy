@@ -1,0 +1,46 @@
+// ADD-ONS — how another kit extends the shop without forking it. Discount codes, loyalty points, gift cards, a referral scheme:
+// each is its own kit that `use`s this one and implements `IShopAddOn`. ⭐ THE APP LISTS NOTHING: the shop finds every
+// add-on in the app (`App.Implementations<IShopAddOn>()`), so `use Osysharp.Shop.Discounts@1;` is the whole of
+// installing one, and `use Osysharp.Shop.Discounts@1 { without DiscountCodes; }` leaves its pricing out. They come in
+// the composition's one order: `[Order(n)]`, then a kit before the kits built on it, the app last, then the name.
+//
+// An add-on does three kinds of thing, and implements only what it needs:
+//   · it PRICES a basket — `Adjust` answers what comes off, or that delivery is free, with a line the customer reads —
+//     and may REFUSE one it would price differently from what the checkout showed;
+//   · it ANSWERS for a product — its rating, which a product page's structured data carries (reviews) — and forgets a
+//     customer who asked to be erased;
+//   · it HEARS what happens to orders — placed, paid, sent, delivered, cancelled, refunded — and that is not this
+//     contract: those are EVENTS (OrderPlaced.osy), heard with `[On] void X(OrderPlaced e)` in the add-on's kit.
+//
+// ⚑ WHAT IS HERE ANSWERS INSIDE THE SHOP'S OWN WORK, before anything is committed — which is why it is a contract and
+//   not an event: a price, a refusal, an erasure that must not half-happen, a conversion made while the rate stands.
+//   `Adjust` runs as whoever is pricing the basket — the shopper at checkout — so what it reads, they may read.
+//
+// ⚑ AN ADD-ON THAT FAILS DOES NOT STOP THE SHOP. An `Adjust` that throws takes nothing off, a rating that throws gives
+//   none. The one exception is erasing a customer, which fails whole (`ShopExtensions.TellErased`).
+
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+/// A basket as an add-on prices it — the bag at checkout.
+public class Basket {
+  /// The bag being priced.
+  public Bag? Bag;
+  /// Who is buying — null for a guest.
+  public ShopAccount? Customer;
+  /// Who is buying, by email: the account's, and at placing the address the order is placed with. "" while nobody
+  /// has said — a guest's checkout until the order is placed.
+  public string Email = "";
+  /// ISO 4217 — the currency the bag is bought in: the shop's own, or one it SELLS in (IExchangeRates.osy). Every amount of
+  /// the basket is in it, and so must every amount an add-on takes off.
+  public string Currency = "";
+  /// How many of `Currency` one unit of the shop's own buys today — 1 in the shop's own. For an add-on whose own
+  /// figures are the shop's money (a minimum spend) to measure a basket in another.
+  public decimal PerShopUnit = 1;
+  /// What the goods cost, before anything comes off.
+  public decimal Subtotal = 0;
+  public List<BasketItem> Items = [];
+  /// ISO 3166 alpha-2 when the customer has said where it goes, else "".
+  public string Country = "";
+}

@@ -1,0 +1,156 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// An order taken on the desk — a sale on the phone, or over the counter for somebody who wants it sent. Staff put the
+/// goods in, say who it is for and how it reaches them and is paid, and place it: the same order a web checkout
+/// makes, confirmed to the customer, with a link to pay it mailed when they ask.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskNewOrder(Action onDone) {
+  live var shop = ShopSettings.FirstOrDefault();
+  Bag? bag = null;
+  List<DeskLine> lines = [];
+  string search = "";
+  List<DeskPick> found = [];
+  int quantity = 1;
+  string name = "";
+  string email = "";
+  string phone = "";
+  string street = "";
+  string postCode = "";
+  string city = "";
+  string country = "";
+  DateOnly? bornOn = null;
+  List<DeliveryChoice> ways = [];
+  DeliveryChoice? way = null;
+  List<PaymentChoice> pays = [];
+  PaymentChoice? pay = null;
+  bool sendLink = true;
+  CheckoutTotals? totals = null;
+  string problem = "";
+  Receipt? placed = null;
+
+  on mount { bag = DeskOrder.Start(); Reprice(); }
+  action Find() { found = DeskOrder.Find(search); }
+  action Add(DeskPick p) {
+    problem = "";
+    try { DeskOrder.Put(bag!, p.Variant!, quantity); quantity = 1; found = []; search = ""; Reprice(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Remove(DeskLine l) { DeskOrder.PutBack(l.Line!); Reprice(); }
+  action ChooseWay(DeliveryChoice w) { way = w; Reprice(); }
+  action ChoosePay(PaymentChoice p) { pay = p; }
+  action Reprice() {
+    lines = DeskOrder.Lines(bag!);
+    ways = DeskOrder.Deliveries(bag!, country);
+    if (way != null) { way = ways.FirstOrDefault(w => w.Id == way!.Id); }
+    pays = ProviderChoice.PaymentChoices(way != null && !way.NeedsAddress);
+    if (pay != null) { pay = pays.FirstOrDefault(p => p.Key == pay!.Key); }
+    totals = way == null ? null : DeskOrder.Quote(bag!, way.Id, country);
+  }
+  action Place() {
+    problem = "";
+    if (way == null || pay == null) { problem = "Choose how it reaches them and how they pay."; return; }
+    try {
+      placed = DeskOrder.Place(bag!, new DeskCustomer { Name = name, Email = email, Phone = phone, Street = street, PostCode = postCode,
+                                                       City = city, Country = country, BornOn = bornOn },
+                              way!.Id, pay!.Key, sendLink && pay!.LeavesTheShop);
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Close() { onDone(); }
+
+  render {
+    Dialog("New order", onDismiss: Close, subtitle: "Taken on the phone or at the counter — priced, reserved and confirmed like a web order.") {
+      if (placed != null) {
+        Stack(gap: 4) {
+          Alert($"Order {placed!.Reference} is placed and reserved — {ShopSettings.MoneyIn(placed!.Total, placed!.Currency, shop)}. The customer has the confirmation.", tone: Tone.Success);
+          if (placed!.PayUrl != "") { Text($"The payment link is in their mail: {placed!.PayUrl}", fontSize: FontSize.Label, wordBreak: WordBreak.BreakAll); }
+          Row(justify: Justify.End) { Button("Done", onPress: Close, tone: Tone.Primary); }
+        }
+      } else {
+        Stack(gap: 5) {
+          Stack(gap: 2, label: "What they buy") {
+            SectionLabel("What they buy");
+            Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+              Box(grow: 1, minW: "200px") { Field("Find a product", value: search, placeholder: "Name or SKU", onEnter: Find); }
+              Box(w: "96px") { NumberField("How many", value: quantity, min: 1); }
+              Button("Search", onPress: Find);
+            }
+            foreach (var p in found) {
+              Row(justify: Justify.Between, align: Align.Center, gap: 3, label: p.Name) {
+                Stack(gap: 0, minW: "0") {
+                  Text(p.Name);
+                  Text(p.Unlimited ? ShopSettings.Money(p.Price, shop) : $"{ShopSettings.Money(p.Price, shop)} · {p.Stock} in stock", color: Colors.TextMuted, fontSize: FontSize.Label);
+                }
+                Button("Add", onPress: () => Add(p), size: Size.Sm, disabled: !p.Unlimited && p.Stock == 0);
+              }
+            }
+            if (lines.Count == 0) { Text("Nothing yet — find what they want and add it.", color: Colors.TextMuted); }
+            foreach (var l in lines) {
+              Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 1, borderTW: 1, border: Colors.Border, label: $"Line {l.Name}") {
+                Text($"{l.Quantity} × {l.Name}");
+                Row(gap: 2, align: Align.Center) {
+                  Text(ShopSettings.Money(l.Amount, shop), color: Colors.TextMuted);
+                  Button("Remove", onPress: () => Remove(l), size: Size.Sm, tone: Tone.Ghost);
+                }
+              }
+            }
+          }
+          Stack(gap: 3, label: "Who it is for") {
+            SectionLabel("Who it is for");
+            Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(200px, 1fr))", gap: 3) {
+              Field("Name", value: name);
+              Field("Email", value: email, type: "email", hint: "The confirmation and the payment link go here.");
+              Field("Phone", value: phone, type: "tel");
+            }
+            if (lines.Any(l => l.MinimumAge > 0)) {
+              DatePicker("Date of birth (checked)", value: bornOn);
+            }
+          }
+          Stack(gap: 3, label: "Delivery and payment") {
+            SectionLabel("How it reaches them");
+            Row(gap: 2, wrap: Wrapping.Wrap, label: "Delivery") {
+              foreach (var w in ways) {
+                Button(w.Price == 0 ? w.Label : $"{w.Label} — {ShopSettings.Money(w.Price, shop)}", onPress: () => ChooseWay(w), size: Size.Sm,
+                       tone: way != null && way!.Id == w.Id ? Tone.Primary : Tone.Default);
+              }
+            }
+            // The place this way would come from does not hold it all (StockLocation.osy).
+            if (way != null && way!.Problem != "") { Alert(way!.Problem + ".", tone: Tone.Warning); }
+            SectionLabel("How they pay");
+            Row(gap: 2, wrap: Wrapping.Wrap, label: "Payment") {
+              foreach (var p in pays) {
+                Button(p.Label, onPress: () => ChoosePay(p), size: Size.Sm, tone: pay != null && pay!.Key == p.Key ? Tone.Primary : Tone.Default);
+              }
+            }
+            if (way != null && way!.NeedsAddress) {
+              Field("Street", value: street);
+              Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(140px, 1fr))", gap: 3) {
+                Field("Postcode", value: postCode);
+                Field("City", value: city);
+                Field("Country", value: country, placeholder: shop == null ? "SE" : shop.HomeCountry, onEnter: Reprice);
+              }
+            }
+            if (pay != null && pay!.LeavesTheShop) {
+              Checkbox($"Mail them a link to pay by {pay!.Label}", value: sendLink);
+            }
+          }
+          if (totals != null) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, pt: 2, borderTW: 1, border: Colors.Border, label: "Total") {
+              Text(totals!.Delivery > 0 ? $"Goods {ShopSettings.Money(totals!.Goods, shop)} · {totals!.DeliveryLabel} {ShopSettings.Money(totals!.Delivery, shop)}"
+                                        : $"Goods {ShopSettings.Money(totals!.Goods, shop)}", color: Colors.TextMuted);
+              Strong($"Total {ShopSettings.Money(totals!.Total, shop)}");
+            }
+          }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Not now", onPress: Close);
+            Button("Place the order", onPress: Place, tone: Tone.Primary, disabled: lines.Count == 0);
+          }
+        }
+      }
+    }
+  }
+}

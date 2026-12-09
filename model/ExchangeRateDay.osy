@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A day's rate as it was — kept for every day a sheet was fetched, so a payout in another currency is booked at the
+/// rate of ITS day, not today's. The desk's to read.
+[Unique(Currency, Date)]
+public entity ExchangeRateDay {
+  [Required, MaxLength(3)] string Currency;
+  DateOnly Date;
+  /// How many of `Currency` one unit of the shop's own bought that day.
+  [Precision(18, 8)] decimal PerUnit;
+  [MaxLength(80)] string Source = "";
+  security {
+    allow read, create, update when IsShopStaff;
+  }
+}

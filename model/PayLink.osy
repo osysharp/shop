@@ -1,0 +1,78 @@
+// A link that lets a customer pay an order staff placed for them.
+namespace Osysharp.Shop;
+
+public static class PayLink {
+  /// Makes a link that pays `order`, and mails it to the customer when `mail` says so. Answers the link. Only for an
+  /// order waiting for payment.
+  [Authorize(IsShopStaff)]
+  public static string Send(Order order, bool mail) {
+    if (order.Status != OrderStatus.Reserved) { throw new Exception($"{order.Reference} is {order.Status.Label}, not waiting for payment."); }
+    var contact = order.Contact.FirstOrDefault();
+    if (mail && (contact == null || !contact.Email.Contains("@"))) { throw new Exception("This order has no address to mail the link to."); }
+    var link = ShopSettings.Link($"{App.Setting<ShopSetup>().PayLinkPath}/{Pay.For(order)}");
+    var me = Session.CurrentUser;
+    new OrderEvent { Order = order, Kind = OrderEventKind.PayLinkSent, At = DateTime.UtcNow,
+                     Text = mail ? $"Mailed to {contact!.Email}" : "Made to hand over",
+                     Who = me == null ? "the shop" : $"{OrderEvent.AccountName(me!)} (staff)" };
+    if (mail) { ShopMail.Send(contact!.Email, App.Setting<ShopSetup>().Mails.PayLink(order, link), order: order); }
+    UnitOfWork.Commit();
+    return link;
+  }
+
+  /// Takes back every payment link made for `order` — it was paid, called off or lapsed. Called by the order's workflow.
+  public static void End(Order order) {
+    if (OrderEvent.Any(e => e.Order == order && e.Kind == OrderEventKind.PayLinkSent)) { Pay.RevokeAll(order); }
+  }
+
+  /// The order a payment link pays, as its page shows it.
+  [AllowAnonymous]
+  public static PayLinkView Open(Pay pay) {
+    var view = new PayLinkView();
+    var order = pay.Row;
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
+    view.Reference = order.Reference;
+    view.Currency = ExchangeRate.OrderCurrency(order);
+    view.State = order.Status == OrderStatus.Reserved ? "open" : order.PaidAt != null ? "paid" : "closed";
+    view.StatusText = order.StatusText();
+    view.Total = order.Total;
+    view.Delivery = order.Delivery;
+    view.Discount = order.Discount;
+    view.Vat = order.Vat;
+    view.PaidAlready = order.CreditUsed + order.ExchangeCredit;
+    view.ToPay = ReturnRequest.AmountDue(order);
+    view.ExchangeFor = order.ExchangeFor == null ? "" : order.ExchangeFor!.Reference;
+    view.DeliveryLabel = order.DeliveryLabel ?? order.Fulfilment.Label;
+    view.PaymentLabel = order.PaymentLabel ?? order.PaymentMethod;
+    view.LeavesTheShop = provider != null && !provider.IsManual;
+    view.Instructions = order.PayInstructions ?? "";
+    foreach (var l in order.Lines) {
+      view.Lines.Add(new PayLinkLine { Name = l.VariantLabel == null ? l.ProductName : $"{l.ProductName} — {l.VariantLabel}",
+                                       Product = l.ProductName, Variant = l.VariantLabel ?? "",
+                                       Quantity = l.Quantity, Amount = l.Price * l.Quantity });
+    }
+    return view;
+  }
+
+  /// Starts paying the order a link pays, through the provider it is paid with. Answers where to send the customer —
+  /// the provider's page, which returns them to the store's `/paid/{link}/…` page like any web payment.
+  [AllowAnonymous]
+  public static string Checkout(Pay pay) {
+    var order = pay.Row;
+    if (order.Status != OrderStatus.Reserved) {
+      throw new Exception(order.PaidAt != null ? $"Order {order.Reference} is paid already — thank you." : $"Order {order.Reference} is {order.StatusText()} and can no longer be paid.");
+    }
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
+    if (provider == null) { throw new Exception("This shop no longer takes that payment — ask the shop."); }
+    if (provider.IsManual) { throw new Exception(order.PayInstructions ?? "Pay as the shop told you."); }
+    var request = ShopPayments.RequestFor(order);
+    // A fresh key per press: each is one attempt, and a provider's page opened days after the last has expired.
+    request.IdempotencyKey = $"{order.Id}-link-{Security.RandomHex(8)}";
+    try {
+      return provider.Start(request).RedirectUrl;
+    }
+    catch (Exception ex) {
+      Log.Warning($"{provider.Label} payment for {order.Reference} (a link) could not be started: {ex.Message}");
+      throw new Exception($"{provider.Label} could not be reached just now — try again in a moment.");
+    }
+  }
+}

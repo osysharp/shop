@@ -1,0 +1,38 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Ui;
+
+/// For a business buyer in another EU country: their VAT number, checked, so the order is sold without VAT. Shows
+/// nothing in a shop that does not sell VAT-free to businesses. `onChange` re-prices the checkout.
+[Composable]
+[AllowAnonymous]
+public component CheckoutBusiness(Action onChange) {
+  bool offered = false;
+  bool open = false;
+  string number = "";
+  string company = "";
+  string problem = "";
+  on mount { offered = ShopVat.SellsToBusinesses(); }
+  action Open() { open = true; }
+  action Check() {
+    problem = "";
+    try { company = ShopVat.SetBuyerNumber(number); onChange(); }
+    catch (Exception ex) { problem = ex.Message; company = ""; }
+  }
+  render {
+    if (offered) {
+      Stack(gap: 2) {
+        if (!open && company == "") { Row() { Button("Buying for a company in another EU country?", onPress: Open, tone: Tone.Ghost, size: Size.Sm); } }
+        if (open || company != "") {
+          Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+            Box(grow: 1) { Field("Company VAT number", value: number, placeholder: "DE123456789", onEnter: Check); }
+            Button("Check", onPress: Check);
+          }
+          if (company != "") { Text($"{company} — sold without VAT; you account for it (reverse charge).", color: Colors.TextMuted); }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        }
+      }
+    }
+  }
+}

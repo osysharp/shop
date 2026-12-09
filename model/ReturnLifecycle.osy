@@ -1,0 +1,82 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public workflow ReturnLifecycle {
+  Tracks    = ReturnRequest.Status;
+  Autostart = true;
+  Initial   = Requested;
+
+  /// The parcel is in and the refund has been asked for.
+  event Received();
+  event Decline(string reason);
+  /// The carrier has booked the return parcel.
+  event ParcelBooked(string number, string trackingUrl, string code, string qrPath, string labelPath);
+  /// What the refund's money did — straight away for a payment refunded by hand, from the provider otherwise.
+  [CorrelateOn(this.Item.RefundRef == refundRef)]
+  event RefundUpdate(string refundRef, string status);
+
+  state Requested {
+    subscribe Received() as Opened;
+    subscribe Decline() as Declining;
+    subscribe ParcelBooked() as Booked;
+    on Opened() { goto Refunding; }
+    on Booked(string number, string trackingUrl, string code, string qrPath, string labelPath) {
+      this.Item.ParcelNumber = number == "" ? null : number;
+      this.Item.ParcelTrackingUrl = trackingUrl == "" ? null : trackingUrl;
+      this.Item.DropOffCode = code == "" ? null : code;
+      this.Item.QrPath = qrPath == "" ? null : qrPath;
+      this.Item.ReturnLabelPath = labelPath == "" ? null : labelPath;
+      this.Item.NoLabel = null;
+      // The label travels INSIDE the mail: a link to it would expire before some customers get to a printer.
+      List<MailFile> files = [];
+      if (labelPath != "") {
+        files.Add(new MailFile { Path = labelPath, FileName = $"return-{this.Item.Order.Reference}.pdf", ContentType = "application/pdf" });
+      }
+      this.Item.Order.MailCustomer(App.Setting<ShopSetup>().Mails.ReturnCode(this.Item), files);
+    }
+    on Declining(string reason) {
+      this.Item.Problem = reason;
+      this.Item.Order.TellCustomer($"Your return for order {this.Item.Order.Reference}",
+        $"We cannot accept this return: {reason} Reply to this mail if you think that is wrong.");
+      goto Declined;
+    }
+  }
+
+  state Refunding {
+    subscribe RefundUpdate() as Settled;
+    on Settled(string refundRef, string status) {
+      if (status == "succeeded") { goto Refunded; }
+      if (status == "failed" || status == "canceled") { this.Item.Problem = $"The refund {status} at the payment provider — the shop will look at it."; }
+    }
+  }
+
+  terminal success Refunded {
+    enter {
+      this.Item.RefundedAt = DateTime.UtcNow;
+      // What goes to store credit is written HERE, as the shop — nobody holds a write on the ledger.
+      if (this.Item.CreditAmount > 0 && this.Item.Order.Account != null) {
+        this.Item.Order.Account!.PostCredit(this.Item.CreditAmount, StoreCreditKind.Return,
+                   null, this.Item.Order, this.Item, null);
+      }
+      // …and what goes back onto the gift cards it was paid with — here too, as the shop.
+      if (this.Item.GiftCardAmount > 0) {
+        ReturnRequest.GiveGiftCardsBack(this.Item.Order, this.Item.GiftCardAmount, GiveBackCause.Returned, this.Item);
+      }
+      // A gift card refunded stops working; a file refunded stops opening.
+      this.Item.SettleNotPackedLines();
+      CreditNote.IssueForReturn(this.Item);
+      Raise(new ReturnRefunded { Return = this.Item });
+      this.Item.Problem = null;
+      this.Item.Order.TellCustomer(this.Item.SettledSubject(), this.Item.SettledText());
+    }
+  }
+  terminal cancel Declined { }
+}
+
+// ── a return through the order's link — a guest's, from the order's page ─────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.

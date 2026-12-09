@@ -85,15 +85,3 @@ public entity BagGiftCard {
     return Uses(bag, payable).Sum(u => u.Amount);
   }
 }
-
-/// One card paying at the checkout: which, how much of it this order takes, and what is left on it after.
-public class GiftCardUse {
-  public string Ending = "";
-  public decimal Amount = 0;
-  public decimal Left = 0;
-  /// A single-purpose card: `Amount` pays for goods whose VAT was paid when the card was sold, at `VatPercent`.
-  public bool SinglePurpose = false;
-  public decimal VatPercent = 0;
-}
-
-// ── a card's life ───────────────────────────────────────────────────────────────────────────────────────────────

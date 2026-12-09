@@ -1,0 +1,104 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The shop's customers — who they are and what they have bought — and one customer's orders.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskCustomers() {
+  live var shop = ShopSettings.FirstOrDefault();
+  string search = "";
+  List<CustomerRow> rows = [];
+  ShopAccount showing = null;
+  List<Order> orders = [];
+
+  on mount { Find(); }
+  action Find() { rows = ShopAccount.Customers(search); }
+  action Show(ShopAccount a) {
+    showing = a; orders = a.PlacedOrders(); dataLink = ""; problem = ""; confirming = false;
+    credit = a.Credit(); granting = false; grantAmount = 0; grantReason = "";
+  }
+  // Their store credit, and giving them some — with the reason they are mailed.
+  StoreCreditView credit = new StoreCreditView();
+  bool granting = false;
+  decimal grantAmount = 0;
+  string grantReason = "";
+  action AskGrant() { granting = true; problem = ""; }
+  action Grant() {
+    problem = "";
+    try { showing.GrantCredit(grantAmount, grantReason); credit = showing.Credit(); granting = false; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Close() { showing = null; }
+  string dataLink = "";
+  string problem = "";
+  bool confirming = false;
+  action Copy() { dataLink = showing.CustomerDataLink(); }
+  action AskErase() { confirming = true; problem = ""; }
+  action Erase() {
+    try { showing.EraseCustomer(); confirming = false; showing = null; Find(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 3) {
+      Row(gap: 2, align: Align.End) {
+        Box(grow: 1) { Field("Search by name or email", value: search, onEnter: Find); }
+        Button("Search", onPress: Find);
+      }
+      if (rows.Count == 0) { Text("No customers yet.", color: Colors.TextMuted); }
+      foreach (var c in rows) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: c.Account.Email) {
+          Stack(gap: 0, minW: "0") {
+            Text(ShopAccount.NameOf(c.Account));
+            Text($"{c.Account.Email} · {c.Orders} orders · {ShopSettings.Money(c.Spent, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          Button("Orders", onPress: () => Show(c.Account), size: Size.Sm);
+        }
+      }
+    }
+    if (showing != null) {
+      Dialog(ShopAccount.NameOf(showing), onDismiss: Close,
+             subtitle: $"{showing.Email}{(showing.City == null ? "" : " · " + showing.City)}") {
+        Stack(gap: 2) {
+          if (orders.Count == 0) { Text("No orders.", color: Colors.TextMuted); }
+          foreach (var o in orders) {
+            Row(justify: Justify.Between, gap: 3) {
+              Text($"{o.Reference} · {o.PlacedAt.ToString("d MMM yyyy")} · {o.Status.Label}");
+              Text(ShopSettings.MoneyIn(o.Total, o.Currency, shop), color: Colors.TextMuted);
+            }
+          }
+          Row(justify: Justify.Between, align: Align.Center, gap: 3, pt: 3, borderTW: 1, border: Colors.Border, label: "Store credit") {
+            Text($"Store credit: {ShopSettings.Money(credit.Balance, shop)}", fontWeight: FontWeight.Semibold);
+            if (!granting) { Button("Give store credit…", onPress: AskGrant, size: Size.Sm); }
+          }
+          foreach (var l in credit.Lines.Take(5)) {
+            Text($"{l.At.ToString("d MMM yyyy")} · {l.What} {(l.Amount > 0 ? "+" : "−")}{ShopSettings.Money(Math.Abs(l.Amount), shop)}{(l.Note == "" ? "" : " · " + l.Note)}",
+                 color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          if (granting) {
+            Stack(gap: 3) {
+              DecimalField(label: "Amount", value: grantAmount);
+              Field("Reason — they are mailed it", value: grantReason, placeholder: "Your parcel came a week late.");
+              Row(gap: 3, justify: Justify.End) {
+                Button("Give it", onPress: Grant, tone: Tone.Primary, size: Size.Sm);
+              }
+            }
+          }
+          // A customer's rights over their data, when they ask the shop rather than doing it themselves.
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End, pt: 3, wrap: Wrapping.Wrap) {
+            if (dataLink == "") { Button("Copy of their data", onPress: Copy, size: Size.Sm); }
+            else { TextLink("Open their data (JSON)", to: dataLink); }
+            if (!confirming) { Button("Erase…", onPress: AskErase, tone: Tone.Danger, size: Size.Sm); }
+            else { Button("Erase them for good", onPress: Erase, tone: Tone.Danger, size: Size.Sm); }
+          }
+        }
+      }
+    }
+  }
+}

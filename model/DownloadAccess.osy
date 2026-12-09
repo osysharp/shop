@@ -1,0 +1,37 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public workflow DownloadAccess {
+  Tracks    = Download.Status;
+  Autostart = true;
+  Initial   = Open;
+
+  /// A fetch — counted here, as the shop, so no caller can write the count.
+  event Fetched();
+  /// Staff allow it again: more times, for more days.
+  event Reopen(int more, int days);
+  /// Refunded or voided: it opens nothing any more.
+  event Close();
+
+  state Open {
+    subscribe Fetched() as Fetch;
+    subscribe Close() as Closing;
+    subscribe Reopen() as Extend;
+    on Fetch() {
+      this.Item.Count = this.Item.Count + 1;
+      this.Item.LastAt = DateTime.UtcNow;
+      if (this.Item.Count >= this.Item.Limit) { goto UsedUp; }
+    }
+    on Extend(int more, int days) { this.Item.Extend(more, days); }
+    on Closing() { DownloadLink.RevokeAll(this.Item); goto Closed; }
+  }
+  state UsedUp {
+    subscribe Reopen() as Reopening;
+    subscribe Close() as ClosingUsed;
+    on Reopening(int more, int days) { this.Item.Extend(more, days); goto Open; }
+    on ClosingUsed() { DownloadLink.RevokeAll(this.Item); goto Closed; }
+  }
+  terminal cancel Closed { }
+}

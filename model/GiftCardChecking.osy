@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public workflow GiftCardChecking {
+  Tracks    = GiftCardCheck.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  state Asked {
+    enter {
+      this.Item.Answer();
+      goto Answered;
+    }
+  }
+  terminal success Answered { }
+}

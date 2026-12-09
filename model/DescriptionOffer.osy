@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// A description on offer, as the editor shows it.
+public class DescriptionOffer {
+  public Guid Id;
+  public string Text = "";
+  public string PreparedBy = "";
+}

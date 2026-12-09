@@ -1,0 +1,19 @@
+// The shop's plain design of the site's FRAME block types (the types are the general site contract's —
+// `Osysharp.Site.Looks`): what staff place in the regions around every page — the strip across the top
+// (`Region("announcement", allow: [Announcement])`) and the footer (`Region("footer", allow: [FooterWords, FooterLink,
+// OpeningHours, Address, FooterSignUp])`, in `StoreFooter`'s `about` slot). They wear the store's theme and nothing else;
+// a look kit draws the same types in its own design. The menu is not blocks — it is `SiteMenu(…)`, a list of links the
+// desk edits as a list.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// One line across the top of every page — free delivery, a cut-off before the holidays, a new collection. Give it
+/// dates on the desk and it comes and goes by itself.
+public component ShopAnnouncement(string words, string more = "", PageLink link = "/") : Announcement {
+  render { StorePromo(words, linkLabel: more, to: link); }
+}

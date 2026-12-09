@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// A counter sale as it stands: its lines, what comes off and what pays before the customer's way — gift cards, then
+/// store credit — and what is left to pay.
+public class CounterSaleView {
+  public string Currency = "";
+  public List<CounterLine> Lines = [];
+  public CheckoutTotals Totals = new CheckoutTotals();
+  public List<BagGiftCard> GiftCards = [];
+  /// The customer who proved themselves with their code — "" for none — and what they hold.
+  public string Customer = "";
+  public decimal CreditAvailable = 0;
+  /// What the customer's store credit pays of this sale, when the clerk asks for it.
+  public decimal CreditUsed = 0;
+  public int AgeNeeded = 0;
+}

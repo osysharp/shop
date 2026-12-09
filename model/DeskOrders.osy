@@ -1,0 +1,79 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Every order, newest first: who, what, how it is paid and delivered, where it stands — and what can be done to it.
+[Composable]
+[Authorize(IsShopPacker)]
+public component DeskOrders() {
+  live var shop = ShopSettings.FirstOrDefault();
+  string stage = "all";
+  List<OrderStatus> statuses = [];
+  // An order acted on stays in view — its buttons greyed now — until a tab is chosen again, so a row does not vanish
+  // under the hand that just moved it.
+  List<Guid> kept = [];
+  // The stage on screen, read where the orders are: its newest two hundred (and any acted on since the tab was chosen).
+  // A shop with more waiting than that works the oldest first through the stage's own tab, which reads them as well.
+  live var orders = Order.Include(o => o.Lines).Include(o => o.Contact).Include(o => o.Location)
+    .Where(o => stage == "all" || statuses.Contains(o.Status) || kept.Contains(o.Id))
+    .OrderByDescending(o => o.PlacedAt).Take(200).ToList();
+  // How many are in each stage — counted over every order, so a tab's number is the shop's and not the page's.
+  live var counts = Order.GroupBy(o => o.Status).Select(g => new OrderStatusCount { Status = g.Key, Count = g.Count() }).ToList();
+  action Show(string which) {
+    stage = which;
+    statuses = OrderDesk.StatusesIn(which);
+    kept = orders.Where(o => OrderDesk.InStage(o, which)).Select(o => o.Id).ToList();
+  }
+  // An order taken on the phone or at the counter — staff's, as it is money.
+  bool staff = false;
+  bool taking = false;
+  on mount { staff = OrderDesk.IsStaffMember(); }
+  action Take() { taking = true; }
+  action Taken() { taking = false; }
+
+  render {
+    Stack(gap: 4) {
+      if (staff) { Row(justify: Justify.End) { Button("New order…", onPress: Take, tone: Tone.Primary); } }
+      if (taking) { DeskNewOrder(onDone: Taken); }
+      DeskPickups();
+      DeskLabels();
+      // Where the orders stand — each tab counts what is in it, so the day's work shows before it is opened.
+      Tabs() {
+        foreach (var t in OrderDesk.StageTabs()) {
+          Tab($"{t.Label} · {counts.Where(c => t.Key == "all" || OrderDesk.StatusesIn(t.Key).Contains(c.Status)).Sum(c => c.Count)}",
+              selected: stage == t.Key, onPress: () => Show(t.Key));
+        }
+      }
+      if (orders.Count == 0) { EmptyState("No orders yet", body: "An order appears here the moment it is placed."); }
+      foreach (var order in orders) {
+        if (OrderDesk.InStage(order, stage) || kept.Contains(order.Id)) {
+        Card(order.Reference, subtitle: $"{order.PlacedAt.ToString("d MMM, HH:mm")} · {order.StatusText()}") {
+          Stack(gap: 3) {
+            foreach (var c in order.Contact) { Text($"{c.Name} · {c.Email}", color: Colors.TextMuted); }
+            // Where it is picked, for a shop with more than one place (StockLocation.osy).
+            if (order.Location != null) { Text($"Picked at {order.Location!.Name}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+            DeskAgeLine(order);
+            foreach (var line in order.Lines) {
+              Row(justify: Justify.Between, gap: 3) {
+                Text($"{line.Quantity} × {line.ProductName}{(line.VariantLabel == null ? "" : " (" + line.VariantLabel + ")")}");
+                Text(ShopSettings.MoneyIn(line.Price * line.Quantity, order.Currency, shop), color: Colors.TextMuted);
+              }
+            }
+            Divider();
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
+              Text($"{order.PaymentLabel ?? order.PaymentMethod} · {order.DeliveryLabel ?? order.Fulfilment.Label}"
+                   + (order.Tracking == null ? "" : $" · {order.Tracking}"), color: Colors.TextMuted);
+              Strong(ShopSettings.MoneyIn(order.Total, order.Currency, shop));
+            }
+            DeskOrderActions(order, stage: stage);
+          }
+        }
+        }
+      }
+    }
+  }
+}

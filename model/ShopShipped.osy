@@ -1,0 +1,45 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// On its way — or collected: the tracking number, a button to follow the parcel, and how long it may be returned.
+[Email]
+public component ShopShipped(Order order) {
+  language => order.Language;
+  subject => order.Fulfilment == Fulfilment.Deliver
+    ? $"On its way — order {order.Reference} — {ShopSettings.TheShop().Name}"
+    : $"Collected — order {order.Reference} — {ShopSettings.TheShop().Name}";
+  placeholders {
+    customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    order.reference => order.Reference;
+    shop.name => ShopSettings.TheShop().Name;
+  }
+  render {
+    var shop = ShopSettings.TheShop();
+    var sent = order.Fulfilment == Fulfilment.Deliver;
+    ShopMailLayout(sent ? $"Order {order.Reference} is on its way" : $"Order {order.Reference} is collected") {
+      EmailHeading(sent ? "Your order is on its way" : "Your order has been collected");
+      if (sent) {
+        Region("shop-shipped", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint],
+               sample: Order.ShippedSample) {
+          EmailWords(words: "We have sent order {order.reference}.");
+        }
+      } else {
+        Region("shop-collected", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint],
+               sample: Order.CollectedSample) {
+          EmailWords(words: "Order {order.reference} has been collected. Enjoy it.");
+        }
+      }
+      if (sent && order.Tracking != null) {
+        EmailTable() { EmailRow("Tracking number", order.Tracking); }
+      }
+      if (sent && order.TrackingUrl != null) {
+        EmailButton("Follow your parcel", order.TrackingUrl);
+      }
+      ShopOrderButton(order, "See your order");
+      EmailNote($"If it is not right you may return it within {shop.ReturnDays} days — from your order's page.");
+    }
+  }
+}

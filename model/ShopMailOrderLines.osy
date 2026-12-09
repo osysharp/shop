@@ -1,0 +1,45 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// What the order holds and what it costs — its lines, what came off, the delivery and the total, the VAT in it, how
+/// gift cards and store credit paid for it. A block of the confirmation's region, handed the order from the mail: staff
+/// may move it, and the confirmation keeps it (`require:`) — it is what the customer must be told they bought.
+[Block("The order", Hint = "What was ordered, what it costs and how it was paid — every confirmation carries it.")]
+[Email]
+public component ShopMailOrderLines(Order order) {
+  render {
+    var shop = ShopSettings.TheShop();
+    EmailTable() {
+      foreach (var l in order.Lines) {
+        EmailRow($"{l.Quantity} × {l.ProductName}{(l.VariantLabel == null ? "" : " (" + l.VariantLabel + ")")}",
+                 ShopSettings.OrderMoney(l.Price * l.Quantity, order));
+      }
+      foreach (var a in order.Adjustments.Where(a => a.Amount > 0)) {
+        EmailRow(a.Label, $"−{ShopSettings.OrderMoney(a.Amount, order)}");
+      }
+      if (order.Delivery > 0) { EmailRow("Delivery", ShopSettings.OrderMoney(order.Delivery, order)); }
+      EmailTotal("Total", ShopSettings.OrderMoney(order.Total, order));
+    }
+    if (order.Vat > 0) { EmailNote(order.VatLines(shop)); }
+    // A gift card bought is a voucher: a multi-purpose one's VAT is paid when it is spent, a single-purpose one's now —
+    // written out here, each sentence whole, so a language file can translate it.
+    if (order.GiftCardsSold > 0 && order.GiftCardsSinglePurpose) {
+      EmailNote($"Gift cards ({ShopSettings.OrderMoney(order.GiftCardsSold, order)}) are single-purpose vouchers: their VAT, {ShopSettings.OrderMoney(order.GiftCardsSoldVat, order)}, is paid now, and nothing more when they are spent.");
+    } else if (order.GiftCardsSold > 0) {
+      EmailNote($"Gift cards ({ShopSettings.OrderMoney(order.GiftCardsSold, order)}) carry no VAT — it is paid on what they buy.");
+    }
+    if (order.SinglePurposeUsed > 0) {
+      EmailNote($"{ShopSettings.OrderMoney(order.SinglePurposeUsed, order)} was paid with a single-purpose gift card: its VAT, {ShopSettings.OrderMoney(order.VoucherVat, order)}, was paid when the card was bought, so none is charged on it here.");
+    }
+    if (order.CreditUsed > 0 || order.GiftCardUsed > 0) {
+      EmailTable() {
+        foreach (var g in order.GiftCards) { EmailRow($"Paid with gift card …{g.Last4}", $"−{ShopSettings.OrderMoney(g.Amount, order)}"); }
+        if (order.GiftCardUsed > 0 && order.GiftCards.Count() == 0) { EmailRow("Paid with gift card", $"−{ShopSettings.OrderMoney(order.GiftCardUsed, order)}"); }
+        if (order.CreditUsed > 0) { EmailRow("Paid with store credit", $"−{ShopSettings.OrderMoney(order.CreditUsed, order)}"); }
+        EmailTotal("To pay", ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order));
+      }
+    }
+  }
+}

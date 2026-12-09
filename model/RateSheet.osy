@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A provider's rates for one day.
+public class RateSheet {
+  /// The currency every quote is against — "EUR" for the European Central Bank.
+  public string Base = "";
+  /// The day the rates are FOR, as the source dates them — not the moment they were fetched.
+  public DateTime Date;
+  public List<RateQuote> Quotes = [];
+}

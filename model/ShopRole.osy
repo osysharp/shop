@@ -11,18 +11,3 @@ using Osysharp.Identity;
 /// there, takes returns back — at ONE location when its limit names one, and sees no money beyond the sale in front of
 /// them: no figures, no invoices, no books, no desk.
 [Role] public enum ShopRole { Staff, Authenticator, Customer, Packer, Counter }
-
-/// A packer or a counter clerk limited to ONE location — the orders they pick, pack and send, or the counter they sell
-/// at. Without one, a packer or clerk works at every location. Staff are never limited. (A shop without locations has
-/// nothing to limit.)
-[Unique(Member, Role, "They are already limited to a location for that role.")]
-public entity ShopRoleLimit {
-  [Required] Principal Member;
-  [Required] ShopRole Role;
-  [Required] StockLocation Location;
-  security {
-    allow read, create, update, delete when IsShopStaff;
-    // …and each person reads their own — what a counter clerk's page asks to know where they sell (Counter.osy).
-    allow read when IsAuthenticated where Member == user;
-  }
-}

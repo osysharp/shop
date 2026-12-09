@@ -1,0 +1,72 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// A card waits for its date (if it has one), is mailed, pays until it expires, and may be voided by staff on the way.
+/// What is left at expiry, or on a void, is written off — the shop owes it no longer.
+public workflow GiftCardLife {
+  Tracks    = GiftCard.Status;
+  Autostart = true;
+  Initial   = Waiting;
+
+  /// Staff send a card now that was to wait for its date.
+  event SendNow();
+  /// Staff void a card — sold by mistake, reported stolen. What was on it is written off. `by` names who, for the
+  /// ledger ("" for the shop itself).
+  event Void(string reason, string by);
+  /// Its own sale was refunded: it stops working, and nothing is written off — the credit note gave the money back.
+  event Refund(string reason);
+  /// Reissued in the shop's own currency: its balance is on the new card already (`GiftCard.Reissue`), so it stops
+  /// working and nothing is written off.
+  event Reissue(string reason);
+
+  state Waiting {
+    enter {
+      if (this.Item.SendAt == null || this.Item.SendAt!.Value <= DateTime.UtcNow) {
+        this.Item.Deliver();
+        goto Active;
+      }
+    }
+    subscribe SendNow() as Due {
+      Finished {
+        Within = this.Item.Wait();
+        Unfinished { this.Item.Deliver(); goto Active; }
+      }
+    }
+    subscribe Void() as VoidWaiting;
+    subscribe Refund() as RefundWaiting;
+    on Due() { this.Item.Deliver(); goto Active; }
+    on RefundWaiting(string reason) {
+      this.Item.EmptyAfterRefund(reason);
+      this.Item.SealedCode = null;
+      goto Voided;
+    }
+    on VoidWaiting(string reason, string by) {
+      this.Item.WriteOff(GiftCardEntryKind.Voided, reason, by);
+      this.Item.SealedCode = null;
+      goto Voided;
+    }
+  }
+
+  state Active {
+    subscribe Void() as Voiding {
+      Finished {
+        Within = this.Item.Left();
+        Unfinished { goto Expired; }
+      }
+    }
+    on Voiding(string reason, string by) { this.Item.WriteOff(GiftCardEntryKind.Voided, reason, by); goto Voided; }
+    subscribe Refund() as Refunding;
+    on Refunding(string reason) { this.Item.EmptyAfterRefund(reason); goto Voided; }
+    subscribe Reissue() as Reissuing;
+    on Reissuing(string reason) { goto Voided; }
+  }
+
+  terminal cancel Expired { enter { this.Item.WriteOff(GiftCardEntryKind.Expired, null, ""); } }
+  terminal cancel Voided { }
+}
+
+// ── the desk ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.

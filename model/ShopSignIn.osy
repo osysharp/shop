@@ -1,0 +1,72 @@
+// The customer's side of an account, as components a store puts on its own pages. Every colour, face and size comes
+// from the UI kit's theme tokens, so each store's theme dresses them — the store writes the page, the route and the
+// words around them, and none of the logic.
+//
+// ⚑ THE FLOWS ARE OSYSHARP.ACCOUNTS'. These are the shop's screens — in its words and its languages — over that kit's
+//   sign-in flow (`SignIn`, `SignUp`, `VerifyEmailCode`, `RequestPasswordReset`, …). A step the shop does not draw
+//   itself (an authenticator's code, setting two-step sign-in up) is the UserAccounts kit's own screen, in place.
+// ⚑ AT THE ACCOUNTS KIT'S ADDRESSES — `/login`, `/sign-up`, `/forgot-password`, `/reset-password/{token}`,
+//   `/verify-email/{token}`, `/account` — which its mail links to. A store takes each page over by name (ShopAccount.osy).
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Sign in. `then` is where to go afterwards when the visitor was not sent here from somewhere else. When the shop asks
+/// for a proven address and this one is not, the right password is followed by the code the mail just carried
+/// (`ShopAddressCodeStep`); an account with two-step sign-in is asked for its code.
+[Composable]
+public component ShopSignIn(string then = "/account") {
+  string email = "";
+  string password = "";
+  string problem = "";
+  string proving = "";
+  string challenge = "";
+  string enrolment = "";
+
+  action Submit() {
+    problem = "";
+    try { Take(SignIn(email, password)); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  /// Whatever the sign-in answered: in, the address's code next, an authenticator's code, or setting one up.
+  action Take(SignInStep step) {
+    if (step.Ticket != "") { Session.SignIn(step.Ticket, then); return; }
+    if (step.MustVerify) { proving = step.Account; return; }
+    if (step.Challenge != "") { challenge = step.Challenge; return; }
+    if (step.MustEnrol) { enrolment = step.Enrolment; return; }
+    problem = "That email and password do not match an account.";
+  }
+
+  render {
+    if (proving != "") {
+      ShopAddressCodeStep(proving, password, "Sign in", then: then,
+                          intro: $"Confirm your address first — we have mailed a code to {proving}.");
+    } else if (challenge != "") {
+      Stack(gap: 5, w: "100%", maxW: "420px") {
+        PageHead("Sign in");
+        SecondFactorCodeStep(challenge, then);
+      }
+    } else if (enrolment != "") {
+      Stack(gap: 5, w: "100%", maxW: "420px") {
+        PageHead("Sign in");
+        SecondFactorEnrolment(email, "", then, enrolment: enrolment);
+      }
+    } else {
+      Stack(gap: 5, w: "100%", maxW: "420px") {
+        PageHead("Sign in", subtitle: "Your bag, your orders and your returns, on any device.");
+        Field("Email", value: email, type: "email", onEnter: Submit);
+        Field("Password", value: password, type: "password", onEnter: Submit);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Button("Sign in", onPress: Submit, tone: Tone.Primary, size: Size.Lg);
+        Row(gap: 5, wrap: Wrapping.Wrap) {
+          TextLink("Create an account", to: "/sign-up");
+          TextLink("Forgotten your password?", to: "/forgot-password");
+        }
+      }
+    }
+  }
+}

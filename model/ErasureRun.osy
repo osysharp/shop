@@ -1,0 +1,40 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public workflow ErasureRun {
+  Tracks    = ShopErasure.Status;
+  Autostart = true;
+  Initial   = Requested;
+
+  // ⚑ THE PERSON IS ERASED IN `enter`; THE PAYMENT PROVIDER IS TOLD ON A CLOCK DUE AT ONCE. The request row is written by
+  //   the customer's own "Erase my account" (or the desk's), and an autostarted run's `enter` is part of that commit —
+  //   so everything local happens there, and the caller's next read finds the account unable to sign in. Forgetting a
+  //   saved card is a call to the provider (Stripe, over the network): in `enter` the commit would wait on it, and past
+  //   five seconds stop waiting (`workflow-first-step-waits-on-a-slow-call`). It runs after the commit,
+  //   and the erasure is recorded as done once it has.
+  event Retry();
+
+  state Requested {
+    // An autostarted `enter` cannot refuse the row (workflow/tracks#enter-cannot-refuse): a throw here would be retried
+    // later, in silence, with the customer told their account was erased. So a failure is a STATE the caller reads.
+    enter {
+      try { this.Item.Account.EraseFromShop(); }
+      catch (Exception ex) { this.Item.Problem = ex.Message; goto Failed; }
+      this.Item.Problem = "";
+    }
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      this.Item.Account.ForgetSavedMethods();
+      this.Item.ErasedAt = DateTime.UtcNow;
+      goto Erased;
+    }
+  }
+  state Failed {
+    on Retry() { goto Requested; }
+  }
+  terminal success Erased { }
+}

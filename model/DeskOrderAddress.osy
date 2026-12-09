@@ -1,0 +1,64 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// Where an order goes — and, before it goes out, a new address. The country stays: the delivery and the VAT were
+/// priced for it (see `OrderContact.AskToMove`).
+[Composable]
+[Authorize(IsShopPacker)]
+public component DeskOrderAddress(Order order) {
+  bool staff = false;
+  bool editing = false;
+  string street = "";
+  string postCode = "";
+  string city = "";
+  string problem = "";
+  on mount { staff = OrderDesk.IsStaffMember(); }
+  action Edit() {
+    var c = order.Contact.FirstOrDefault();
+    street = c == null ? "" : c.Street ?? "";
+    postCode = c == null ? "" : c.PostCode ?? "";
+    city = c == null ? "" : c.City ?? "";
+    problem = ""; editing = true;
+  }
+  action Cancel() { editing = false; }
+  action Save() {
+    problem = "";
+    var c = order.Contact.FirstOrDefault();
+    try { OrderContact.Readdress(order, street, postCode, city, c == null ? "" : c.Country ?? ""); editing = false; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 1, label: "Address") {
+      Row(justify: Justify.Between, align: Align.Center, gap: 3) {
+        SectionLabel(order.Fulfilment == Fulfilment.Collect ? "Collected by" : "Deliver to");
+        if (staff && !editing && OrderContact.CanChange(order)) { Button("Change address…", onPress: Edit, size: Size.Sm, tone: Tone.Ghost); }
+      }
+      foreach (var c in order.Contact) {
+        Text(c.Name);
+        if (!editing) {
+          if (c.Street != null) { Text(c.Street); }
+          if (c.PostCode != null || c.City != null) { Text($"{c.PostCode ?? ""} {c.City ?? ""}".Trim()); }
+        }
+        if (c.Country != null) { Text(c.Country); }
+        Text($"{c.Email}{(c.Phone == null ? "" : " · " + c.Phone)}", color: Colors.TextMuted);
+        if (c.PickupPointId != null) { Text($"Collects at {c.PickupPointText()}", fontWeight: FontWeight.Semibold); }
+      }
+      if (editing) {
+        Stack(gap: 3, pt: 2) {
+          Field("Street", value: street);
+          Row(gap: 3) {
+            Box(w: "40%") { Field("Postcode", value: postCode); }
+            Box(grow: 1) { Field("City", value: city); }
+          }
+          Text("The country stays — the delivery and its VAT were priced for it.", color: Colors.TextMuted, fontSize: FontSize.Label);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Keep the old one", onPress: Cancel);
+            Button("Save the address", onPress: Save, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

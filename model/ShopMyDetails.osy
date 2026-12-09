@@ -1,0 +1,72 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Name, phone and the address the checkout fills in.
+[Composable]
+public component ShopMyDetails() {
+  string name = "";
+  string phone = "";
+  string street = "";
+  string postCode = "";
+  string city = "";
+  string country = "";
+  string note = "";
+  // The language on the account — what another phone or computer, and the shop's mail, use. Starts as the one they
+  // are reading in when the account names none.
+  string language = Session.Language;
+  string languageNote = "";
+
+  on mount {
+    var me = ShopAccount.Mine();
+    if (me == null) { return; }
+    name = me.DisplayName; phone = me.ContactPhone ?? ""; street = me.Street ?? ""; postCode = me.PostCode ?? "";
+    city = me.City ?? ""; country = me.Country ?? "";
+    if (me.Language != null) { language = ShopAccount.SpokenLanguage(me.Language!); }
+  }
+
+  action Save() {
+    ShopAccount.SaveMyDetails(name, phone, street, postCode, city, country);
+    note = "Saved.";
+  }
+
+  // The page switches at once, and the account keeps it.
+  action ChooseLanguage(string chosen) {
+    Session.SetLanguage(chosen);
+    ShopAccount.RememberMyLanguage(chosen);
+    language = chosen;
+    languageNote = "Saved — the shop and its mail to you are in this language on every phone and computer you sign in on.";
+  }
+
+  render {
+    Stack(gap: 4, maxW: "560px") {
+      Field("Name", value: name);
+      Field("Phone", value: phone, type: "tel");
+      SectionLabel("Delivery address");
+      Field("Street", value: street);
+      Row(gap: 3) {
+        Box(w: "40%") { Field("Postcode", value: postCode); }
+        Box(grow: 1, minW: "0") { Field("City", value: city); }   // may shrink below its box's own width, or a phone's 390px pushes it past the edge
+      }
+      Field("Country", value: country);
+      Row(gap: 3, align: Align.Center) {
+        Button("Save details", onPress: Save, tone: Tone.Primary);
+        if (note != "") { Text(note, color: Colors.TextMuted); }
+      }
+      if (App.Languages.Count > 1) {
+        Stack(gap: 3, pt: 4, label: "Your language") {
+          SectionLabel("Language");
+          Text("The shop writes to you in it, and shows itself in it wherever you sign in.", color: Colors.TextMuted);
+          Row(gap: 2, wrap: Wrapping.Wrap) {
+            foreach (var l in App.Languages) {
+              Button(ShopAccount.LanguageName(l), onPress: () => ChooseLanguage(l), tone: l == language ? Tone.Primary : Tone.Default);
+            }
+          }
+          if (languageNote != "") { Text(languageNote, color: Colors.TextMuted); }
+        }
+      }
+    }
+  }
+}

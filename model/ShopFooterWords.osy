@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// A few words about the shop, under its name in the footer.
+public component ShopFooterWords(string words) : FooterWords {
+  render { Text(words, color: Colors.TextMuted, lineHeight: "1.6"); }
+}

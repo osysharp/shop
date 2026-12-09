@@ -49,8 +49,8 @@ void the_customer_chooses_a_point_near_their_address_and_the_carrier_is_booked_t
       Assert.Equal("Library Lane 4", contact.PickupPointStreet);
       Assert.Contains("we will send it to Locker at the library, Library Lane 4, 11122 Stockholm, where you collect it",
                       ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.Contains(order.Reference)).Text);
-      MarkPaid(order, ""); Workflow.Settle(order);
-      MarkSent(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
       Assert.EndsWith("@LK-11122-2", order.Tracking);                            // the carrier was handed the point
     }
   }
@@ -83,8 +83,8 @@ void a_point_chosen_for_one_delivery_does_not_follow_the_customer_to_another() {
     runas (Desk) {
       var order = Order.Single(o => o.Reference == receipt.Reference);
       Assert.Null(order.Contact.Single().PickupPointId);
-      MarkPaid(order, ""); Workflow.Settle(order);
-      MarkSent(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
       Assert.DoesNotContain("@", order.Tracking);                                // booked to the door
     }
   }

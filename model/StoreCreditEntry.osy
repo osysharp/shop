@@ -1,0 +1,42 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// One change to a customer's store credit — added, never edited.
+public entity StoreCreditEntry {
+  [Required] StoreCredit Credit;
+  /// Signed: what was added, or (negative) taken.
+  decimal Amount;
+  /// The balance once this entry was made.
+  decimal BalanceAfter;
+  [Required] StoreCreditKind Kind;
+  /// The reason staff gave, as they gave it — never a sentence the shop writes: "Return on GG-1043" is said from the
+  /// facts below when it is read (`CreditNote`), in the reader's language.
+  [MaxLength(300)] string? Note;
+  Order? Order;
+  ReturnRequest? Return;
+  /// Why it was given back, for a `GivenBack` entry.
+  GiveBackCause? Cause;
+  /// Who gave it, for a grant — staff's to read.
+  Principal? By;
+  DateTime At;
+  invariant BalanceAfter >= 0 message "Store credit cannot go below nothing.";
+  security {
+    allow read when IsAuthenticated where Credit.Account == user;
+    allow read when IsShopStaff;
+    deny read By when !IsShopStaff;
+  }
+
+  /// What a credit entry says to whoever reads it — the reason staff gave, as they gave it; else said from its facts, in
+  /// the reader's language: "Return on GG-1043", "Order GG-1044", "Cancelled — order GG-1045".
+  internal string LedgerNote() {
+    if (this.Note != null && this.Note != "") { return this.Note!; }
+    var order = this.Order == null ? "" : this.Order!.Reference;
+    if (order == "") { return ""; }
+    if (this.Kind == StoreCreditKind.GivenBack && this.Cause != null) { return StoreCredit.GiveBackWords(this.Cause.Value, order); }
+    if (this.Kind == StoreCreditKind.Return) { return $"Return on {order}"; }
+    if (this.Kind == StoreCreditKind.Spent) { return $"Order {order}"; }
+    return "";
+  }
+}

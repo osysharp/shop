@@ -1,0 +1,27 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// "You left something in your bag": what is in it, and the way back to it — in the language on the owner's account.
+[Email]
+internal component ShopBagReminder(Bag bag, string? unsubscribe = null, string resume = "") {
+  language => bag.Owner?.Language;
+  subject => $"Still thinking it over? Your bag at {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout("What you left is still in your bag.", unsubscribe) {
+      EmailHeading("You left something in your bag");
+      EmailText("It is still there, as you left it:");
+      EmailTable() {
+        foreach (var l in bag.Lines) {
+          EmailRow(l.Quantity == 1 ? BagLine.VariantName(l.Variant) : $"{l.Quantity} × {BagLine.VariantName(l.Variant)}", ShopSettings.MoneyIn(l.UnitPrice() * l.Quantity, ExchangeRate.BagCurrency(bag), shop));
+        }
+      }
+      EmailButton("Back to your bag", resume == "" ? ShopSettings.Link(App.Setting<ShopSetup>().BagPath) : resume);
+      EmailNote(resume == "" ? "This is the only reminder we send about it. Prices and stock can change until you order."
+        : "The button opens your bag on any phone or computer for the next seven days, without signing in. This is the only reminder we send about it, and prices and stock can change until you order.");
+    }
+  }
+}

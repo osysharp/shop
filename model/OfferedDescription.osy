@@ -1,0 +1,38 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// A description a writer drafted for a product, offered in the product editor until somebody takes it or discards
+/// it. One per product: a new draft replaces the last.
+[Unique(Product, "A product has one offered description at a time.")]
+public entity OfferedDescription {
+  [Required] Product Product;
+  [Required, MaxLength(4000)] string Text;
+  /// Who prepared it — the writer's name ("Description writer").
+  [Required, MaxLength(80)] string PreparedBy;
+  /// Who asked for it.
+  Principal? AskedBy;
+  [CreatedAt] DateTime? At;
+  security {
+    allow read, create, update, delete when IsShopStaff;
+  }
+
+  /// Take offer `offerId` into the editor: it is no longer on offer, and its words are answered — for the staff member
+  /// to change and save as the product's description.
+  [Authorize(IsShopStaff)]
+  public static string Adopt(Guid offerId) {
+    var o = OfferedDescription.FirstOrDefault(x => x.Id == offerId);
+    if (o == null) { throw new ValidationException("That draft is gone — somebody else took it or discarded it."); }
+    var text = o.Text;
+    o.Delete();
+    UnitOfWork.Commit();
+    return text;
+  }
+
+  /// Discard offer `offerId`.
+  [Server, Authorize(IsShopStaff)]
+  public static void Discard(Guid offerId) {
+    foreach (var o in OfferedDescription.Where(x => x.Id == offerId).ToList()) { o.Delete(); }
+    UnitOfWork.Commit();
+  }
+}

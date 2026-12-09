@@ -1,0 +1,106 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+
+/// A newsletter: its subject, the line an inbox shows beside it, and its body — Markdown staff write on the desk.
+public entity ShopCampaign {
+  [CreatedAt] DateTime? CreatedAt;
+  [Required, MaxLength(200)] string Subject;
+  /// The line an inbox shows beside the subject. Empty: the subject is used.
+  [MaxLength(200)] string? Preview;
+  Markdown Body;
+  /// Set by whatever sends it to its list — nothing in the kit does yet.
+  DateTime? SentAt;
+  [Required] ShopCampaignState State;
+  security {
+    allow read, create, update, delete when IsShopStaff;
+  }
+
+  /// ⭐ THE SEAM a mailing list builds on: the campaign rendered for ONE recipient — subject, HTML and text — through the
+  /// store's own `ShopMails`, so an overridden campaign template renders as itself. Nothing is sent.
+  ///
+  /// SECURITY-INVARIANT(email-words-cannot-inject), the campaign's half: staff wrote the whole body, so it renders through
+  /// the Markdown renderer that shows raw HTML as text and refuses a `javascript:` link, each placeholder value is escaped,
+  /// and a campaign naming a placeholder it does not fill is REFUSED here — no caller can send a reader `{subscriber.nmae}`.
+  /// Guarded by campaign.test.osy a_campaign_cannot_carry_markup_or_an_unknown_placeholder_to_a_reader.
+  public RenderedEmail MailTo(string recipientName, string? unsubscribe = null, string? language = null) {
+    var refusal = this.Refusal();
+    if (refusal != "") { throw new Exception(refusal); }
+    return App.Setting<ShopSetup>().Mails.Campaign(this, recipientName, unsubscribe, language);
+  }
+
+  /// Why a campaign may not go out as it stands — the sentence the desk shows — or "" when it may.
+  public string Refusal() {
+    if (PlaceholdersIn(this.Subject).Count > 0) {
+      return "The subject goes out exactly as written, so it cannot use {placeholders} — put them in the body.";
+    }
+    // The closed list is the TEMPLATE's own — an overridden campaign template may offer others.
+    var mail = App.Setting<ShopSetup>().Mails.Campaign(this, "");
+    // SECURITY-INVARIANT(mail-carries-only-pictures-the-sender-may-open), the newsletter's half: a picture pasted into
+    // the words is an uploaded file, and only one the writer may open can go out — otherwise a file id pasted from
+    // elsewhere would mail somebody's private file to the list. Refused here, where staff see why, before any send.
+    foreach (var image in mail.Inline.Where(i => i.Asset != null)) {
+      if (!FileAsset.Any(a => a.Id == image.Asset)) {
+        return "A picture in the newsletter is not one you can open — remove it, or upload it again yourself.";
+      }
+    }
+    return PlaceholderRefusal($"{this.Body}", mail.Placeholders);
+  }
+
+  /// Starts a campaign with a first line staff will write over.
+  [Authorize(IsShopStaff)]
+  public static Guid Start(string subject) {
+    var campaign = new ShopCampaign { Subject = subject.Trim() == "" ? "News from the shop" : subject.Trim(),
+                                      State = ShopCampaignState.Draft };
+    // The row first: its document's right to exist is the right to that row.
+    UnitOfWork.Commit();
+    campaign.Body = "Hello {subscriber.firstname},\n\nHere is what is new at {shop.name}.";
+    UnitOfWork.Commit();
+    return campaign.Id;
+  }
+
+  /// The campaign as a reader would get it, for the desk's live preview — rendered even while it names a placeholder it
+  /// does not fill (shown as written), so staff see what they are typing. Nothing is sent.
+  [Server, Authorize(IsShopStaff)]
+  public static RenderedEmail PreviewMail(Guid campaignId, string recipientName) {
+    var campaign = ShopCampaign.Single(c => c.Id == campaignId);
+    return App.Setting<ShopSetup>().Mails.Campaign(campaign, recipientName);
+  }
+
+  /// Sends the campaign to ONE address, through the shop's outbox like every other mail — a test before it goes to a
+  /// list. Answers why it was refused, or "" once it is in the outbox.
+  [Server, Authorize(IsShopStaff)]
+  public static string SendTest(Guid campaignId, string to) {
+    var address = to.Trim();
+    if (!address.Contains("@")) { return "Give the address to send the test to."; }
+    var campaign = ShopCampaign.Single(c => c.Id == campaignId);
+    var refusal = campaign.Refusal();
+    if (refusal != "") { return refusal; }
+    var account = ShopAccount.Where(a => a.Email == address).FirstOrDefault();
+    var name = account != null && account!.DisplayName.Trim() != "" ? account!.DisplayName : address.Substring(0, address.IndexOf("@"));
+    var mail = campaign.MailTo(name);
+    ShopMail.Send(address, new RenderedEmail($"[Test] {mail.Subject}", mail.Text) { Html = mail.Html, Inline = mail.Inline });
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// Staff send a newsletter to a list — every confirmed reader it has not reached yet, one mail each through the outbox.
+  /// Safe to press again: a reader it reached is not mailed twice.
+  [Authorize(IsShopStaff)]
+  public static CampaignSendReport SendToList(Guid campaignId, string listKey) {
+    var campaign = ShopCampaign.Single(c => c.Id == campaignId);
+    var refusal = campaign.Refusal();
+    if (refusal != "") { return new CampaignSendReport { Problem = refusal }; }
+    if (ListInfo.AllDeclared().All(l => l.Key != listKey)) { return new CampaignSendReport { Problem = "Choose the list to send it to." }; }
+    var result = ListCampaign.SendToList(new ShopCampaignToList { Campaign = campaign }, listKey);
+    if (result.Sent > 0 || result.AlreadySent > 0) {
+      campaign.State = ShopCampaignState.Sent;
+      if (campaign.SentAt == null) { campaign.SentAt = DateTime.UtcNow; }
+      UnitOfWork.Commit();
+    }
+    return new CampaignSendReport { Sent = result.Sent, AlreadySent = result.AlreadySent, Skipped = result.Skipped };
+  }
+}

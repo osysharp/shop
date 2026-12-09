@@ -103,8 +103,8 @@ void SetStock(Variant variant, int stock) {
 /// Takes an order through payment (by transfer) and dispatch, as the desk does. Call it as staff.
 void PayAndSend(string reference) {
   var order = Order.Single(o => o.Reference == reference);
-  MarkPaid(order, "");
+  OrderDesk.MarkPaid(order, "");
   Workflow.Settle(order);
-  MarkSent(order, "PostNord 1");
+  OrderDesk.MarkSent(order, "PostNord 1");
   Workflow.Settle(order);
 }

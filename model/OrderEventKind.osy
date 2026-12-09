@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ── what nothing else records ─────────────────────────────────────────────────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum OrderEventKind {
+  [Label("Address changed")] AddressChanged,
+  [Label("Taken on the desk")] TakenOnTheDesk,
+  /// `Text` says where it was mailed, or that it was made to hand over — the shop's to read, never the customer's.
+  [Label("Payment link sent")] PayLinkSent,
+}

@@ -1,0 +1,27 @@
+// The shop on the app's mailing lists (`Osysharp.MailingLists`): the newsletter a customer joins at the checkout or
+// from their account, a campaign sent to a list, and the one reminder about a bag left with things in it.
+//
+// ⚑ THE LIST IS THE CONSENT. The shop mails a newsletter or a reminder only to a CONFIRMED reader of the list the store
+//   names (`ShopSetup.NewsletterList`, `BagReminderList`) — double opt-in, the words they agreed to kept, one link to
+//   leave in every mail and the one-click header beside the sender. A customer is never on a list because they bought
+//   something.
+//
+// ⚑ THE STORE WIRES IT ONCE, in its own source (the shop cannot re-open another kit's tables):
+//     app.MailingLists = new MailingListSetup { Lists = [ … ], Mailer = new ShopListMailer(), Mails = new ShopListMails() };
+//     policy RunsMailingLists => IsShopStaff;
+//     policy OwnsListAddress(string email) => email == user.Email;
+
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// A list's mail, into the shop's outbox — sent through the shop's provider with the one-click unsubscribe pair,
+/// retried there, held without a provider, and kept once however often the list hands it over.
+public class ShopListMailer : ListMailer {
+  public override void Send(ListMailOut mail) {
+    if (mail.Key != "" && ShopMail.Any(m => m.SendKey == mail.Key)) { return; }
+    ShopMail.Send(mail.To, mail.Mail, mail.Unsubscribe, mail.Key == "" ? null : mail.Key);
+  }
+}

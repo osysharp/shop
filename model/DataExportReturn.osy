@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public class DataExportReturn {
+  public string Order = "";
+  public DateTime RequestedAt;
+  public string Status = "";
+  public decimal Amount = 0;
+}

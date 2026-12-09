@@ -1,0 +1,30 @@
+// A customer's rights over their data (GDPR): to have a copy of it, and to have it erased.
+//
+// ⚑ ERASURE REMOVES THE PERSON — EXCEPT WHAT THE BOOKS MUST KEEP. A customer who paid can no longer sign in and is no
+//   longer mailed, while the business keeps what its books require. GDPR's erasure right does not reach data kept to meet a legal obligation (art. 17(3)(b)), and an
+//   issued invoice must be kept AS ISSUED — the buyer's name and address on it — for the bookkeeping period. So:
+//   · an order that was INVOICED keeps its contact's name and address until that period ends (`RetainedUntil`: seven
+//     years after the end of the invoice's year); its email and phone go at once — nobody can reach them;
+//   · an order never invoiced (never paid, called off) keeps nothing of the person;
+//   · the account can no longer sign in, and no mail is sent to an erased contact;
+//   · when a retention period ends, `ShopAccount.PurgeExpiredRetention` takes the name and address too.
+//   The erasure itself is recorded (when, and for which account row), which is what an auditor asks to see.
+//
+// ⚑ IT RUNS AS A WORKFLOW, on the shop's authority: erasing the person from an order's contact, a waiting restock
+//   alert and the shop's own outbox are writes a customer may not make, and a request they may.
+
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum ErasureStatus {
+  [Label("Requested")] Requested,
+  [Label("Erased")] Erased,
+  /// Did not run: something that keeps a copy of the customer (an add-on) could not erase it. Nothing is erased, the
+  /// reason is in `Problem`, and asking again retries it.
+  [Label("Could not run")] Failed,
+}

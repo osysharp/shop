@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// One variant as the desk's Stock tab shows it — the whole shop, and each location.
+public class StockRow {
+  public Variant? Variant = null;
+  public string Name = "";
+  public int Stock = 0;
+  public int Reserved = 0;
+  /// Per location, in the desk's order: what is on its shelf and held there. Empty for a shop without locations.
+  public List<StockAtRow> At = [];
+  /// On the road between locations.
+  public int InTransit = 0;
+}

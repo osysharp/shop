@@ -17,8 +17,8 @@ void one_of_three_comes_back_and_only_that_is_refunded() {
   var reference = ThreeThings("v-part-1");
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, ""); Workflow.Settle(order);
-    MarkSent(order, ""); Workflow.Settle(order);
+    OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+    OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
     var loafer = order.Lines.Single(l => l.ProductName == "Loafer");
     var ret = ReturnRequest.RefundPart(loafer, 1, "Too small", true);
     Workflow.Settle(ret);
@@ -37,7 +37,7 @@ void a_piece_not_in_stock_after_all_is_refunded_before_sending_and_left_out_of_t
   var reference = ThreeThings("v-part-2");
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, ""); Workflow.Settle(order);
+    OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
     var chelsea = order.Lines.Single(l => l.ProductName == "Chelsea");
     var ret = ReturnRequest.RefundPart(chelsea, 1, "Not on the shelf", true);
     Workflow.Settle(ret);
@@ -57,11 +57,11 @@ void the_orders_list_is_filtered_by_stage() {
   var paid = Buy("v-stage-2", "Loafer", "39", 1);
   runas (Desk) {
     var p = Order.Single(o => o.Reference == paid);
-    MarkPaid(p, ""); Workflow.Settle(p);
+    OrderDesk.MarkPaid(p, ""); Workflow.Settle(p);
     var all = Order.ToList();
-    Assert.Equal([waiting], all.Where(o => InOrderStage(o, "waiting")).Select(o => o.Reference).ToList());
-    Assert.Equal([paid], all.Where(o => InOrderStage(o, "paid")).Select(o => o.Reference).ToList());
-    Assert.Equal(2, all.Count(o => InOrderStage(o, "all")));
-    Assert.Empty(all.Where(o => InOrderStage(o, "sent")).ToList());
+    Assert.Equal([waiting], all.Where(o => OrderDesk.InStage(o, "waiting")).Select(o => o.Reference).ToList());
+    Assert.Equal([paid], all.Where(o => OrderDesk.InStage(o, "paid")).Select(o => o.Reference).ToList());
+    Assert.Equal(2, all.Count(o => OrderDesk.InStage(o, "all")));
+    Assert.Empty(all.Where(o => OrderDesk.InStage(o, "sent")).ToList());
   }
 }

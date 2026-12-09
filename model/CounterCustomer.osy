@@ -1,0 +1,179 @@
+// The counter — a sale rung up in the shop, with the customer standing there: goods scanned or found into a sale at
+// the clerk's own counter, the customer optional (a code mailed to them brings in their store credit and their price
+// list), paid by card on the terminal, by Swish's QR code or a card reader, with a gift card, store credit or a discount
+// code — and handed over there and then, with a printed or mailed receipt. Returns come back over the same counter.
+//
+// ⚑ A COUNTER SALE IS AN ORDER. It is placed through the checkout's own path (`Bag.Place`) and priced AGAIN by the
+//   order's workflow like any customer's; its stock is taken at the counter's location; paid, it is issued an invoice
+//   and credit notes like any other, so the VAT report, the SIE file and the CSV count it with the web's. What differs
+//   is that nothing is started on a payment page, and paid is handed over (`Counter.HandOver`).
+//
+// ⚑ A CLERK IS BOUNDED TWO WAYS (`ShopRole.Counter`). They sell at ONE counter when their grant names one
+//   (`SellsAt`, SECURITY-INVARIANT(a-counter-sells-only-at-its-location)), and read only what that counter hands over
+//   (SECURITY-INVARIANT(a-counter-sees-only-its-own-counters-collections)). And they see no money beyond the sale in
+//   front of them: no desk, no figures, no invoices, no books — those stay `IsShopStaff`.
+//
+// ⚑ A CUSTOMER JOINS A SALE ONLY WITH THEIR OWN CODE (SECURITY-INVARIANT(a-customer-joins-a-counter-sale-only-by-their-code)).
+//   A clerk types the customer's email; the shop mails the account a six-letter code; the customer reads it out. Only
+//   then does the sale carry their account — their store credit to spend, their wholesale prices — and it is the
+//   order's workflow, as the shop, that puts the account on the order. A clerk cannot name an account and spend it.
+//
+// ⛔ THIS IS NOT A CERTIFIED CASH REGISTER. Swedish law (skatteförfarandelagen 39 kap. 4–10 §§, "kassaregisterlagen")
+//    requires a business selling for cash — and card and Swish ARE cash here: "kontant betalning" means paid at the
+//    sale — to use a manufacturer-declared cash register with a certified control unit, unless its cash sales are at
+//    most four price base amounts a year (236 800 kr in 2026) or they are invoiced. This counter keeps every sale as an
+//    order with an invoice number, which satisfies the bookkeeping law; it has no control unit and is not declared,
+//    and must not be sold as a cash register in Sweden above that threshold. Notes and coins are not taken at this counter;
+//    the README says the same.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// A clerk asks to bring a customer's account into a sale: the row is the question, and the shop's workflow answers it
+/// — it mails the account a code, checks what the customer reads out, and only then fills in who they are, what store
+/// credit they hold and the price list they buy on.
+// SECURITY-INVARIANT(a-customer-joins-a-counter-sale-only-by-their-code): a counter sale carries an account — its
+//   store credit to spend, its wholesale prices to read — only after the customer has read out the code the shop
+//   mailed to THAT account; everything that says so (`Account`, `Status`, the balance, the list) is written by the
+//   shop's workflow, never by the clerk, and the order's workflow is what puts the account on the order. Failure mode:
+//   a clerk types a regular's email and spends their store credit, or rings up their own purchase at a café's trade
+//   prices. Guarded by counter.test.osy a_customer_joins_a_sale_only_with_the_code_mailed_to_them.
+public entity CounterCustomer {
+  [Required] Bag Bag;
+  [Required, MaxLength(255)] string Email;
+  /// The clerk who asked — the only clerk who reads the answer.
+  [Required] Principal ServedBy;
+  CounterCustomerStatus Status;                      // no default — CounterCustomerLife owns it
+  // Written by the shop:
+  ShopAccount? Account;
+  [MaxLength(64)] string? CodeHash;
+  DateTime? CodeSentAt;
+  int Tries = 0;
+  DateTime? ConfirmedAt;
+  [MaxLength(120)] string? Name;
+  decimal CreditBalance = 0;
+  PriceList? PriceList;
+  [MaxLength(300)] string? Problem;
+  security {
+    allow create when IsShopCounter
+      where ServedBy == user && Bag.AtCounter && Bag.Owner == null && SellsAt(Bag.SoldAt) && Account == null
+            && CodeHash == null && ConfirmedAt == null && PriceList == null;
+    allow read when IsAuthenticated where ServedBy == user;
+    allow read when IsShopStaff;
+    deny read CodeHash when !IsShopStaff;
+  }
+
+  /// The shop answers a clerk's question: it finds the account by the email the clerk typed and mails it a code — as the
+  /// shop, which may read accounts. Whatever the clerk wrote of the answer is wiped first.
+  public void SendCode() {
+    this.Account = null;
+    this.ConfirmedAt = null;
+    this.CreditBalance = 0m;
+    this.PriceList = null;
+    this.Name = null;
+    this.Problem = null;
+    this.Tries = 0;
+    var email = this.Email.Trim().ToLower();
+    var account = ShopAccount.FirstOrDefault(a => a.Email == email);
+    if (account == null) { this.Problem = $"No customer account has the address {email}."; return; }
+    var code = CodeText();
+    this.CodeHash = Security.Fingerprint($"counter|{this.Id}|{code}");
+    this.CodeSentAt = DateTime.UtcNow;
+    var shop = ShopSettings.TheShop();
+    ShopMail.Send(account.Email, App.Setting<ShopSetup>().Mails.Notice($"Your code at {shop.Name}: {code}", $"Your code is {code}",
+      $"Read this code to the person at the counter of {shop.Name} to bring your account into the sale — your store credit and your prices. "
+      + "It works for fifteen minutes. If you are not at our counter now, ignore this mail: nothing happens without the code."));
+  }
+
+  /// Six letters and digits with no look-alikes — easy to read out across a counter.
+  private static string CodeText() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var hex = Security.RandomHex(12).ToLower();
+    var code = "";
+    for (var i = 0; i < 6; i = i + 1) {
+      var n = "0123456789abcdef".IndexOf(hex.Substring(i * 2, 1)) * 16 + "0123456789abcdef".IndexOf(hex.Substring(i * 2 + 1, 1));
+      code = code + alphabet.Substring(n % alphabet.Length, 1);
+    }
+    return code;
+  }
+
+  /// Whether `code` is the one mailed for `c`, and still in time. A wrong one counts against it.
+  public bool CodeFits(string code) {
+    var typed = code.Trim().ToUpper().Replace(" ", "");
+    if (this.CodeHash == null || this.CodeSentAt == null) { return false; }
+    if (this.CodeSentAt!.Value.AddMinutes(15) < DateTime.UtcNow) { this.Tries = this.Tries + 1; this.Problem = "The code has run out — ask for a new one."; return false; }
+    if (Security.Fingerprint($"counter|{this.Id}|{typed}") != this.CodeHash) { this.Tries = this.Tries + 1; this.Problem = "That is not the code we mailed."; return false; }
+    return true;
+  }
+
+  /// The customer read out the right code: who they are, what store credit they hold and the list they buy on — as the
+  /// shop, onto the question the clerk reads.
+  public void MarkConfirmed() {
+    var email = this.Email.Trim().ToLower();
+    var account = ShopAccount.First(a => a.Email == email);
+    this.Account = account;
+    this.ConfirmedAt = DateTime.UtcNow;
+    this.Name = ShopAccount.NameOf(account);
+    this.Problem = null;
+    this.CreditBalance = StoreCredit.BalanceOf(account);
+    var trade = WholesaleAccount.ForAccount(account);
+    this.PriceList = trade == null ? null : trade.PriceList;
+  }
+
+  /// The customer confirmed on `bag` for the sale being rung up — null for none.
+  public static CounterCustomer? ConfirmedFor(Osysharp.Shop.Bag bag) {
+    return CounterCustomer.Where(c => c.Bag == bag && c.Status == CounterCustomerStatus.Confirmed).OrderByDescending(c => c.ConfirmedAt).FirstOrDefault();
+  }
+
+  private CounterCustomerView View() {
+    return new CounterCustomerView {
+      Ask = this, State = this.Status == CounterCustomerStatus.Confirmed ? "confirmed" : this.Status == CounterCustomerStatus.CodeSent ? "code-sent" : "closed",
+      Name = this.Name ?? "", CreditBalance = this.CreditBalance, PriceList = this.PriceList == null ? "" : this.PriceList!.Name, Problem = this.Problem ?? "",
+    };
+  }
+
+  /// Asks the shop to mail a code to the customer whose email is `email`, to bring their account into the sale on `bag`.
+  [Authorize(IsShopCounter)]
+  public static CounterCustomerView Ask(Osysharp.Shop.Bag bag, string email) {
+    Counter.CheckBag(bag);
+    if (!email.Contains("@")) { throw new Exception("Type the email address their account is under."); }
+    foreach (var open in CounterCustomer.Where(c => c.Bag == bag && (c.Status == CounterCustomerStatus.CodeSent || c.Status == CounterCustomerStatus.Confirmed)).ToList()) {
+      CounterCustomerLife.RaiseClose(open);
+    }
+    var ask = new CounterCustomer { Bag = bag, Email = email.Trim().ToLower(), ServedBy = Session.CurrentUser! };
+    UnitOfWork.Commit();
+    // Answered by the shop's workflow by now.
+    return ask.View();
+  }
+
+  /// The code the customer read out, for the question `ask`.
+  [Authorize(IsShopCounter)]
+  public CounterCustomerView Confirm(string code) {
+    if (this.Status != CounterCustomerStatus.CodeSent) { return this.View(); }
+    CounterCustomerLife.RaiseConfirm(this, code);
+    return CounterCustomer.Single(c => c.Id == this.Id).View();
+  }
+
+  /// Takes the customer off the sale — their account, credit and prices with them.
+  [Authorize(IsShopCounter)]
+  public static void Drop(Osysharp.Shop.Bag bag) {
+    foreach (var open in CounterCustomer.Where(c => c.Bag == bag && (c.Status == CounterCustomerStatus.CodeSent || c.Status == CounterCustomerStatus.Confirmed)).ToList()) {
+      CounterCustomerLife.RaiseClose(open);
+    }
+  }
+
+  /// Called by the order's workflow, as the shop, as a counter sale is placed: the customer who proved themselves on its
+  /// bag becomes the order's account — and the question is closed, so the clerk reads their prices no longer.
+  public static void Attach(Order order) {
+    if (order.PlacedFrom == null) { return; }
+    var c = ConfirmedFor(order.PlacedFrom!);
+    if (c == null) { return; }
+    order.Account = c.Account;
+    CounterCustomerLife.RaiseClose(c);
+  }
+}

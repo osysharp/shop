@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// What charging a kept way to pay came to.
+public class SavedCharge {
+  public PaymentState State = PaymentState.NotPaid;
+  /// The provider's sentence when it did not go through.
+  public string Message = "";
+}

@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// One link in the footer — a page of the shop, or an address outside it, marked as one.
+public component ShopFooterLink(string words, PageLink link = "/") : FooterLink {
+  render {
+    Link(href: link, label: ShopBlocks.IsOutside(link) ? $"{words} (another site)" : words, color: Colors.TextSecondary) {
+      Text(words, fontSize: FontSize.Body);
+      if (ShopBlocks.IsOutside(link)) { Icon(Icons.ExternalLink, size: 14); }
+    }
+  }
+}

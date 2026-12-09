@@ -1,0 +1,32 @@
+// Osysharp.Shop.Looks — the SHOP's contract for looks, on top of the general site contract
+// (`Osysharp.Site.Looks`): the block types only a shop has — a row of its products, its shelves as tiles — and the PARTS
+// of a store a look draws: its frame around every page, its front page, a page's content column, a listing, a grid of
+// pieces, a piece's own page, and a "not here". The shape only; a LOOK kit draws each in its own design
+// (`component AtelierFrame() : ShopFrame { … }`), with exactly these parameters.
+//
+// ⚑ It ships INSIDE the shop kit, in a namespace of its own, because its types are the shop's data (a `Product`, a
+// `Category`) — a separate package would have to use the shop, and the shop's own plain design of these types (in
+// model/ShopHero.osy) would then need that package: a cycle. A store `use`s the shop and names this namespace.
+//
+// A store's pages keep what is the STORE's — the data they read, the head a search engine reads, the checkout's steps —
+// and hand the look what it draws:
+//
+//     [Layout] [AllowAnonymous] component Shop() { render { ShopFrame { Outlet(retain: 8); } } }
+//     [Route("/")] [Layout(Shop)] [AllowAnonymous] component Home() { render { FrontPage(); } }
+
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+// ── block types ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// A row of the shop's products — from one shelf, or the newest — each with its photograph and price.
+[Block("Product row")]
+public abstract component ProductRow(
+    [Label("Heading"), MaxLength(80)] string title = "New in",
+    [Label("From the shelf"), Hint("Leave it empty for the newest from every shelf.")] Category? shelf = null,
+    [Label("How many"), Range(2, 8)] int count = 4,
+    [Label("Link under it"), MaxLength(40)] string more = "See them all",
+    [Label("The link goes to")] PageLink link = "/search");

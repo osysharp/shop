@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// One currency as a rate provider quotes it: how many of `Currency` one unit of the sheet's `Base` buys.
+public class RateQuote {
+  public string Currency = "";
+  public decimal Rate = 0;
+}

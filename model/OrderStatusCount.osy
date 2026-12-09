@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// How many orders stand at one status — one row of the order desk's counts.
+public class OrderStatusCount { public OrderStatus Status; public int Count; }

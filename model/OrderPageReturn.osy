@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+/// A return on the order, as the order's page shows it.
+public class OrderPageReturn {
+  /// "3 October 2026" — when it was started.
+  public string Started = "";
+  public ReturnStatus Status;
+  public string StatusText = "";
+  /// "1 × Kiambu AA, 250 g: Too strong".
+  public List<string> Lines = [];
+  /// What came of it, once settled ("Refunded 149 kr"), or why it was declined.
+  public string Outcome = "";
+}

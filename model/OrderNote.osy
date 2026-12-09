@@ -1,0 +1,64 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ── notes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// A note about an order: staff's own (a customer asked for gift wrap, the parcel came back damaged) — or a message to
+/// the customer, which is mailed to them and shown with the order in their account.
+// SECURITY-INVARIANT(staff-notes-are-the-shops): a note is read by the shop's people only — a customer reads, on their
+//   own order, the messages that were SENT to them (`ToCustomer`) and never a note staff kept for themselves, nor who
+//   wrote it. Guarded by order-desk.test.osy a_customer_reads_the_message_sent_to_them_and_never_the_staffs_notes.
+public entity OrderNote {
+  [Required] Order Order;
+  [Required, MaxLength(2000)] string Text;
+  /// Sent to the customer (and mailed) — false: the shop's own note, which the customer never sees.
+  bool ToCustomer = false;
+  Principal? By;
+  DateTime At;
+  security {
+    allow read when IsAuthenticated where ToCustomer && Order.Account == user;
+    allow read when IsShopStaff;
+    allow read when IsShopPacker;
+    // A packer notes what they found; only staff write to the customer.
+    allow create when IsShopPacker where !ToCustomer;
+    allow create when IsShopPacker && IsShopStaff;
+    deny read By when !IsShopPacker;
+  }
+
+  /// Keeps a note on an order — the shop's own, never shown to the customer. Answers it.
+  [Authorize(IsShopPacker)]
+  public static OrderNote Leave(Osysharp.Shop.Order order, string text) {
+    var t = text.Trim();
+    if (t == "") { throw new Exception("Write the note first."); }
+    if (t.Length > 2000) { throw new Exception("A note is at most 2,000 characters."); }
+    var note = new OrderNote { Order = order, Text = t, By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return note;
+  }
+
+  /// Writes to the customer about their order: mailed in the shop's frame, and kept on the order where the customer reads
+  /// it from their account. Answers it.
+  [Authorize(IsShopStaff)]
+  public static OrderNote SendToCustomer(Osysharp.Shop.Order order, string text) {
+    var t = text.Trim();
+    if (t == "") { throw new Exception("Write the message first."); }
+    if (t.Length > 2000) { throw new Exception("A message is at most 2,000 characters."); }
+    var contact = order.Contact.FirstOrDefault();
+    if (contact == null || !contact.Email.Contains("@")) { throw new Exception("This order has no address to write to."); }
+    var note = new OrderNote { Order = order, Text = t, ToCustomer = true, By = Session.CurrentUser, At = DateTime.UtcNow };
+    ShopMail.Send(contact.Email, App.Setting<ShopSetup>().Mails.OrderMessage(order, t), order: order);
+    UnitOfWork.Commit();
+    return note;
+  }
+
+  /// The messages the shop sent the signed-in customer about one of their orders, oldest first.
+  public static List<OrderNote> Conversation(Osysharp.Shop.Order order) {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    return OrderNote.Where(n => n.Order == order && n.ToCustomer && n.Order.Account == me).OrderBy(n => n.At).ToList();
+  }
+}

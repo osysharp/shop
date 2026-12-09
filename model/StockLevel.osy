@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// What one location holds of one variant — on the shelf (`Stock`) and held for orders not paid yet (`Reserved`). The
+/// default location has none of these: its share is the variant's total less every other location's.
+[Unique(Location, Variant)]
+public entity StockLevel {
+  [Required] StockLocation Location;
+  [Required] Variant Variant;
+  [Min(0, "A location cannot hold less than nothing.")] int Stock = 0;
+  [Min(0, "A location cannot hold less than nothing.")] int Reserved = 0;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+}

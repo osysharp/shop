@@ -35,7 +35,7 @@ string MajaBuysTheGuide(string visitId) {
     }
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
     }
     return reference;
@@ -158,7 +158,7 @@ void a_download_opens_for_its_buyer_only_and_only_so_many_times() {
   // A refund closes it — and the link with it.
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    RefundOrder(order, "Wrong edition", false);
+    OrderDesk.Refund(order, "Wrong edition", false);
     Workflow.Settle(order);
     Assert.Equal(DownloadStatus.Closed, Download.Single().Status);
   }
@@ -197,14 +197,14 @@ void a_bag_of_goods_and_a_file_ships_the_goods_and_charges_delivery_for_them_alo
       var order = Order.Single(o => o.Reference == reference);
       Assert.Equal(Fulfilment.Deliver, order.Fulfilment);
       Assert.Equal(59m, order.Total);                                  // 20 + 30 + 9
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
       // Paid: the file is ready now; the parcel still has to go.
       Assert.Equal(OrderStatus.Paid, order.Status);
       Assert.Equal(DownloadStatus.Open, Download.Single().Status);
       Assert.Equal(1, order.PackingList().Count);
       Assert.Equal("Printed", order.PackingList().Single().Variant);
-      MarkSent(order, "PostNord 1");
+      OrderDesk.MarkSent(order, "PostNord 1");
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Fulfilled, order.Status);
     }

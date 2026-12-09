@@ -1,0 +1,56 @@
+// What the shop can learn from itself: what sells, what people look at, and what sits. No personal data — a view is a
+// count per product per day, never a person.
+
+namespace Osysharp.Shop;
+
+/// How many times a product's page was opened on one day.
+///
+/// ⚑ A COUNT, NOT A LOG. One row per product per day, raised in place, so a busy page costs one small row a day rather
+///   than one per visit, and nothing here can say who looked. Two first views racing may each start a row for the day;
+///   the statistics sum them, so nothing is lost and nothing needs a lock.
+public entity ProductDayViews {
+  [Required] Product Product;
+  DateTime Day;
+  int Count;
+  security {
+    allow create, update when IsAnonymous || IsAuthenticated;   // a visitor's page open counts itself — nothing more
+    // …and only through the count: no visitor makes a row or sets a count themselves.
+    // SECURITY-INVARIANT(a-shops-view-count-is-the-kits-alone).
+    deny create, update except via ViewedProduct;
+    allow read, delete when IsShopStaff;
+    // `ViewedProduct` finds today's row past a visitor's read, so one row a day holds the count.
+    allow read via ViewedProduct;
+  }
+
+  /// Counts one opening of a product's page. The product page calls it; it answers nothing and never fails the page.
+  [Server, AllowAnonymous]
+  public static void ViewedProduct(Osysharp.Shop.Product product) {
+    var today = DateTime.UtcNow.Date;
+    var raised = ProductDayViews.Where(v => v.Product == product && v.Day == today).Update(v => { v.Count = v.Count + 1; });
+    if (raised == 0) {
+      new ProductDayViews { Product = product, Day = today, Count = 1 };
+      UnitOfWork.Commit();
+    }
+  }
+
+  internal static List<ProductFigures> FiguresSince(DateTime since) {
+    var lines = OrderLine.Where(l => l.Order.PaidAt != null && l.Order.PlacedAt >= since).Include(l => l.Variant.Product).Include(l => l.Order).ToList();
+    var views = ProductDayViews.Where(v => v.Day >= since.Date).Include(v => v.Product).ToList();
+    var byProduct = new Dictionary<Guid, ProductFigures>();
+    foreach (var l in lines) {
+      var p = l.Variant.Product;
+      if (!byProduct.ContainsKey(p.Id)) { byProduct[p.Id] = new ProductFigures { Product = p }; }
+      byProduct[p.Id].Units = byProduct[p.Id].Units + l.Quantity;
+      byProduct[p.Id].Revenue = byProduct[p.Id].Revenue + Osysharp.Shop.Product.InShopMoney(l.Price * l.Quantity, l.Order);
+    }
+    foreach (var v in views) {
+      if (!byProduct.ContainsKey(v.Product.Id)) { byProduct[v.Product.Id] = new ProductFigures { Product = v.Product }; }
+      byProduct[v.Product.Id].Views = byProduct[v.Product.Id].Views + v.Count;
+    }
+    var all = byProduct.Values.ToList();
+    foreach (var f in all) {
+      f.Conversion = f.Views == 0 ? 0 : Math.Round(100m * f.Units / f.Views, 1);
+    }
+    return all;
+  }
+}

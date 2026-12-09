@@ -1,0 +1,211 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// One product: its words, its price and where it stands; its sizes and their stock; its photographs.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskProductEditor(Product product) {
+  live var categories = Category.OrderBy(c => c.Name).Take(500).ToList();
+  live var variants = Variant.Where(v => v.Product == product).OrderBy(v => v.Rank).ToList();
+  live var images = ProductImage.Where(i => i.Product == product).OrderBy(i => i.Rank).ToList();
+  string name = product.Name;
+  string slug = product.Slug;
+  string brand = product.Brand ?? "";
+  string summary = product.Summary ?? "";
+  string description = product.Description ?? "";
+  decimal price = product.Price;
+  ProductStatus status = product.Status;
+  VatClass vat = product.Vat;
+  bool giftCard = product.IsGiftCard;
+  Category category = product.Category;
+  string hsCode = product.HsCode ?? "";
+  string customsName = product.CustomsDescription ?? "";
+  string origin = product.OriginCountry ?? "";
+  string size = "";
+  string colour = "";
+  int stock = 1;
+  int weight = 0;
+  string note = "";
+  bool failed = false;
+  Variant? detailing = null;
+  string vSku = "";
+  string vBarcode = "";
+  string vCost = "";
+  string vProblem = "";
+  // Its own price in each currency the shop sells in — "" is none: converted and rounded.
+  live var soldIn = ExchangeRate.Where(r => r.Sold).OrderBy(r => r.Currency).Take(200).ToList();
+  live var listed = VariantPrice.Where(p => p.Variant.Product == product).ToList();
+  List<string> vPrices = [];
+
+  action Detail(Variant v) {
+    detailing = v; vSku = v.Sku ?? ""; vBarcode = v.Barcode ?? ""; vCost = v.CostPrice == null ? "" : v.CostPrice!.Value.ToString("0.00"); vProblem = "";
+    vPrices = soldIn.Select(r => listed.Where(p => p.Variant.Id == v.Id && p.Currency == r.Currency).Select(p => p.Price.ToString("0.00")).FirstOrDefault() ?? "").ToList();
+  }
+  action CloseDetail() { detailing = null; }
+  action SaveDetail() {
+    try {
+      detailing!.SetDetails(vSku, vBarcode, vCost);
+      for (var i = 0; i < soldIn.Count; i = i + 1) { detailing!.SetPrice(soldIn[i].Currency, vPrices[i]); }
+      detailing = null;
+    }
+    catch (Exception ex) { vProblem = ex.Message; }
+  }
+  action Save() {
+    try {
+      product.Revise(name, brand, summary, description, price, status, category);
+      product.SetSlug(slug);
+      product.SetVat(vat);
+      product.SetGiftCard(giftCard);
+      product.SetCustoms(hsCode, customsName, origin);
+      failed = false; note = "Saved.";
+    }
+    catch (Exception ex) { failed = true; note = ex.Message; }
+  }
+  action AddSize() {
+    try { product.NewVariant(size, colour, stock, weight); size = ""; colour = ""; stock = 1; failed = false; note = ""; }
+    catch (Exception ex) { failed = true; note = ex.Message; }
+  }
+  action AddPhoto(UploadedFile f) { product.AttachPhoto(f.Path, ""); }
+  // A description drafted by the app's writer (IProductWriter.osy), when it has one and it is on: offered here, taken
+  // into the field to change and save, or discarded — never saved onto the product by itself.
+  bool writerOn = false;
+  DescriptionOffer? offer = null;
+  bool drafting = false;
+  string draftProblem = "";
+  on mount { writerOn = ProductWriterState.IsOn(); offer = product.OfferedDescriptionOf(); }
+  action Draft() {
+    drafting = true; draftProblem = "";
+    try {
+      var d = product.DraftDescription();
+      if (d.Offer != null) { offer = d.Offer; } else { draftProblem = d.Problem; }
+    }
+    catch (Exception ex) { draftProblem = ex.Message; }
+    drafting = false;
+  }
+  action UseOffer() {
+    try { description = OfferedDescription.Adopt(offer!.Id); offer = null; failed = false; note = "Put in the description — save the product to keep it."; }
+    catch (Exception ex) { offer = null; draftProblem = ex.Message; }
+  }
+  action DiscardOffer() { OfferedDescription.Discard(offer!.Id); offer = null; }
+  action Earlier(ProductImage i) { i.Move(-1); }
+  action Later(ProductImage i) { i.Move(1); }
+  action Remove(ProductImage i) { i.Detach(); }
+
+  render {
+    Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(320px, 1fr))", gap: 8) {
+      Stack(gap: 4) {
+        SectionLabel("The product");
+        Field("Name", value: name);
+        Field("Web address", value: slug, hint: "Change it and the old address is sent on to the new one.");
+        Field("Brand", value: brand);
+        Dropdown("Category", value: category, options: categories, placeholder: "None") { c => Text(c.Name); }
+        DecimalField("Price", value: price);
+        Dropdown("VAT", value: vat);
+        Checkbox("A gift card — each size is an amount, sold without VAT", value: giftCard);
+        Dropdown("Status", value: status);
+        Field("Summary", value: summary, hint: "One line, shown on the product's card.");
+        TextAreaField("Description", value: description, rows: 6);
+        if (writerOn) {
+          Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+            Button(drafting ? "Drafting a description…" : "Draft a description", onPress: Draft, size: Size.Sm,
+                   tone: Tone.Ghost, disabled: drafting);
+            if (draftProblem != "") { Text(draftProblem, fontSize: FontSize.Caption, color: Colors.Danger, minW: "0"); }
+          }
+        }
+        if (offer != null) {
+          Stack(gap: 2, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md, label: "Offered description") {
+            Text("Prepared by " + offer!.PreparedBy, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold);
+            foreach (var para in offer!.Text.Split("\n\n").Where(x => x.Trim() != "").ToList()) { Text(para.Trim()); }
+            Text("Read it before you use it — nothing changes until you save the product.", fontSize: FontSize.Caption,
+                 color: Colors.TextMuted);
+            Row(gap: 2) {
+              Button("Use it", onPress: UseOffer, size: Size.Sm, tone: Tone.Primary);
+              Button("Discard", onPress: DiscardOffer, size: Size.Sm);
+            }
+          }
+        }
+        // Only needed for a parcel leaving the EU — the carrier declares it with the booking.
+        SectionLabel("For customs, outside the EU");
+        Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(140px, 1fr))", gap: 3) {
+          Field("Tariff number (HS)", value: hsCode, placeholder: "640399");
+          Field("What customs calls it", value: customsName, placeholder: "Leather shoes");
+          Field("Made in", value: origin, placeholder: "IT");
+        }
+        if (note != "") { Alert(note, tone: failed ? Tone.Danger : Tone.Success); }
+        Row() { Button("Save product", onPress: Save, tone: Tone.Primary); }
+      }
+      Stack(gap: 6) {
+        Stack(gap: 2) {
+          SectionLabel("Sizes and stock");
+          if (variants.Count == 0) { Text("No sizes yet — add one before listing it.", color: Colors.TextMuted); }
+          foreach (var v in variants) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 1, borderTW: 1, border: Colors.Border) {
+              Stack(gap: 0, minW: "0") {
+                Text(v.Label() == "" ? "One size" : v.Label());
+                Text(string.Join(" · ", new List<string> { v.Sku ?? "", v.Barcode ?? "", v.CostPrice == null ? "" : "cost " + ShopSettings.Money(v.CostPrice!.Value, null) }
+                       .Where(x => x != "").ToList()), color: Colors.TextMuted, fontSize: FontSize.Label);
+              }
+              Row(gap: 2, align: Align.Center) {
+                Text(v.IsDownload || v.Unlimited ? "Never runs out" : v.WeightGrams > 0 ? $"{v.Stock} in stock · {v.WeightGrams} g" : $"{v.Stock} in stock",
+                     color: Colors.TextMuted);
+                Button("Details", onPress: () => Detail(v), size: Size.Sm);
+              }
+            }
+            if (!giftCard) { DeskDownloadFile(v); }
+          }
+          Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap, pt: 2) {
+            Box(w: "90px") { Field("Size", value: size); }
+            Box(w: "120px") { Field("Colour", value: colour); }
+            Box(w: "90px") { NumberField("Stock", value: stock, min: 0); }
+            Box(w: "110px") { NumberField("Weight (g)", value: weight, min: 0); }
+            Button("Add size", onPress: AddSize);
+          }
+        }
+        Stack(gap: 2) {
+          SectionLabel("Photographs");
+          Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(120px, 1fr))", gap: 3) {
+            foreach (var i in images) {
+              Stack(gap: 1) {
+                Image(src: File.Url(i.Path), alt: i.Alt ?? product.Name, aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
+                Row(gap: 1, justify: Justify.Between) {
+                  Button("←", onPress: () => Earlier(i), size: Size.Sm);
+                  Button("Remove", onPress: () => Remove(i), size: Size.Sm);
+                  Button("→", onPress: () => Later(i), size: Size.Sm);
+                }
+              }
+            }
+          }
+          Upload(accept: "image/*", onUploaded: AddPhoto) {
+            Text("Add a photograph…", px: 4, py: 2, borderW: 1, border: Colors.Border, rounded: Radius.Md, color: Colors.Primary);
+          }
+        }
+      }
+    }
+    if (detailing != null) {
+      Dialog(detailing!.Label() == "" ? "One size" : detailing!.Label(), onDismiss: CloseDetail,
+             subtitle: "The cost is the desk's alone — it gives the figures their margin.") {
+        Stack(gap: 4) {
+          Field("SKU", value: vSku);
+          Field("Barcode (EAN / UPC)", value: vBarcode, hint: "The number under the bars — 8, 12 or 13 digits.");
+          Field("Cost price, without VAT", value: vCost, hint: "Empty: no cost recorded.");
+          foreach (var at in Enumerable.Range(0, soldIn.Count)) {
+            var r = soldIn[at];
+            Field($"Price in {r.Currency}", value: vPrices[at],
+                  placeholder: $"{ExchangeRate.NicePrice((detailing!.Price ?? product.Price) * r.PerUnit, r.Rounding):0.00}",
+                  hint: "Empty: its price converted at the day's rate and rounded.");
+          }
+          if (vProblem != "") { Alert(vProblem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: CloseDetail);
+            Button("Save", onPress: SaveDetail, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

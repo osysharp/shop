@@ -1,0 +1,20 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// Back in stock, for somebody who asked to be told — in the language of their account when they have one
+/// (`StockAlert.SendWhenBack` renders it once per language).
+[Email]
+internal component ShopBackInStock(Variant variant) {
+  subject => $"{BagLine.VariantName(variant)} is back at {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"{BagLine.VariantName(variant)} is back — {ShopSettings.Money(variant.PriceOf(), shop)}") {
+      EmailHeading($"{BagLine.VariantName(variant)} is back");
+      EmailText($"You asked us to tell you: {BagLine.VariantName(variant)} is back in stock at {shop.Name}, for {ShopSettings.Money(variant.PriceOf(), shop)}.");
+      EmailButton("Order it now", ShopSettings.Link($"/product/{variant.Product.Slug}"));
+      EmailNote("There may not be many — it goes to whoever orders first.");
+    }
+  }
+}

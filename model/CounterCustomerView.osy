@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// What the clerk sees of a customer being brought in.
+public class CounterCustomerView {
+  public CounterCustomer? Ask;
+  /// "code-sent", "confirmed", "closed" (with `Problem`).
+  public string State = "";
+  public string Name = "";
+  public decimal CreditBalance = 0;
+  public string PriceList = "";
+  public string Problem = "";
+}

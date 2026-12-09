@@ -77,4 +77,58 @@ public static class ShopPayments {
   internal static string RefundStatus(RefundState state) {
     return state == RefundState.Succeeded ? "succeeded" : state == RefundState.Failed ? "failed" : "pending";
   }
+
+  /// The payment request for a placed order, from what the order recorded — its lines at the prices and VAT they were
+  /// sold at, delivery and any discount shared over the VAT rates as the order's VAT was (`Bag.Share`, the same parts
+  /// `Bag.Place` made). The lines add up to the total.
+  public static PaymentRequest RequestFor(Order order) {
+    var shop = ShopSettings.TheShop();
+    var contact = order.Contact.FirstOrDefault();
+    List<PaymentLine> lines = [];
+    List<decimal> rates = [];
+    List<decimal> goods = [];
+    foreach (var l in order.Lines) {
+      lines.Add(new PaymentLine { Name = l.VariantLabel == null ? l.ProductName : $"{l.ProductName} — {l.VariantLabel}",
+                                  Quantity = l.Quantity, UnitPrice = ShopPayments.MinorUnits(l.Price), TaxRate = (long)Math.Round(l.VatPercent * 100m) });
+      var at = rates.IndexOf(l.VatPercent);
+      if (at < 0) { rates.Add(l.VatPercent); goods.Add(l.Price * l.Quantity); }
+      else { goods[at] = goods[at] + l.Price * l.Quantity; }
+    }
+    var offLabel = string.Join(", ", order.Adjustments.ToList().Where(a => a.Amount > 0).Select(a => a.Label));
+    if (order.ReverseCharge || order.Exported) {
+      if (order.Delivery > 0) { lines.Add(new PaymentLine { Name = order.DeliveryLabel ?? "Delivery", UnitPrice = ShopPayments.MinorUnits(order.Delivery) }); }
+      if (order.Discount > 0) { lines.Add(new PaymentLine { Name = offLabel, UnitPrice = -ShopPayments.MinorUnits(order.Discount) }); }
+    } else {
+      var deliveryShares = Bag.Share(order.Delivery, goods);
+      var discountShares = Bag.Share(order.Discount, goods);
+      var many = rates.Count > 1;
+      for (var i = 0; i < rates.Count; i = i + 1) {
+        var tax = (long)Math.Round(rates[i] * 100m);
+        if (deliveryShares[i] > 0) {
+          var name = order.DeliveryLabel ?? "Delivery";
+          lines.Add(new PaymentLine { Name = many ? $"{name} ({rates[i]:0.##} %)" : name, UnitPrice = ShopPayments.MinorUnits(deliveryShares[i]), TaxRate = tax });
+        }
+        if (discountShares[i] > 0) {
+          lines.Add(new PaymentLine { Name = many ? $"{offLabel} ({rates[i]:0.##} %)" : offLabel, UnitPrice = -ShopPayments.MinorUnits(discountShares[i]), TaxRate = tax });
+        }
+      }
+    }
+    // What is already paid another way — store credit, goods sent back in exchange — goes as one line without VAT of its
+    // own, so the lines add up to what is asked.
+    if (order.CreditUsed > 0) { lines.Add(new PaymentLine { Name = "Store credit", UnitPrice = -ShopPayments.MinorUnits(order.CreditUsed) }); }
+    if (order.ExchangeCredit > 0) { lines.Add(new PaymentLine { Name = "Goods sent back in exchange", UnitPrice = -ShopPayments.MinorUnits(order.ExchangeCredit) }); }
+    // Whose country the payment is for: where it is delivered (or, with nothing to ship, the buyer's) — none for a collection.
+    var vatCountry = order.Fulfilment == Fulfilment.Collect || contact == null || contact.Country == null ? null : StockLocation.CountryCode(contact.Country!);
+    // The customer's link to the order: the provider's page sends them back to it, never to a bare reference.
+    var link = $"{OrderLink.For(order)}";
+    return new PaymentRequest {
+      Reference = order.Reference, Currency = ExchangeRate.OrderCurrency(order), Amount = ShopPayments.MinorUnits(ReturnRequest.AmountDue(order)), Lines = lines,
+      CustomerEmail = contact == null ? null : contact.Email, Description = $"{shop.Name} — order {order.Reference}",
+      Country = vatCountry,
+      ReturnUrl = $"{App.BaseUrl}/paid/{link}/{order.PaymentMethod}-{{token}}",
+      CancelUrl = $"{App.BaseUrl}/paid/{link}/cancelled",
+      EventsUrl = $"{App.BaseUrl}/api/rest/v1/payments/{order.PaymentMethod}/events",   // where `Payments` (ShopSetup.osy) is served
+      IdempotencyKey = order.Id.ToString(),
+    };
+  }
 }

@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// An order's VAT at one rate, as the shop prices it.
+public class PricedVat {
+  public decimal Percent = 0;
+  public decimal Gross = 0;
+  public decimal Vat = 0;
+  public string? Country = null;
+}

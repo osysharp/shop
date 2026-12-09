@@ -1,0 +1,42 @@
+// The customer's account pages: the panel, their details, newsletters, their data and how they sign in.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The signed-in customer's account: orders and returns, store credit, their details, and their sign-in.
+[Composable]
+public component ShopAccountPanel() {
+  var me = Session.CurrentUser;
+  string tab = "orders";
+
+  action Show(string which) { tab = which; }
+  action SignOut() { Session.SignOut(); }
+
+  render {
+    Stack(gap: 6, w: "100%", maxW: "960px") {
+      Row(justify: Justify.Between, align: Align.End, gap: 4, wrap: Wrapping.Wrap) {
+        PageHead("Your account", subtitle: me == null ? "" : me.Email);
+        Button("Sign out", onPress: SignOut);
+      }
+      Tabs() {
+        Tab("Orders", selected: tab == "orders", onPress: () => Show("orders"));
+        Tab("Store credit", selected: tab == "credit", onPress: () => Show("credit"));
+        Tab("Downloads", selected: tab == "downloads", onPress: () => Show("downloads"));
+        Tab("Gift cards", selected: tab == "gift-cards", onPress: () => Show("gift-cards"));
+        Tab("Details", selected: tab == "details", onPress: () => Show("details"));
+        Tab("Sign-in", selected: tab == "sign-in", onPress: () => Show("sign-in"));
+        Tab("Your data", selected: tab == "data", onPress: () => Show("data"));
+      }
+      if (tab == "orders") { ShopOrderHistory(); }
+      if (tab == "credit") { ShopMyStoreCredit(); }
+      if (tab == "downloads") { ShopMyDownloads(); }
+      if (tab == "gift-cards") { ShopMyGiftCards(); }
+      if (tab == "details") { ShopMyDetails(); }
+      if (tab == "sign-in") { ShopMySignIn(); }
+      if (tab == "data") { ShopMyData(); }
+    }
+  }
+}

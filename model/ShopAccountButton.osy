@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The account's way in, for a store's header beside the bag (`slot actions { ShopAccountButton(); }`): a person
+/// glyph that opens the account — or the sign-in, when nobody is signed in.
+[Composable]
+[AllowAnonymous]
+public component ShopAccountButton() {
+  var me = Session.CurrentUser;
+  action Open() { Navigation.Go("/account"); }
+  render {
+    IconButton(me == null ? "Sign in" : "Your account", onPress: Open) { Icon(Icons.User); }
+  }
+}

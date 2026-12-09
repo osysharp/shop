@@ -1,0 +1,29 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// Up to four photographs side by side under a heading — a room, a season, a finished piece of work. Only the ones staff
+/// gave are drawn, each the same height; two to a row on a phone.
+public component ShopPhotoGallery(string title = "", Picture first = "", Picture second = "", Picture third = "", Picture fourth = "") : PhotoGallery {
+  render {
+    var wide = Layout.AtLeast(Tablet);
+    var given = (first != "" ? 1 : 0) + (second != "" ? 1 : 0) + (third != "" ? 1 : 0) + (fourth != "" ? 1 : 0);
+    var across = wide ? (given == 0 ? 1 : given) : (given > 1 ? 2 : 1);
+    Stack(gap: 5, px: wide ? 12 : 5, py: wide ? 12 : 8, bg: Colors.Bg, color: Colors.OnBg, label: "Gallery: " + title) {
+      if (title != "") {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.05");
+      }
+      Box(display: Display.Grid, cols: $"repeat({across}, minmax(0, 1fr))", gap: wide ? 4 : 2) {
+        if (first != "") { ShopGalleryPhoto(first, title); }
+        if (second != "") { ShopGalleryPhoto(second, title); }
+        if (third != "") { ShopGalleryPhoto(third, title); }
+        if (fourth != "") { ShopGalleryPhoto(fourth, title); }
+      }
+    }
+  }
+}

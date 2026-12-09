@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// A thing the shop sells. Customers buy one of its `Variants`; its `Images` are shown in `Rank` order, the first as
+/// the cover.
+/// Which VAT rate a product's price includes — the rates themselves are the shop's (`ShopSettings`).
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum VatClass {
+  [Label("Standard rate")] Standard,
+  [Label("Reduced rate")] Reduced,
+  [Label("Lower rate")] Lower,
+  [Label("No VAT")] Exempt,
+}

@@ -1,0 +1,45 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public workflow ShopMailDelivery {
+  Tracks    = ShopMail.Status;
+  Autostart = true;
+  Initial   = Queued;
+
+  // ⚑ THE SEND IS A CLOCK DUE AT ONCE, NOT THE `enter`. A mail row is written inside somebody's commit — a checkout,
+  //   a return, the order's own step — and an autostarted run's `enter` is part of that commit: it would wait on the
+  //   provider, and past five seconds the commit stops waiting and the caller reads its rows before the step
+  //   (`workflow-first-step-waits-on-a-slow-call`). So `enter` decides only what it can decide here — is there a
+  //   provider at all — and the send runs when the clock fires, after the commit.
+  state Queued {
+    enter {
+      var shop = ShopSettings.TheShop();
+      if (!Security.IsSecretSet("ResendApiKey") || shop.MailFrom == null) {
+        this.Item.Problem = "No mail provider is set up — set the ResendApiKey secret and the shop's MailFrom.";
+        goto Held;
+      }
+    }
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      var shop = ShopSettings.TheShop();
+      // Keyed on the row: a retried delivery sends ONE mail, not two. A throw here leaves the mail Queued, and the
+      // delivery is retried later — which is what a provider that is briefly down should get.
+      this.Item.ProviderId = new ResendMailer { ApiKey = Secret.ResendApiKey, From = shop.MailFrom }.Send(
+        new EmailMessage {
+          To = [this.Item.To], Subject = this.Item.Subject, Text = this.Item.Text, Html = this.Item.Html,
+          ReplyTo = shop.ContactEmail == null ? [] : [shop.ContactEmail],
+          Attachments = this.Item.InlineAttachments(),
+          Headers = this.Item.ListUnsubscribe == null ? new Dictionary<string, string>() : EmailMessage.ListUnsubscribeHeaders(this.Item.ListUnsubscribe!),
+        },
+        "shopmail-" + this.Item.Id.ToString());
+      this.Item.SentAt = DateTime.UtcNow;
+      goto Sent;
+    }
+  }
+
+  terminal success Sent { }
+  terminal cancel Held { }
+}

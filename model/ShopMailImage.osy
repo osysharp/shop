@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// A picture a mail carries inside itself: the HTML shows it as `cid:ContentId`, and it is attached from the app's own
+/// file at `Path` when the mail is sent — so it shows where a client blocks remote pictures.
+public entity ShopMailImage {
+  [Required] ShopMail Mail;
+  [Required, MaxLength(127)] string ContentId;
+  /// The file in the app's own store — none for an uploaded picture, which is `Asset`.
+  [MaxLength(300)] string? Path;
+  /// The uploaded picture (pasted into a newsletter), when it is one.
+  FileAsset? Asset;
+  [Required, MaxLength(200)] string FileName;
+  [Required, MaxLength(80)] string ContentType;
+  /// Sent as a file beside the mail (a return label to print) rather than a picture inside it.
+  bool Attachment = false;
+  security {
+    allow read when IsAuthenticated where Mail.To == user.Email;
+    allow read when IsShopStaff;
+    allow create when IsShopStaff || IsAuthenticator;
+    allow delete when IsShopStaff;
+  }
+}

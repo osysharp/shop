@@ -36,7 +36,7 @@ public entity Bag {
   [MaxLength(200)] string? BuyerCompany;
   bool BuyerVatValid = false;
   /// The server's fingerprint over this bag and the number the register confirmed — see
-  /// SECURITY-INVARIANT(a-vat-number-is-checked-by-the-register) in Vat.osy.
+  /// SECURITY-INVARIANT(a-vat-number-is-checked-by-the-register) in VatCountry.osy.
   [MaxLength(128)] string? BuyerVatSeal;
   /// The customer asked to keep the way they pay for later charges (a subscription's) — see `ShopCheckout.KeepPaymentMethod`.
   bool SaveMethod = false;
@@ -52,14 +52,14 @@ public entity Bag {
   [MaxLength(20)] string? PickupPointPostCode;
   [MaxLength(80)] string? PickupPointCity;
   [MaxLength(2)] string? PickupPointCountry;
-  /// When its owner was reminded that they left it with things in it (mail/Lists.osy) — once; cleared when it is ordered.
+  /// When its owner was reminded that they left it with things in it (ShopListMailer.osy) — once; cleared when it is ordered.
   DateTime? RemindedAt;
   /// The signed-in customer chose to pay with their store credit (`StoreCredit.Use`) — as much of it as the order takes.
   bool UseCredit = false;
   /// When the customer agreed to have the files in this bag at once, losing the right to withdraw from them
   /// (`Download.AgreeToDelivery`) — required to place a bag holding a download.
   DateTime? DigitalConsentAt;
-  /// The currency it is bought in, when the customer chose one the shop SELLS in (Currencies.osy) — ISO 4217. Null:
+  /// The currency it is bought in, when the customer chose one the shop SELLS in (IExchangeRates.osy) — ISO 4217. Null:
   /// the shop's own. Set by `VisitCurrency.ShowPricesIn`, never by a price.
   [MaxLength(3)] string? Currency;
   /// A sale being rung up at a shop's counter (Counter.osy) — nobody's visit and nobody's account: the clerks who sell at
@@ -147,7 +147,7 @@ public entity Bag {
     // The lines go in their own commit, before the bag: a line's rule asks whose BAG it is in, and a bag deleted in
     // the same commit is no longer there to answer.
     UnitOfWork.Commit();
-    // An age verified for one bag was verified for THAT bag (AgeChecks.osy) — it does not follow the lines.
+    // An age verified for one bag was verified for THAT bag (AgeCheckStatus.osy) — it does not follow the lines.
     AgeCheck.Forget(this);
     this.Delete();
     UnitOfWork.Commit();
@@ -305,7 +305,7 @@ public entity Bag {
     var currencyProblem = this.SoldCurrencyProblem();
     if (currencyProblem != "") { throw new Exception(currencyProblem); }
     var subtotal = this.Subtotal();
-    // Bought on a price list (Wholesale.osy): its minimums hold, and the invoice is made out to the company.
+    // Bought on a price list (PriceList.osy): its minimums hold, and the invoice is made out to the company.
     var trade = WholesaleAccount.OfBag(this);
     var tradeProblem = PriceListPrice.WholesaleProblem(this);
     if (tradeProblem != "") { throw new Exception(tradeProblem); }
@@ -339,7 +339,7 @@ public entity Bag {
     // order proved (a renewal has nobody there to ask).
     var ageNeeded = this.AgeNeeded();
     DateOnly? bornOn = this.BuyerBornOn;
-    // …or PROVED by an identity provider for this bag (AgeChecks.osy) — which wins over a typed date, and keeps none.
+    // …or PROVED by an identity provider for this bag (AgeCheckStatus.osy) — which wins over a typed date, and keeps none.
     string? verifiedBy = null;
     DateTime? verifiedAt = null;
     if (ageNeeded > 0) {
@@ -550,7 +550,7 @@ public entity Bag {
       Country = p.VatCountry == "" ? null : p.VatCountry,
       ReturnUrl = $"{App.BaseUrl}/paid/{link}/{choice.Key}-{{token}}",
       CancelUrl = $"{App.BaseUrl}/paid/{link}/cancelled",
-      EventsUrl = $"{App.BaseUrl}/api/rest/v1/payments/{choice.Key}/events",   // where `Payments` (Setup.osy) is served
+      EventsUrl = $"{App.BaseUrl}/api/rest/v1/payments/{choice.Key}/events",   // where `Payments` (ShopSetup.osy) is served
       IdempotencyKey = order.Id.ToString(),
       SaveMethod = order.SaveMethod,
     };

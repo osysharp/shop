@@ -1,0 +1,50 @@
+// What the checkout must say before the customer commits, as consumer law asks it: the whole price — goods, what
+// comes off, delivery, and the VAT in it — and the shop's terms, accepted and kept with the order.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Ui;
+
+/// The checkout's total, priced exactly as the order will be.
+public class CheckoutTotals {
+  /// The currency every amount below is in — the bag's (ISO 4217): the shop's own, or one it sells in.
+  public string Currency = "";
+  public decimal Goods = 0;
+  /// Money off — each add-on's lines are in `Adjustments`.
+  public decimal Discount = 0;
+  public List<Adjustment> Adjustments = [];
+  public decimal Delivery = 0;
+  public string DeliveryLabel = "";
+  public decimal Total = 0;
+  /// The VAT included in `Total`.
+  public decimal Vat = 0;
+  /// `Total` without its VAT — what a shop that shows prices without VAT puts above the VAT line.
+  public decimal Net = 0;
+  /// Sold without VAT to a business abroad — the figures above are all without VAT.
+  public bool ReverseCharge = false;
+  /// Exported outside the shop's customs area — the figures above are all without VAT.
+  public bool Exported = false;
+  /// Why there is no VAT, in the customer's words — "" when there is.
+  public string VatNote = "";
+  /// Paid from the customer's store credit, when they chose to — part of `Total`, not money off it.
+  public decimal Credit = 0;
+  /// Paid with the gift cards on the bag — part of `Total`, not money off it — and how, card by card.
+  public decimal GiftCards = 0;
+  public List<GiftCardUse> GiftCardUses = [];
+  /// Of `Total`, gift cards being bought — no VAT on them, unless the shop sells single-purpose vouchers: then
+  /// `GiftCardsSoldVat` is the VAT in them, paid now.
+  public decimal GiftCardsSold = 0;
+  public decimal GiftCardsSoldVat = 0;
+  /// Of `GiftCards`, what single-purpose cards pay — goods whose VAT was paid when those cards were bought.
+  public decimal SinglePurposePaid = 0;
+  /// What to say under the VAT about gift cards — being bought, or paying — in the customer's words; "" for nothing.
+  public string GiftCardVatNote = "";
+  /// What is left to pay once gift cards and store credit are taken — `Total` less both.
+  public decimal ToPay = 0;
+  /// Why the bag cannot be ordered as it is on the customer's price list (PriceList.osy) — a line under its minimum,
+  /// an order under the list's least — in their words; "" when it can.
+  public string Problem = "";
+  /// The price list it is priced on — "" for retail.
+  public string PriceList = "";
+}

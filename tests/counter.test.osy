@@ -13,10 +13,10 @@ using Osysharp.Workflow;
 Order SoldByCard(string product, string size) {
   var reference = "";
   runas (Clerk) {
-    var bag = StartCounterSale(null);
-    AddToCounterSale(bag, Pick(product, size), 1);
-    var order = PlaceCounterSale(bag, CounterCardKey(), false, "", null);
-    CardPaidAtCounter(order, "");
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Pick(product, size), 1);
+    var order = Counter.PlaceSale(bag, Counter.CardKey(), false, "", null);
+    Counter.CardPaid(order, "");
     reference = order.Reference;
   }
   runas (Desk) {
@@ -31,15 +31,15 @@ void a_counter_sale_is_an_order_priced_paid_and_handed_over_at_the_counter() {
   runas (Desk) { Pick("Loafer", "38").Barcode = "7350000000017"; UnitOfWork.Commit(); }
   var reference = "";
   runas (Clerk) {
-    var bag = StartCounterSale(null);
+    var bag = Counter.StartSale(null);
     // A scanner types the barcode and Enter.
-    Assert.Equal("Loafer (38)", ScanIntoCounterSale(bag, "7350000000017"));
-    Assert.Contains("Nothing on sale has the code", Assert.Throws<Exception>(() => ScanIntoCounterSale(bag, "0000000000000")).Message);
-    Assert.Equal(120m, CounterSale(bag, false).Totals.ToPay);
-    Assert.Equal(new List<string> { "Card on the terminal", "Card on the reader" }, CounterPaymentsFor(bag).Select(c => c.Label).ToList());
-    var order = PlaceCounterSale(bag, CounterCardKey(), false, "", null);
+    Assert.Equal("Loafer (38)", Counter.Scan(bag, "7350000000017"));
+    Assert.Contains("Nothing on sale has the code", Assert.Throws<Exception>(() => Counter.Scan(bag, "0000000000000")).Message);
+    Assert.Equal(120m, Counter.Tally(bag, false).Totals.ToPay);
+    Assert.Equal(new List<string> { "Card on the terminal", "Card on the reader" }, Counter.PaymentsFor(bag).Select(c => c.Label).ToList());
+    var order = Counter.PlaceSale(bag, Counter.CardKey(), false, "", null);
     Assert.Equal(OrderStatus.Reserved, order.Status);
-    CardPaidAtCounter(order, "4711");
+    Counter.CardPaid(order, "4711");
     reference = order.Reference;
   }
   runas (Desk) {
@@ -50,7 +50,7 @@ void a_counter_sale_is_an_order_priced_paid_and_handed_over_at_the_counter() {
     Assert.True(o.AtCounter);
     Assert.False(o.PlacedByShop);
     Assert.Equal("cia@shop.test", o.SoldBy!.Email);
-    Assert.Equal(CounterCardKey(), o.PaymentMethod);
+    Assert.Equal(Counter.CardKey(), o.PaymentMethod);
     Assert.Equal("Card on the terminal, slip 4711", o.PaidWith);
     Assert.Equal("Sold at the counter", o.DeliveryLabel);
     Assert.NotNull(o.DeliveredAt);
@@ -64,11 +64,11 @@ void a_counter_sale_is_an_order_priced_paid_and_handed_over_at_the_counter() {
   }
   runas (Clerk) {
     var o = Order.Single(x => x.Reference == reference);
-    Assert.NotEqual("", CounterReceiptLink(o));
-    Assert.Equal(new List<string> { reference }, CounterSalesToday(null).Select(s => s.Reference).ToList());
+    Assert.NotEqual("", Counter.ReceiptLink(o));
+    Assert.Equal(new List<string> { reference }, Counter.SalesToday(null).Select(s => s.Reference).ToList());
     // …and the clerk sees no money beyond the sale: not its invoice, not the desk's refund.
     Assert.Equal(0, Invoice.Count());
-    Assert.Throws<Exception>(() => RefundOrder(o, "", true));
+    Assert.Throws<Exception>(() => OrderDesk.Refund(o, "", true));
   }
 }
 
@@ -76,12 +76,12 @@ void a_counter_sale_is_an_order_priced_paid_and_handed_over_at_the_counter() {
 void a_sale_the_customer_does_not_pay_is_called_off_and_its_goods_go_back() {
   var reference = "";
   runas (Clerk) {
-    var bag = StartCounterSale(null);
-    AddToCounterSale(bag, Pick("Chelsea", "38"), 1);
-    Assert.Contains("only 1", Assert.Throws<Exception>(() => AddToCounterSale(bag, Pick("Chelsea", "38"), 1)).Message);
-    var order = PlaceCounterSale(bag, CounterCardKey(), false, "", null);
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Pick("Chelsea", "38"), 1);
+    Assert.Contains("only 1", Assert.Throws<Exception>(() => Counter.Put(bag, Pick("Chelsea", "38"), 1)).Message);
+    var order = Counter.PlaceSale(bag, Counter.CardKey(), false, "", null);
     reference = order.Reference;
-    CancelCounterSale(order);
+    Counter.CancelSale(order);
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
@@ -97,27 +97,27 @@ void a_sale_the_customer_does_not_pay_is_called_off_and_its_goods_go_back() {
 void a_clerk_sells_only_at_their_own_counter() {
   var w = Warehouse();
   Move("Loafer", "38", w, 1);
-  runas (Desk) { LimitCounter(ShopAccount.Single(a => a.Email == "cia@shop.test"), Counter()); }
+  runas (Desk) { Counter.Limit(ShopAccount.Single(a => a.Email == "cia@shop.test"), Counter()); }
   Bag("v-at-counter-c", "Loafer", "38", 1);
   var collected = PlaceTo("v-at-counter-c", "collect");
   Bag("v-by-post-c", "Loafer", "38", 1);
   var parcel = PlaceTo("v-by-post-c", "courier");
   runas (Clerk) {
-    Assert.Equal(new List<string> { "The counter" }, MyCounters().Select(l => l.Name).ToList());
-    Assert.Contains("You do not sell at", Assert.Throws<Exception>(() => StartCounterSale(w)).Message);
+    Assert.Equal(new List<string> { "The counter" }, Counter.Mine().Select(l => l.Name).ToList());
+    Assert.Contains("You do not sell at", Assert.Throws<Exception>(() => Counter.StartSale(w)).Message);
     // Not by writing the row either.
     Assert.Denied(() => { new Bag { AtCounter = true, SoldAt = w }; UnitOfWork.Commit(); });
-    var bag = StartCounterSale(Counter());
+    var bag = Counter.StartSale(Counter());
     Assert.Equal(1, Bag.Count(b => b.AtCounter));
     // It reads what its counter hands over — the collection — and no parcel's order, nor where a parcel goes.
     Assert.Equal(new List<string> { collected.Reference }, Order.ToList().Select(o => o.Reference).ToList());
     Assert.Equal(1, OrderContact.Count());
-    Assert.Null(CounterFindSale(parcel.Reference));
+    Assert.Null(Counter.FindSale(parcel.Reference));
   }
   // A clerk for every counter sells at the warehouse's too; still no parcel.
-  runas (Desk) { LimitCounter(ShopAccount.Single(a => a.Email == "cia@shop.test"), null); }
+  runas (Desk) { Counter.Limit(ShopAccount.Single(a => a.Email == "cia@shop.test"), null); }
   runas (Clerk) {
-    Assert.Equal(2, MyCounters().Count);
+    Assert.Equal(2, Counter.Mine().Count);
     Assert.Equal(1, Order.Count());
   }
 }
@@ -132,19 +132,19 @@ void a_customer_joins_a_sale_only_with_the_code_mailed_to_them() {
   }
   Bag? bag = null;
   runas (Clerk) {
-    bag = StartCounterSale(null);
-    AddToCounterSale(bag!, Pick("Loafer", "39"), 1);
+    bag = Counter.StartSale(null);
+    Counter.Put(bag!, Pick("Loafer", "39"), 1);
     // The clerk cannot name the customer — nor put their account on a sale themselves.
     Assert.Denied(() => { new CounterCustomer { Bag = bag!, Email = "maja@example.test", ServedBy = Session.CurrentUser!, Account = maja }; UnitOfWork.Commit(); });
     Assert.Denied(() => { new Order { Reference = "KT-FORGED", Fulfilment = Fulfilment.Collect, DeliveryMethod = "counter", PaymentMethod = "counter-card",
                                       Account = maja, AtCounter = true, SoldBy = Session.CurrentUser, PlacedAt = DateTime.UtcNow }; UnitOfWork.Commit(); });
-    var asked = AskForCustomer(bag!, "maja@example.test");
+    var asked = CounterCustomer.Ask(bag!, "maja@example.test");
     Assert.Equal("code-sent", asked.State);
-    var wrong = ConfirmCustomer(asked.Ask!, "AAAAAA");
+    var wrong = asked.Ask!.Confirm("AAAAAA");
     Assert.Equal("code-sent", wrong.State);
     Assert.Equal("That is not the code we mailed.", wrong.Problem);
-    Assert.Equal("", CounterSale(bag!, true).Customer);
-    Assert.Equal(0m, CounterSale(bag!, true).CreditUsed);
+    Assert.Equal("", Counter.Tally(bag!, true).Customer);
+    Assert.Equal(0m, Counter.Tally(bag!, true).CreditUsed);
   }
   var code = "";
   runas (Desk) {
@@ -153,15 +153,15 @@ void a_customer_joins_a_sale_only_with_the_code_mailed_to_them() {
   }
   var reference = "";
   runas (Clerk) {
-    var right = ConfirmCustomer(CounterCustomer.Single(), code.ToLower());
+    var right = CounterCustomer.Single().Confirm(code.ToLower());
     Assert.Equal("confirmed", right.State);
     Assert.Equal(50m, right.CreditBalance);
-    var sale = CounterSale(bag!, true);
+    var sale = Counter.Tally(bag!, true);
     Assert.Equal("Maja Berg", sale.Customer);
     Assert.Equal(50m, sale.CreditUsed);
     Assert.Equal(70m, sale.Totals.ToPay);
-    var order = PlaceCounterSale(bag!, CounterCardKey(), true, "", null);
-    CardPaidAtCounter(order, "");
+    var order = Counter.PlaceSale(bag!, Counter.CardKey(), true, "", null);
+    Counter.CardPaid(order, "");
     reference = order.Reference;
   }
   runas (Desk) {
@@ -200,14 +200,14 @@ void a_card_on_the_reader_is_paid_only_when_stripe_says_so_and_goes_back_through
   Http.Get.Stub((url, headers) => url.Contains("/terminal/readers/") ? Reader("in_progress") : Intent("pi_counter", said[1], said[2], 19000));
   Order? order = null;
   runas (Clerk) {
-    var bag = StartCounterSale(null);
-    AddToCounterSale(bag, Pick("Chelsea", "38"), 1);
-    order = PlaceCounterSale(bag, "stripe-terminal", false, "", null);
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Pick("Chelsea", "38"), 1);
+    order = Counter.PlaceSale(bag, "stripe-terminal", false, "", null);
     said[0] = order!.Reference;
     said[2] = order!.Reference;
     Assert.Equal("stripe", order!.PaymentMethod);
     Assert.Equal("Card on the reader", order!.PaymentLabel);
-    var started = StartCounterPayment(order!, "stripe-terminal");
+    var started = Counter.StartPayment(order!, "stripe-terminal");
     Assert.Equal("waiting", started.State);
     Assert.Equal("Tap, insert or swipe the card on the reader.", started.Message);
     Assert.Contains(posted, p => p.Contains("/v1/terminal/readers/tmr_counter/process_payment_intent") && p.Contains("pi_counter"));
@@ -215,10 +215,10 @@ void a_card_on_the_reader_is_paid_only_when_stripe_says_so_and_goes_back_through
     // A card paid for ANOTHER sale is not this one's.
     said[1] = "succeeded";
     said[2] = "KT-OTHER";
-    Assert.Equal("failed", CounterPayState(order!).State);
+    Assert.Equal("failed", Counter.PayState(order!).State);
     // Stripe says it: paid, and handed over.
     said[2] = order!.Reference;
-    Assert.Equal("paid", CounterPayState(order!).State);
+    Assert.Equal("paid", Counter.PayState(order!).State);
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == said[0]);
@@ -229,9 +229,9 @@ void a_card_on_the_reader_is_paid_only_when_stripe_says_so_and_goes_back_through
   // Brought back over the counter: refunded by Stripe, the goods back on the shelf.
   runas (Clerk) {
     var o = Order.Single(x => x.Reference == said[0]);
-    var line = CounterReturnLines(o).Single();
+    var line = Counter.LinesToTakeBack(o).Single();
     Assert.Equal(1, line.CanReturn);
-    var back = TakeBackAtCounter(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "Too small", false, true);
+    var back = CounterReturn.TakeBack(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "Too small", false, true);
     Assert.Equal(190m, back.Amount);
     Assert.Equal(0m, back.ByHand);
     Assert.Contains("back to their Card on the reader", back.Settled);
@@ -247,14 +247,14 @@ void a_card_on_the_reader_is_paid_only_when_stripe_says_so_and_goes_back_through
 void goods_come_back_over_the_counter_and_a_terminal_card_is_given_back_on_the_terminal() {
   var o = SoldByCard("Loafer", "39");
   runas (Clerk) {
-    var line = CounterReturnLines(o).Single();
-    var back = TakeBackAtCounter(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "", false, true);
+    var line = Counter.LinesToTakeBack(o).Single();
+    var back = CounterReturn.TakeBack(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "", false, true);
     Assert.Equal(120m, back.Amount);
     Assert.Equal(120m, back.ByHand);
     Assert.Contains("back on the card terminal", back.Settled);
     // Nothing more of it can come back.
-    Assert.Equal(0, CounterReturnLines(o).Single().CanReturn);
-    Assert.Throws<Exception>(() => TakeBackAtCounter(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "", false, true));
+    Assert.Equal(0, Counter.LinesToTakeBack(o).Single().CanReturn);
+    Assert.Throws<Exception>(() => CounterReturn.TakeBack(o, [new CounterBack { Line = line.Line, Quantity = 1 }], "", false, true));
     // Store credit needs an account to keep it on.
     Assert.Equal(1, Pick("Loafer", "39").Stock);
   }

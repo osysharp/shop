@@ -79,10 +79,10 @@ void the_checkout_pays_part_with_credit_and_a_refund_puts_it_back() {
       Assert.Equal(50m, order.CreditUsed);
       Assert.Equal(70m, ReturnRequest.AmountDue(order));
       // The invoice is the whole price — store credit is a way to pay, not money off.
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
       Assert.Equal(120m, Invoice.Single(i => i.Order == order).Total);
-      RefundOrder(order, "Changed her mind", true);
+      OrderDesk.Refund(order, "Changed her mind", true);
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Refunded, order.Status);
     }
@@ -216,7 +216,7 @@ void a_return_can_come_back_as_store_credit() {
     Assert.Equal(190m, ret.CreditAmount);
     Assert.True(ShopMail.Any(m => m.Subject.StartsWith("Store credit for your return")));
     // A whole-order refund on top would give it back twice.
-    Assert.Throws<Exception>(() => RefundOrder(Order.Single(o => o.Reference == reference), "", false));
+    Assert.Throws<Exception>(() => OrderDesk.Refund(Order.Single(o => o.Reference == reference), "", false));
   }
   runas (Maja) {
     Assert.Equal(190m, ShopAccount.MyCreditBalance());

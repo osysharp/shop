@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+
+/// A paragraph's words that were still being written — moved into a draft of the region, and empty after.
+[Unique(Template, Part, Language)]
+public entity ShopMailDraft {
+  [Required, MaxLength(200)] string Template;
+  [Required, MaxLength(80)] string Part;
+  [Required, MaxLength(35)] string Language;
+  Markdown Body;
+  security {
+    allow read, create, update, delete when IsShopStaff;
+  }
+}

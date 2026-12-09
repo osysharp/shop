@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// How a price converted into a sold currency is rounded to one a shop would write. To the NEAREST such price, so
+/// neither the shop nor the buyer is always the one who gains.
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum PriceRounding {
+  [Label("To the cent")] Cents,
+  [Label("Ending in .95")] To95,
+  [Label("Ending in .90")] To90,
+  [Label("Whole units")] Whole,
+  [Label("To the nearest 5")] ToFive,
+  [Label("To the nearest 10")] ToTen,
+}

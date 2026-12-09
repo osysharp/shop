@@ -1,0 +1,56 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// The order confirmation: what was ordered and what it costs, how to pay and how it arrives, and the customer's right
+/// of withdrawal with its model form.
+[Email]
+public component ShopOrderConfirmation(Order order) {
+  language => order.Language;
+  subject => $"Your order {order.Reference} — {ShopSettings.TheShop().Name}";
+  placeholders {
+    customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    order.reference => order.Reference;
+    order.total => ShopSettings.OrderMoney(order.Total, order);
+    shop.name => ShopSettings.TheShop().Name;
+  }
+  render {
+    var shop = ShopSettings.TheShop();
+    var contact = order.Contact.FirstOrDefault();
+    ShopMailLayout($"Order {order.Reference} is reserved for you — {ShopSettings.OrderMoney(order.Total, order)}") {
+      EmailHeading(contact == null ? "Thank you for your order" : $"Thank you, {ShopMailText.FirstName(contact.Name)}");
+      // What the shop says around the order — its words, and whatever staff place beside them — and the order's lines,
+      // which the confirmation must keep.
+      Region("shop-order-confirmation", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint,
+                                                ShopMailOrderLines],
+             require: [ShopMailOrderLines], sample: Order.ConfirmationSample) {
+        EmailWords(words: "Your order {order.reference} is reserved for you.");
+        ShopMailOrderLines();
+      }
+      EmailText(order.ExchangeFor != null
+        ? $"This is your exchange for order {order.ExchangeFor!.Reference}. We hold it for you and send it once what you are sending back is in; if it costs more than that, we will send you a way to pay the difference."
+        : ReturnRequest.AmountDue(order) <= 0 ? (order.GiftCardUsed > 0 ? "It is paid in full." : "It is paid in full with your store credit.")
+        : order.PayInstructions != null
+        ? $"Please pay {ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order)} within {order.HoldDays} days, quoting {order.Reference}:\n{order.PayInstructions}"
+        : $"You are paying with {order.PaymentLabel ?? order.PaymentMethod}; we will confirm when it is through.");
+      EmailText(order.Contact.Any(c => c.PickupPointId != null)
+        ? $"{order.DeliveryLabel ?? "Delivery"}: we will send it to {order.Contact.First().PickupPointText()}, where you collect it."
+        : order.Fulfilment == Fulfilment.Deliver
+        ? $"{order.DeliveryLabel ?? "Delivery"}: we will send it to the address you gave."
+        : order.Fulfilment == Fulfilment.Digital ? "It is yours to use the moment it is paid."
+        : $"{order.DeliveryLabel ?? "Collection"}: we will mail you when it is ready.");
+      if (order.Lines.Any(l => l.Kind == LineKind.GiftCard)) {
+        EmailText("The gift cards are mailed once it is paid — each to whom you named, on the day you chose.");
+      }
+      // The consent to have a file at once, confirmed on a durable medium as the law asks (DownloadStatus.osy).
+      if (order.DigitalConsentAt != null) {
+        EmailNote($"For the downloads you asked: “{Download.ConsentWords()}” The links come by mail as soon as it is paid.");
+      }
+      ShopOrderButton(order, "See your order");
+      EmailDivider();
+      EmailNote(order.WithdrawalText(shop).Trim());
+    }
+  }
+}

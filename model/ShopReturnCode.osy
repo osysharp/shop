@@ -1,0 +1,34 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// How to send a return back: the code to show where parcels are handed in, its QR code, the label and the tracking.
+[Email]
+internal component ShopReturnCode(ReturnRequest ret) {
+  language => ret.Order.Language;
+  subject => $"Sending back your return for order {ret.Order.Reference} — {ShopSettings.TheShop().Name}";
+  render {
+    var view = ret.Parcel();
+    var order = ret.Order;
+    ShopMailLayout(view.Code != "" ? $"Your return code: {view.Code}" : "How to send your return back") {
+      EmailHeading("Sending your return back");
+      if (view.Code != "") {
+        EmailText($"Hand the parcel in wherever {order.DeliveryLabel ?? "the carrier"} takes parcels and show this code:");
+        EmailCode(view.Code);
+      }
+      if (ret.QrPath != null) {
+        EmailText("Or show this QR code:");
+        // Carried inside the mail: it has to show at the counter, where a blocked remote picture is no use.
+        EmailImage(ret.QrPath ?? "", $"QR code for return {view.Code}", width: 200, inline: true);
+      }
+      if (ret.ReturnLabelPath != null) {
+        EmailText("The return label is attached to this mail: print it and tape it over the old one on the parcel.");
+      }
+      if (ret.ParcelNumber != null) { EmailTable() { EmailRow("Tracking number", ret.ParcelNumber ?? ""); } }
+      if (view.TrackingUrl != "") { EmailButton("Follow your return", view.TrackingUrl); }
+      ShopOrderButton(order, "See your order");
+      EmailNote(ShopMailText.ReturnWhatNext(ret));
+    }
+  }
+}

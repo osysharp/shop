@@ -122,15 +122,15 @@ void sending_an_order_a_carrier_delivers_books_the_parcel_and_keeps_its_label() 
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
-      var label = MarkSent(order, "");
+      var label = OrderDesk.MarkSent(order, "");
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Fulfilled, order.Status);
       Assert.Equal("TRK-" + reference + "-900", order.Tracking);          // the carrier's number, and the parcel's weight
       Assert.Equal("https://track.example/" + reference, order.TrackingUrl);
       Assert.NotEqual("", label);
-      Assert.Equal(label == "" ? "" : "x", LabelLink(order) == "" ? "" : "x");
+      Assert.Equal(label == "" ? "" : "x", OrderDesk.LabelLink(order) == "" ? "" : "x");
       Assert.True(ShopMail.Any(m => m.To == "maja@example.test" && m.Text.Contains("https://track.example/" + reference)));
     }
   }
@@ -171,7 +171,7 @@ void a_one_of_a_kind_thing_is_bought_once_and_carries_its_spec_sheet() {
     Assert.True(Variant.OnHold(held.Variants));                            // reserved, not sold — it comes back if the order lapses
     Assert.False(Variant.Sold(held.Variants));
     runas (Desk) {
-      MarkPaid(Order.Single(o => o.Reference == reference), "");
+      OrderDesk.MarkPaid(Order.Single(o => o.Reference == reference), "");
       Workflow.Settle(Order.Single(o => o.Reference == reference));
     }
     var paid = Product.Include(p => p.Variants).Single(p => p.Name == "Super");

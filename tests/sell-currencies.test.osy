@@ -101,7 +101,7 @@ void an_order_in_a_sold_currency_is_placed_invoiced_and_charged_in_it_with_the_d
     Assert.Equal(0.08833532m, order.Rate);
     Assert.Equal("Test Bank", order.RateSource);
     Assert.Equal(2.19m, order.Vat);                                 // 10.95 × 25/125
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     var invoice = Invoice.Single(i => i.Order == order);
     Assert.Equal(10.95m, invoice.Total);
@@ -199,7 +199,7 @@ void a_gift_card_is_in_the_currency_it_was_bought_in_and_pays_only_for_an_order_
   }
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     var card = GiftCard.Single(c => c.SoldWith == order);
     Workflow.Settle(card);
@@ -244,9 +244,9 @@ void store_credit_is_the_shops_own_money_and_an_order_in_euros_is_refunded_the_w
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Assert.Equal(0m, order.CreditUsed);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
-    MarkSent(order, "PostNord 1");
+    OrderDesk.MarkSent(order, "PostNord 1");
     Workflow.Settle(order);
   }
   runas (Maja) {
@@ -410,7 +410,7 @@ string EuroCardForAnna(string visitId) {
   }
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     Workflow.Settle(GiftCard.Single(c => c.SoldWith == order));
   }

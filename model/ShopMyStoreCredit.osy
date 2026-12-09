@@ -1,0 +1,38 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The signed-in customer's store credit: what they hold, and every change to it — given, spent, given back.
+[Composable]
+public component ShopMyStoreCredit() {
+  live var shop = ShopSettings.FirstOrDefault();
+  StoreCreditView credit = new StoreCreditView();
+  on mount { credit = ShopAccount.MyStoreCredit(); }
+  render {
+    Stack(gap: 5, label: "Store credit") {
+      Stack(gap: 1) {
+        Text("You hold", color: Colors.TextMuted);
+        Text(ShopSettings.Money(credit.Balance, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1");
+        Text(credit.Balance > 0 ? "It comes off your next order when you choose to pay with it at the checkout."
+             : "Store credit comes from a return you take as credit, or from us. It is spent at the checkout.",
+             color: Colors.TextSecondary);
+      }
+      if (credit.Lines.Count > 0) {
+        Stack(gap: 0, label: "What changed") {
+          foreach (var l in credit.Lines) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 3, borderTW: 1, border: Colors.Border) {
+              Stack(gap: 0, minW: "0") {
+                Text(l.What, fontWeight: FontWeight.Semibold);
+                Text(l.Note == "" ? l.At.ToString("d MMM yyyy") : $"{l.Note} · {l.At.ToString("d MMM yyyy")}", color: Colors.TextMuted, fontSize: FontSize.Label);
+              }
+              Text((l.Amount > 0 ? "+" : "−") + ShopSettings.Money(Math.Abs(l.Amount), shop), fontWeight: FontWeight.Semibold,
+                   color: l.Amount > 0 ? Colors.Success : Colors.OnBg);
+            }
+          }
+        }
+      }
+    }
+  }
+}

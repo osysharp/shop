@@ -1,0 +1,394 @@
+// Where the goods are — a shop's LOCATIONS: a warehouse, the shop's own counter, a pop-up. Each holds its own stock of
+// each variant, has an address, and ships, serves collection, or both.
+//
+// ⚑ A SHOP WITH ONE PLACE HAS NO LOCATIONS, AND NOTHING CHANGES. `Variant.Stock` and `Variant.Reserved` are what the
+//   whole shop holds and holds for orders. The DEFAULT location — the one every shop had before it had locations —
+//   keeps whatever the other locations do not: its stock is `Variant.Stock` less theirs, and it has no `StockLevel`
+//   rows of its own. So a shop's existing stock IS its default location's the moment it adds a second one — there is
+//   nothing to migrate — and every `new Variant { Stock = 5 }`, data file and spreadsheet still means "5 in the shop".
+//
+// ⚑ EVERY MOVE OF STOCK GOES THROUGH `StockLocation.MoveStockAt`, which writes the location's level AND the variant's totals in one
+//   step — so the totals are always the sum — and records the move as a `StockMove` (who, when, why). Each number moves
+//   by `-=`/`+=`: one statement relative to the row as the database holds it, refused when it would take a level or a
+//   total below nothing (`[Min(0)]`). So two orders racing for the last one cannot both have it — the second is
+//   refused, retried, and finds it gone — while two orders for a shirt there are two of both land
+//   (osy docs entity-atomic-updates). The default location's share is the total less the others', a floor no `[Min]`
+//   can state, so a move there in a shop with other locations also bumps `Variant.DefaultTurn`, whose
+//   `[ConcurrencyCheck]` makes two such moves meet.
+//
+// ⚑ AN ORDER IS PICKED FROM ONE LOCATION (`Order.Location`, chosen by its workflow as the shop). A collection: the
+//   counter it is collected at. A delivery: the first location in the desk's order that ships and holds EVERY line. When
+//   no one location holds it all the delivery says so at the checkout (`DeliveryChoice.Problem`) and is not placed —
+//   the shop does not split an order into several parcels: one order is one pick, one parcel, one tracking number and
+//   one delivery charge.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// A place the shop keeps goods. The DEFAULT one holds everything the others do not (see the top of this file) and is
+/// made from the shop's own settings the first time staff add a location.
+public entity StockLocation {
+  /// What staff and customers call it — "The counter on Hornsgatan", "The warehouse".
+  [Required, MaxLength(80), Translatable] string Name;
+  /// Short and unchanging — how a collection there is named in a delivery choice ("collect@hornsgatan").
+  [Required, Unique, MaxLength(40)] string Code;
+  [MaxLength(200)] string? Street;
+  [MaxLength(20)] string? PostCode;
+  [MaxLength(80)] string? City;
+  /// ISO 3166 alpha-2.
+  [MaxLength(2)] string Country = "SE";
+  /// When a customer can collect there — "Weekdays 8–18, Saturday 10–16".
+  [MaxLength(160), Translatable] string? Hours;
+  /// Parcels are packed and sent from here.
+  bool Ships = true;
+  /// Customers collect their orders here.
+  bool Collects = false;
+  /// Holds whatever the others do not — the shop's stock from before it had locations. Exactly one.
+  bool IsDefault = false;
+  /// Out of use: nothing is sold from it and nothing is sent to it. What it holds stays until it is moved.
+  bool Active = true;
+  /// The desk's order — a delivery is picked from the first shipping location that holds it all.
+  int Rank = 0;
+  security {
+    // Where a shop is, and whether it can be collected from, is what a customer reads at the checkout.
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when IsShopStaff;
+  }
+
+  /// The basket a bag makes, for `country` ("" when not yet known).
+  public static Basket BasketOf(Bag bag, string country) {
+    var sale = ExchangeRate.SaleRate(bag.Currency);
+    var basket = new Basket { Bag = bag, Customer = bag.Owner, Email = bag.Owner == null ? "" : bag.Owner.Email,
+                             Currency = sale == null ? ShopSettings.TheShop().Currency : sale.Currency, PerShopUnit = sale == null ? 1m : sale.PerUnit,
+                             Country = country.Trim() == "" ? "" : CountryCode(country) };
+    // A gift card is no goods: nothing comes off it, and it counts toward no discount's spend.
+    foreach (var l in bag.Lines.Where(x => !x.Variant.Product.IsGiftCard)) {
+      basket.Items.Add(new BasketItem { Variant = l.Variant, Quantity = l.Quantity, Price = l.UnitPrice() });
+    }
+    basket.Subtotal = bag.GoodsSubtotal();
+    return basket;
+  }
+
+  /// Everything the add-ons take off `basket`: each add-on's lines in the app's order, a line worth nothing dropped, and
+  /// the amounts together never more than the goods cost — the last line that would pass it is cut to what is left.
+  internal static List<Adjustment> AdjustmentsFor(Basket basket) {
+    List<Adjustment> all = [];
+    var left = basket.Subtotal;
+    foreach (var a in ShopExtensions.Installed()) {
+      List<Adjustment> given = [];
+      try { given = a.Adjust(basket); }
+      catch (Exception ex) { Log.Warning($"The shop add-on '{a.Key()}' could not price a basket: {ex.Message}"); }
+      foreach (var adj in given) {
+        adj.Source = a.Key();
+        adj.Amount = Math.Min(Math.Max(adj.Amount, 0m), left);
+        left = left - adj.Amount;
+        if (adj.Amount > 0 || adj.FreeDelivery) { all.Add(adj); }
+      }
+    }
+    return all;
+  }
+
+  /// Whether `location` is the default one — null is the default of a shop that has no locations yet.
+  internal static bool IsShopDefault(StockLocation? location) {
+    return location == null || location.IsDefault;
+  }
+
+  /// The shop's locations in the desk's order — empty for a shop that keeps everything in one place.
+  internal static List<StockLocation> ShopLocations() {
+    return StockLocation.OrderBy(l => l.Rank).ThenBy(l => l.Name).ToList();
+  }
+
+  /// The default location's row, or null for a shop with none yet.
+  public static StockLocation? ShopDefault() {
+    return StockLocation.FirstOrDefault(l => l.IsDefault);
+  }
+
+  /// What every location holds of `variants` — the default's worked out from the totals. One entry, the default, for a
+  /// shop with no locations.
+  internal static List<LocationStock> StockPerLocation(List<Variant> variants) {
+    var locations = ShopLocations();
+    List<LocationStock> all = [];
+    if (locations.Count == 0) {
+      var only = new LocationStock();
+      foreach (var v in variants) { only.Stock[v.Id] = v.Stock; only.Reserved[v.Id] = v.Reserved; }
+      all.Add(only);
+      return all;
+    }
+    var ids = variants.Select(v => v.Id).ToList();
+    var levels = StockLevel.Include(s => s.Location).Where(s => ids.Contains(s.Variant.Id)).ToList();
+    foreach (var l in locations) {
+      var at = new LocationStock { Location = l, Ships = l.Ships, Collects = l.Collects, Active = l.Active };
+      foreach (var v in variants) {
+        if (l.IsDefault) {
+          var others = levels.Where(s => s.Variant.Id == v.Id && !s.Location.IsDefault).ToList();
+          at.Stock[v.Id] = v.Stock - others.Sum(s => s.Stock);
+          at.Reserved[v.Id] = v.Reserved - others.Sum(s => s.Reserved);
+        } else {
+          var level = levels.FirstOrDefault(s => s.Variant.Id == v.Id && s.Location.Id == l.Id);
+          at.Stock[v.Id] = level == null ? 0 : level.Stock;
+          at.Reserved[v.Id] = level == null ? 0 : level.Reserved;
+        }
+      }
+      all.Add(at);
+    }
+    // A shop whose locations were all added without a default still has the stock it had: the totals are the default's.
+    if (!locations.Any(l => l.IsDefault)) {
+      var rest = new LocationStock();
+      foreach (var v in variants) {
+        var others = levels.Where(s => s.Variant.Id == v.Id).ToList();
+        rest.Stock[v.Id] = v.Stock - others.Sum(s => s.Stock);
+        rest.Reserved[v.Id] = v.Reserved - others.Sum(s => s.Reserved);
+      }
+      all.Insert(0, rest);
+    }
+    return all;
+  }
+
+  /// How many of `variant` are on the shelf at `location` (null: the default).
+  public static int StockHeldAt(StockLocation? location, Variant variant) {
+    var at = StockPerLocation([variant]).FirstOrDefault(s => Same(s.Location, location));
+    return at == null ? 0 : at.Stock[variant.Id];
+  }
+
+  internal static bool Same(StockLocation? a, StockLocation? b) {
+    if (IsShopDefault(a) && IsShopDefault(b)) { return true; }
+    return a != null && b != null && a.Id == b.Id;
+  }
+
+  /// The same move, with no reason given: it is recorded as a count correction.
+  public static void MoveStockAt(StockLocation? location, Variant variant, int stock, int held) {
+    MoveStockAt(location, variant, stock, held, StockReason.Correction);
+  }
+
+  /// Moves stock at `location` (null: the default): `stock` onto (or, negative, off) its shelf and `held` into (or out of)
+  /// what it holds for orders — and the variant's totals with it — and records why, as the person or workflow doing it.
+  /// The ONE writer of stock. Callers check first, for the sentence; the commit is what decides (see the top of this file).
+  public static StockMove MoveStockAt(StockLocation? location, Variant variant, int stock, int held, StockReason reason,
+                               Order? order = null, StockTransfer? transfer = null, string? note = null) {
+    var at = location;
+    if (!IsShopDefault(location)) {
+      var level = StockLevel.FirstOrDefault(s => s.Location == location && s.Variant == variant);
+      if (level == null) { level = new StockLevel { Location = location!, Variant = variant }; }
+      level.Stock += stock;
+      level.Reserved += held;
+    } else {
+      // The default's row, which the move is recorded at. A shop with none has no other location either — adding one
+      // makes the default first (`StockLocation.Open`) — so only a shop that has one asks whether it has others.
+      at = ShopDefault();
+      if (at != null && StockLocation.Any(l => !l.IsDefault)) { variant.DefaultTurn += 1; }
+    }
+    variant.Stock += stock;
+    variant.Reserved += held;
+    return new StockMove { Variant = variant, Location = at,
+                           Change = stock, Held = held, Reason = reason, Order = order, Transfer = transfer,
+                           Note = note, By = Session.CurrentUser };
+  }
+
+  // ── which location an order is picked from ──────────────────────────────────────────────────────────────────────
+
+  /// The location a delivery choice collects at: the one its id names ("collect@hornsgatan"), else the shop's one
+  /// collecting location. Null: the default.
+  internal static StockLocation? CollectLocation(string deliveryId) {
+    var at = deliveryId.IndexOf("@");
+    if (at >= 0) {
+      var code = deliveryId.Substring(at + 1);
+      return StockLocation.FirstOrDefault(l => l.Code == code);
+    }
+    return StockLocation.Where(l => l.Active && l.Collects).OrderBy(l => l.Rank).FirstOrDefault();
+  }
+
+  /// The provider's key and option id of a delivery choice — the part before a location ("collect@hornsgatan" → "collect").
+  internal static string DeliveryOptionOf(string deliveryId) {
+    var at = deliveryId.IndexOf("@");
+    return at < 0 ? deliveryId : deliveryId.Substring(0, at);
+  }
+
+  /// Where goods `lines` (variant → how many) are picked from for a delivery that `collects` (at `collectAt`) or is sent:
+  /// the counter it is collected at, when that holds it all; for a parcel, the first location in the desk's order that
+  /// ships and holds it all. Otherwise why not, in the customer's words.
+  internal static FulfilFrom FulfilmentFor(Dictionary<Guid, int> lines, List<Variant> variants, bool collects, StockLocation? collectAt) {
+    var counted = variants.Where(v => !v.Unlimited && lines.ContainsKey(v.Id)).ToList();
+    if (counted.Count == 0) { return new FulfilFrom { Location = collects ? collectAt : ShopDefault() }; }
+    var stock = StockPerLocation(counted);
+    List<LocationStock> candidates = collects
+      ? stock.Where(s => Same(s.Location, collectAt)).ToList()
+      : stock.Where(s => s.Active && s.Ships).ToList();
+    foreach (var c in candidates) {
+      if (counted.All(v => c.Stock[v.Id] >= lines[v.Id])) { return new FulfilFrom { Location = c.Location }; }
+    }
+    if (candidates.Count == 0) {
+      return new FulfilFrom { Problem = collects ? "That place does not hand orders over" : "The shop does not send parcels just now" };
+    }
+    // What no candidate holds enough of, and how many the fullest has; else each line is somewhere, but not together.
+    var missing = counted.Where(v => candidates.All(c => c.Stock[v.Id] < lines[v.Id])).ToList();
+    var where = collects ? "there" : "to send";
+    if (missing.Count > 0) {
+      var said = string.Join("; ", missing.Select(v => v.ShortSentence(candidates.Max(c => c.Stock[v.Id]), where)));
+      return new FulfilFrom { Problem = said.Substring(0, 1).ToUpper() + said.Substring(1) };
+    }
+    return new FulfilFrom { Problem = "No one place has all of it together, so it cannot go in one parcel. Order it in two, or collect it" };
+  }
+
+  /// The goods in `bag` as variant → how many.
+  internal static Dictionary<Guid, int> GoodsOf(List<BagLine> lines) {
+    var d = new Dictionary<Guid, int>();
+    foreach (var l in lines) { d[l.Variant.Id] = (d.ContainsKey(l.Variant.Id) ? d[l.Variant.Id] : 0) + l.Quantity; }
+    return d;
+  }
+
+  /// Why `bag` cannot be delivered `way` from one location — "" when it can, and always "" for a shop without locations
+  /// (its one place is what the bag was checked against).
+  internal static string DeliveryStockProblem(Bag bag, DeliveryChoice way) {
+    if (way.NothingToShip || !StockLocation.Any()) { return ""; }
+    var goods = bag.Lines.ToList().Where(l => l.Variant.KindOf() == LineKind.Goods).ToList();
+    if (goods.Count == 0) { return ""; }
+    var collects = !way.NeedsAddress && !way.ChoosePoint;
+    var from = FulfilmentFor(GoodsOf(goods), goods.Select(l => l.Variant).ToList(), collects, collects ? CollectLocation(way.Id) : null);
+    return from.Problem;
+  }
+
+  /// Where `order` is picked from — worked out by its workflow, as the shop, from its lines and its delivery.
+  internal static FulfilFrom FulfilmentOf(Order order) {
+    var goods = order.Lines.ToList().Where(l => l.Kind == LineKind.Goods).ToList();
+    var d = new Dictionary<Guid, int>();
+    foreach (var l in goods) { d[l.Variant.Id] = (d.ContainsKey(l.Variant.Id) ? d[l.Variant.Id] : 0) + l.Quantity; }
+    var collects = order.Fulfilment == Fulfilment.Collect;
+    if (!StockLocation.Any()) {
+      // One place: the order takes what it has, as before — no location to name.
+      return new FulfilFrom();
+    }
+    if (goods.Count == 0) { return new FulfilFrom { Location = collects ? CollectLocation(order.DeliveryMethod) : ShopDefault() }; }
+    return FulfilmentFor(d, goods.Select(l => l.Variant).Distinct().ToList(), collects, collects ? CollectLocation(order.DeliveryMethod) : null);
+  }
+
+  /// A location's address as one line — "Hornsgatan 64, 11821 Stockholm" — or its name when it has none.
+  internal static string AddressOf(StockLocation? location) {
+    if (location == null) { return ShopSettings.TheShop().CollectionAddress ?? ShopSettings.TheShop().Name; }
+    return location!.Line();
+  }
+
+  /// A location's address as one line, or its name when it has none — pure, so a page may call it while it renders.
+  public string Line() {
+    var town = $"{this.PostCode ?? ""} {this.City ?? ""}".Trim();
+    var line = string.Join(", ", new List<string> { this.Street ?? "", town }.Where(s => s != ""));
+    return line == "" ? this.Name : line;
+  }
+
+  /// Where a carrier books a parcel picked at `location` from — its address, for a location that is not the default. Null:
+  /// the carrier's own sender (the shop), as for a shop with one place.
+  internal static DeliveryAddress? SenderAt(StockLocation? location) {
+    if (IsShopDefault(location) || location!.Street == null) { return null; }
+    var shop = ShopSettings.TheShop();
+    return new DeliveryAddress { Name = $"{shop.Name}, {location!.Name}", Street = location!.Street ?? "", PostCode = location!.PostCode ?? "",
+                                 City = location!.City ?? "", Country = location!.Country, Email = shop.ContactEmail };
+  }
+
+  // ── the desk: locations, stock at each, transfers ────────────────────────────────────────────────────────────────
+
+  /// Makes the default location from the shop's own settings, when there is none — what the shop's stock is from then on
+  /// (nothing moves: its share is the totals less the others'). Orders still being prepared are picked from it. Answers it.
+  [Authorize(IsShopStaff)]
+  public static StockLocation EnsureDefault() {
+    var existing = ShopDefault();
+    if (existing != null) { return existing!; }
+    var shop = ShopSettings.TheShop();
+    var home = new StockLocation { Name = shop.Name, Code = "shop", Street = shop.CollectionAddress ?? shop.CompanyAddress,
+                                   Country = shop.HomeCountry, Ships = true, Collects = true, IsDefault = true, Rank = 0 };
+    UnitOfWork.Commit();
+    foreach (var o in Order.Where(o => o.Location == null && (o.Status == OrderStatus.Reserved || o.Status == OrderStatus.Paid
+                                       || o.Status == OrderStatus.Picking || o.Status == OrderStatus.Packed)).ToList()) {
+      o.Location = home;
+    }
+    UnitOfWork.Commit();
+    return home;
+  }
+
+  /// Adds a location — a warehouse, a counter, a pop-up. The shop's own stock stays where it was: at the default, made
+  /// first when the shop has none. Answers the new location.
+  [Authorize(IsShopStaff)]
+  public static StockLocation Open(string name, string code, string street, string postCode, string city, string country,
+                                   bool ships, bool collects) {
+    if (name.Trim() == "") { throw new Exception("A location needs a name."); }
+    var c = Product.SlugOf(code.Trim() == "" ? name : code);
+    if (c == "") { throw new Exception("Give it a short code — letters and digits."); }
+    if (StockLocation.Any(l => l.Code == c)) { throw new Exception($"There is already a location called {c}."); }
+    EnsureDefault();
+    var l = new StockLocation { Name = name.Trim(), Code = c, Street = Bag.Blank(street), PostCode = Bag.Blank(postCode), City = Bag.Blank(city),
+                                Country = country.Trim() == "" ? ShopSettings.TheShop().HomeCountry : CountryCode(country),
+                                Ships = ships, Collects = collects, Rank = StockLocation.Count() * 10 };
+    UnitOfWork.Commit();
+    return l;
+  }
+
+  /// Changes what a location does and where it is.
+  [Authorize(IsShopStaff)]
+  public void Revise(string name, string street, string postCode, string city, string hours,
+                             bool ships, bool collects, bool active) {
+    if (name.Trim() == "") { throw new Exception("A location needs a name."); }
+    if (this.IsDefault && !active) { throw new Exception("The default location holds the shop's stock — it stays in use."); }
+    this.Name = name.Trim();
+    this.Street = Bag.Blank(street);
+    this.PostCode = Bag.Blank(postCode);
+    this.City = Bag.Blank(city);
+    this.Hours = Bag.Blank(hours);
+    this.Ships = ships;
+    this.Collects = collects;
+    this.Active = active;
+    UnitOfWork.Commit();
+  }
+
+  /// Moves a location one place up (-1) or down (1) in the desk's order — which ships first.
+  [Authorize(IsShopStaff)]
+  public void Move(int by) {
+    var all = ShopLocations();
+    var at = all.FindIndex(l => l.Id == this.Id);
+    var to = at + by;
+    if (at < 0 || to < 0 || to >= all.Count) { return; }
+    all.RemoveAt(at);
+    all.Insert(to, this);
+    for (var i = 0; i < all.Count; i = i + 1) { all[i].Rank = i * 10; }
+    UnitOfWork.Commit();
+  }
+
+  /// Changes what `location` holds of `variant` by `change` (negative takes away), and records why. Answers what it holds
+  /// now. Anybody waiting for the variant to come back is mailed when it does.
+  [Server, Authorize(IsShopStaff)]
+  public static int AdjustStockAt(StockLocation? location, Variant variant, int change, StockReason reason, string note) {
+    var have = StockHeldAt(location, variant);
+    if (change == 0) { return have; }
+    if (have + change < 0) {
+      throw new Exception(StockLocation.Any() ? $"{NameOf(location)} has only {have}. You cannot take away {-change}."
+                                              : $"There are only {have} — you cannot take away {-change}.");
+    }
+    MoveStockAt(location, variant, change, 0, reason, note: note.Trim() == "" ? null : note.Trim());
+    StockAlert.SendWhenBack(variant);
+    UnitOfWork.Commit();
+    return have + change;
+  }
+
+  /// A location's name, or the shop's for the default of a shop without locations.
+  internal static string NameOf(StockLocation? location) {
+    return location == null ? ShopSettings.TheShop().Name : location.Name;
+  }
+
+  /// Limits a packer to the orders picked at one location — or, with none, lets them pack every location's (ShopAccount.osy
+  /// `PacksAt`). Staff are never limited.
+  [Authorize(IsShopStaff)]
+  public static void LimitPacker(Principal packer, StockLocation? location) {
+    if (!RoleGrant.Any(g => g.Member == packer && g.Role == ShopRole.Packer)) {
+      throw new Exception($"{(packer.DisplayName != "" ? packer.DisplayName : packer.Email)} is not a packer.");
+    }
+    ShopRoleLimit.Set(packer, ShopRole.Packer, location);
+    UnitOfWork.Commit();
+  }
+
+  /// What a location does, in a few words — "Sends parcels and hands orders over".
+  public string Duties() {
+    if (this.Ships && this.Collects) { return "Sends parcels and hands orders over"; }
+    if (this.Ships) { return "Sends parcels"; }
+    if (this.Collects) { return "Hands orders over"; }
+    return "Keeps stock only";
+  }
+}

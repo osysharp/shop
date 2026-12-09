@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// A sale as the counter's list shows it.
+public class CounterSaleRow {
+  public Order? Order;
+  public string Reference = "";
+  public DateTime PlacedAt;
+  public string Status = "";
+  public string PaidWith = "";
+  public int Items = 0;
+  public decimal Total = 0;
+}

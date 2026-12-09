@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public enum ReturnAskStatus {
+  [Label("Asked")] Asked,
+  [Label("Answered")] Answered,
+}

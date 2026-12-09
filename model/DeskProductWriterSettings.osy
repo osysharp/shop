@@ -1,0 +1,50 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The app's description writer (IProductWriter.osy) on the desk's settings: on or off, who answers for it, and what it
+/// drafted in the last 30 days and what that cost. Nothing when the app has no writer.
+[Composable]
+[Authorize(IsShopStaff)]
+component DeskProductWriterSettings() {
+  ProductWriterState? now = null;
+  string problem = "";
+  on mount { Load(); }
+  action Load() {
+    try { now = ProductWriterState.Now(); } catch (Exception ex) { problem = ex.Message; }
+  }
+  action TurnOn() {
+    try { ProductWriterState.TurnOn(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
+    Load();
+  }
+  action TurnOff() {
+    try { ProductWriterState.TurnOff(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
+    Load();
+  }
+  render {
+    if (now != null) {
+      Stack(gap: 2, label: now!.Name) {
+        SectionLabel(now!.Name);
+        if (now!.About != "") { Text(now!.About, color: Colors.TextSecondary, fontSize: FontSize.Label); }
+        if (!now!.Ready) {
+          Text(now!.NotReady, color: Colors.TextMuted, fontSize: FontSize.Label);
+        } else {
+          if (now!.On) {
+            Text("On — staff see “Draft a description” on every product. " + now!.AnsweredFor + " answers for it.");
+            Row { Button("Turn it off", onPress: TurnOff, size: Size.Sm); }
+          } else {
+            Text("Off — staff do not see “Draft a description”.");
+            Row { Button("Turn it on", onPress: TurnOn, size: Size.Sm, tone: Tone.Primary); }
+          }
+          Text($"Last 30 days: {now!.Drafts} drafts, ${(now!.CostMicros / 1000000m).ToString("0.00")} at the model's list price.",
+               color: Colors.TextMuted, fontSize: FontSize.Label);
+        }
+        if (problem != "") { Text(problem, color: Colors.Danger, fontSize: FontSize.Label); }
+      }
+    }
+  }
+}

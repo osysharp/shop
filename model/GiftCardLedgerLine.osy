@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// One change to a card, as the desk reads it.
+public class GiftCardLedgerLine {
+  public DateTime At;
+  public string What = "";
+  public decimal Amount = 0;
+  public decimal BalanceAfter = 0;
+  public string Note = "";
+  public string Who = "";
+  public string OrderReference = "";
+}

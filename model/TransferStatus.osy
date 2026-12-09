@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum TransferStatus {
+  [Label("On its way")] InTransit,
+  [Label("Received")] Received,
+  [Label("Called off")] Cancelled,
+}

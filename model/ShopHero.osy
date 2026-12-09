@@ -1,0 +1,50 @@
+// The shop's PLAIN DESIGN of the block types, drawn onto the site's block contracts — a hero, a row of
+// products, the shelves as tiles, a picture with words, a quote, the newsletter's sign-up, a banner and a gallery. The TYPES are
+// contracts — the general site's (`Osysharp.Site.Looks`: Hero, PictureWithWords, Quote, SignUp, Banner, PhotoGallery) and the shop's
+// (`Osysharp.Shop.Looks`: ProductRow, CategoryTiles) — and what staff arrange is stored as the type and its values. These
+// are the designs outside every look: what a store with no look of its own draws (Grounds & Grapes, Rust & Chrome), and
+// what a look without its own design of a type draws. Every colour, face and size is a theme token the store's own
+// theme sets. A look kit draws the same types in its own design (`component AtelierHero(…) : Hero`), and a store adds
+// blocks of its own the ordinary way — `[Block] component …` in its source.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// A photograph with a headline set over it, a sentence and one thing to do — the top of a page.
+public component ShopHero(string title, Markdown words = "", Picture photo = "", Picture second = "", string button = "Shop now", PageLink link = "/", Color ground = Colors.Surface) : Hero {
+  render {
+    var wide = Layout.AtLeast(Tablet);
+    // The words take the ink the theme PAIRS with the ground staff chose (`Violet` → `OnViolet`) — its own ink on the
+    // default ground, and the same ink on a ground the theme pairs nothing with.
+    Box(position: Position.Relative, overflow: Overflow.Hidden, bg: ground, color: Colors.On(ground, Colors.OnSurface),
+        minH: wide && photo != "" ? "72vh" : "auto", label: "Hero: " + title) {
+      if (photo != "") {
+        Image(picture: photo, alt: title, w: "100%", h: wide ? "100%" : "56vh", objectFit: ObjectFit.Cover,
+              position: wide ? Position.Absolute : Position.Relative, inset: wide ? "0" : "auto");
+        if (wide) {
+          Box(position: Position.Absolute, inset: "0", bgImage: "linear-gradient(0deg, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0) 65%)");
+        }
+      }
+      Stack(gap: 4, position: wide && photo != "" ? Position.Absolute : Position.Relative, left: "0", right: "0", bottom: "0",
+            px: wide ? 12 : 5, py: wide ? 12 : 8, maxW: "760px", color: wide && photo != "" ? Colors.OnImage : Colors.On(ground, Colors.OnSurface)) {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.05",
+             letterSpacing: "-0.01em");
+        if (words != "") { Markdown(words, fontSize: FontSize.Subhead, lineHeight: "1.5"); }
+        if (button != "") {
+          Row {
+            Link(href: link, label: button, display: Display.InlineFlex, bg: Colors.Primary, color: Colors.OnPrimary, px: 6, py: 3,
+                 rounded: Radius.Md, textDecoration: TextDecoration.None, fontWeight: FontWeight.Semibold) {
+              Text(button);
+            }
+          }
+        }
+      }
+    }
+  }
+}

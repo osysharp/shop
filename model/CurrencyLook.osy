@@ -1,0 +1,28 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// How a currency is written on a price tag.
+public class CurrencyLook {
+  public string Symbol = "";
+  public bool After = false;
+  /// How many decimals an estimate keeps: cents for the euro and the dollar, whole units for the crowns and the yen —
+  /// an estimate to the öre is precision nobody is owed.
+  public int Decimals = 2;
+
+  /// How `code` is written. A currency this does not know is written by its code after the number, to two decimals.
+  public static CurrencyLook OfCode(string code) {
+    if (code == "EUR") { return new CurrencyLook { Symbol = "€" }; }
+    if (code == "USD") { return new CurrencyLook { Symbol = "$" }; }
+    if (code == "GBP") { return new CurrencyLook { Symbol = "£" }; }
+    if (code == "JPY") { return new CurrencyLook { Symbol = "¥", Decimals = 0 }; }
+    if (code == "SEK") { return new CurrencyLook { Symbol = "kr", After = true, Decimals = 0 }; }
+    // The Norwegian and Danish crowns are "kr" at home too, and beside a Swedish shop's "charged as 165 kr" that would
+    // read as the same money — so they carry their codes.
+    if (code == "NOK" || code == "DKK" || code == "ISK" || code == "CZK" || code == "HUF") {
+      return new CurrencyLook { Symbol = code, After = true, Decimals = 0 };
+    }
+    return new CurrencyLook { Symbol = code, After = true };
+  }
+}

@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A variant's own price in a sold currency — the price list. A variant without one in a currency is sold at its own
+/// price converted at the day's rate and rounded (`Variant.SoldPrice`).
+[Unique(Variant, Currency, "That size already has a price in that currency.")]
+public entity VariantPrice {
+  [Required] Variant Variant;
+  /// ISO 4217: "EUR".
+  [Required, MaxLength(3)] string Currency;
+  decimal Price;
+  invariant Price > 0 message "A price is more than nothing.";
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+}

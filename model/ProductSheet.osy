@@ -77,7 +77,7 @@ public static class ProductSheet {
     var name = t.Get(row, "Product");
     var size = t.Get(row, "Size");
     var colour = t.Get(row, "Colour");
-    var slug = t.Get(row, "Slug") != "" ? t.Get(row, "Slug") : (name == "" ? "" : SlugOf(name));
+    var slug = t.Get(row, "Slug") != "" ? t.Get(row, "Slug") : (name == "" ? "" : Product.SlugOf(name));
     if (sku != "") {
       if (seenSkus.Contains(sku)) { return $"SKU {sku} is on an earlier line too."; }
       seenSkus.Add(sku);
@@ -186,7 +186,7 @@ public static class ProductSheet {
     if (category != null && (p.Category == null || p.Category!.Id != category!.Id)) { changes++; if (writing) { p.Category = category; } }
     if (stock != null && (int)stock!.Value != v!.Stock) {
       // The column is what the WHOLE shop holds; with locations, the difference is counted at the default one — which
-      // cannot hold less than nothing (Locations.osy).
+      // cannot hold less than nothing (StockLocation.osy).
       var change = (int)stock!.Value - v!.Stock;
       if (change < 0 && StockLocation.Any() && StockLocation.StockHeldAt(StockLocation.ShopDefault(), v!) + change < 0) {
         return $"Stock {(int)stock!.Value} is less than the other locations hold. Move it with a transfer, or count it at each location on the desk.";

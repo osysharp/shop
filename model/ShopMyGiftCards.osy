@@ -1,0 +1,27 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// The gift cards the signed-in customer bought: to whom, for how much, when they were sent.
+[Composable]
+public component ShopMyGiftCards() {
+  live var shop = ShopSettings.FirstOrDefault();
+  List<BoughtGiftCard> cards = [];
+  on mount { cards = GiftCard.Mine(); }
+  render {
+    Stack(gap: 3, label: "Gift cards you bought") {
+      if (cards.Count == 0) { Text("You have not bought a gift card.", color: Colors.TextMuted); }
+      foreach (var c in cards) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 3, borderTW: 1, border: Colors.Border) {
+          Stack(gap: 0, minW: "0") {
+            Text($"For {c.To}", fontWeight: FontWeight.Semibold);
+            Text($"{c.State} · valid until {c.ValidUntil}" + (c.OrderReference == "" ? "" : $" · order {c.OrderReference}"),
+                 color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          Text(ShopSettings.MoneyIn(c.Amount, c.Currency, shop), fontWeight: FontWeight.Semibold, whiteSpace: WhiteSpace.Nowrap);
+        }
+      }
+    }
+  }
+}

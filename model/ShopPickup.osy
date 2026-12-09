@@ -1,0 +1,84 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ── pickups ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// A carrier booked to come for the shop's parcels on a day.
+public entity ShopPickup {
+  /// The delivery provider's key — "postnord".
+  [Required, MaxLength(40)] string Carrier;
+  /// What staff call it, as it was when booked.
+  [MaxLength(80)] string? CarrierName;
+  DateOnly Date;
+  int Parcels = 1;
+  /// The carrier's reference, and where to see it.
+  [MaxLength(80)] string? Reference;
+  [MaxLength(500)] string? Url;
+  DateTime BookedAt;
+  /// Where the carrier comes — null: the shop (a shop without locations, or its default).
+  StockLocation? Location;
+  security { allow read, create, update when IsShopPacker; }
+
+  /// The KEY of the delivery provider an order went with — `DeliveryMethod` is "key" or "key/option".
+  ///
+  /// ⚠ The key, not the provider. The provider object is part of the app's setting — a carrier built with its API key
+  /// (`new PostNordDelivery { ApiKey = Secret.X }`) — so it never leaves the function holding it: each caller looks the
+  /// provider up where it uses it.
+  public static string CarrierKeyOf(Order order) {
+    var slash = order.DeliveryMethod.IndexOf("/");
+    return slash < 0 ? order.DeliveryMethod : order.DeliveryMethod.Substring(0, slash);
+  }
+
+  /// The carriers the shop sends with that can be asked to come for parcels.
+  [Authorize(IsShopPacker)]
+  public static List<PickupCarrier> Carriers() {
+    return App.Setting<ShopSetup>().Delivery.Where(d => d.IsReady() && d.BooksPickups())
+      .Select(d => new PickupCarrier { Key = d.Key, Name = d.Name }).ToList();
+  }
+
+  /// Parcels packed or sent today with `carrier` and not yet fetched — what a pickup is for. With locations, those picked
+  /// at `location` (null: every location's).
+  [Authorize(IsShopPacker)]
+  public static List<Order> ParcelsFor(string carrier, StockLocation? location = null) {
+    var since = DateTime.UtcNow.Date;
+    return Order.Where(o => o.Fulfilment == Fulfilment.Deliver
+                         && (o.Status == OrderStatus.Packed || (o.Status == OrderStatus.Fulfilled && o.FulfilledAt != null && o.FulfilledAt >= since)))
+                .ToList().Where(o => CarrierKeyOf(o) == carrier && (location == null || StockLocation.Same(o.Location, location))).ToList();
+  }
+
+  /// How many parcels `carrier` has to come for today at `location` (null: every location's) — what the desk offers to book.
+  [Authorize(IsShopPacker)]
+  public static int ParcelCount(string carrier, StockLocation? location = null) {
+    return ParcelsFor(carrier, location).Count;
+  }
+
+  /// Asks `carrier` to come for `parcels` parcels on `date`, from the shop's collection address — or, with locations, from
+  /// `location`'s (null: the default's). Throws the sentence to show when the carrier does not come for parcels, or said no.
+  [Authorize(IsShopPacker)]
+  public static ShopPickup Book(string carrier, DateOnly date, int parcels, StockLocation? location = null) {
+    if (parcels < 1) { throw new Exception("A pickup is for one parcel or more."); }
+    if (date < DateOnly.FromDateTime(DateTime.UtcNow)) { throw new Exception("Choose today or a later day."); }
+    var provider = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == carrier);
+    if (provider == null) { throw new Exception($"The shop does not send with {carrier}."); }
+    var shop = ShopSettings.TheShop();
+    var sent = ParcelsFor(carrier, location);
+    var booked = provider.BookPickup(new PickupRequest {
+      SendFrom = StockLocation.SenderAt(location),
+      Reference = $"{shop.OrderPrefix}PICKUP-{date.ToString("yyyyMMdd")}", Date = date, Parcels = parcels,
+      WeightGrams = sent.Sum(o => o.Lines.Sum(l => l.Variant.WeightGrams * l.Quantity)),
+      TrackingNumbers = sent.Where(o => o.Tracking != null).Select(o => o.Tracking!).ToList(),
+      From = new DeliveryAddress { Name = shop.Name, Street = shop.CompanyAddress ?? shop.CollectionAddress ?? "",
+                                   Country = shop.HomeCountry, Email = shop.ContactEmail },
+    });
+    if (booked == null) { throw new Exception("That carrier does not come for parcels — take them to a drop-off point."); }
+    var p = new ShopPickup { Carrier = carrier, CarrierName = provider.Name, Date = date, Parcels = parcels, Reference = booked.Reference,
+                             Location = location,
+                             Url = booked.Url == "" ? null : booked.Url, BookedAt = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return p;
+  }
+}

@@ -16,7 +16,7 @@ public entity BagLine {
   decimal PriceWhenAdded;
   /// A price the SHOP agreed for this line — a subscription's, per its interval. Never the customer's to write.
   [ForeignKey(Line)] AgreedLinePrice[] Agreed;
-  /// For a gift card: its amount and who it is for (GiftCards.osy) — at most one.
+  /// For a gift card: its amount and who it is for (GiftCardStatus.osy) — at most one.
   [ForeignKey(Line)] GiftCardChoice[] Gift;
   security {
     // SECURITY-INVARIANT(a-guest-row-is-its-visits) — a line is its bag's: a guest's only to its own visit.
@@ -66,7 +66,7 @@ public entity BagLine {
       var gift = this.Gift.FirstOrDefault();
       if (gift != null) { return this.Bag.GiftAmountNow(gift.Amount, rate); }
     }
-    // A wholesale account's bag is priced on its list (Wholesale.osy) — the OWNER's, whoever asks.
+    // A wholesale account's bag is priced on its list (PriceList.osy) — the OWNER's, whoever asks.
     var trade = WholesaleAccount.OfBag(this.Bag);
     if (trade != null) { return trade.PriceList.WholesalePrice(this.Variant, rate); }
     return rate == null ? this.Variant.PriceOf() : this.Variant.SoldPrice(rate);

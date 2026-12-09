@@ -1,0 +1,9 @@
+namespace Osysharp.Shop;
+
+/// What a provider answers when a check starts.
+public class AgeCheckStart {
+  /// The provider's handle for this check — kept by the shop, encrypted, and never shown to the page.
+  public string Handle = "";
+  /// Opens the provider's app on THIS device ("bankid:///?autostarttoken=…") — "" when it has none.
+  public string AppLink = "";
+}

@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// The shop's newsletter sign-up, with the words the reader agrees to beside the button — exactly what is kept.
+public component ShopNewsletter(string title = "The newsletter", string words = "What is new, once in a while. Every letter has a way out at the foot.", string button = "Sign up") : SignUp {
+  string list = "";
+  string consent = "";
+  on mount { list = ShopBlocks.NewsletterListKey(); consent = ShopCheckout.NewsletterWords(); }
+  render {
+    if (list != "" && consent != "") {
+      Stack(gap: 4, px: 5, py: 12, bg: Colors.Bg, color: Colors.OnBg, maxW: "720px", label: "Newsletter sign-up") {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold);
+        Text(words, fontSize: FontSize.Subhead, lineHeight: "1.5");
+        ListSignupForm(list, consent, source: "page", button: button);
+      }
+    }
+  }
+}

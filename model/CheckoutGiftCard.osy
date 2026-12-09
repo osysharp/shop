@@ -1,0 +1,47 @@
+// The parts of a store's pages gift cards and downloads need — in the store's theme, like the rest of the kit's
+// components: a gift card at the checkout, a balance anybody can check, the account's cards and downloads, a download
+// link's page, and the desk's gift cards.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// The checkout's gift card field: type a code, it goes on the bag, and the order pays with it first. `onChange`
+/// re-prices the checkout — its `ShopCheckout.Quote` then carries `GiftCards`, card by card, and `ToPay`.
+[Composable]
+[AllowAnonymous]
+public component CheckoutGiftCard(Action onChange) {
+  live var shop = ShopSettings.FirstOrDefault();
+  List<BagGiftCard> cards = [];
+  string code = "";
+  string problem = "";
+  bool open = false;
+  on mount { cards = BagGiftCard.Mine(); open = cards.Count > 0; }
+  action Open() { open = true; }
+  action Apply() {
+    problem = "";
+    try { BagGiftCard.Apply(code); code = ""; cards = BagGiftCard.Mine(); onChange(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Remove(BagGiftCard c) { c.Withdraw(); cards = BagGiftCard.Mine(); onChange(); }
+  render {
+    Stack(gap: 2, label: "Gift card") {
+      if (!open) {
+        Row() { Button("Pay with a gift card", onPress: Open, tone: Tone.Ghost, size: Size.Sm); }
+      } else {
+        foreach (var c in cards) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 3) {
+            Text($"Gift card ending {c.Last4}, {ShopSettings.MoneyIn(c.Available, c.Currency, shop)}", fontWeight: FontWeight.Semibold);
+            Button("Remove", onPress: () => Remove(c), tone: Tone.Ghost, size: Size.Sm);
+          }
+        }
+        Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "220px") { Field("Gift card code", value: code, placeholder: "ABCD-EFGH-JKLM-NPQR", onEnter: Apply); }
+          Button("Use it", onPress: Apply);
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

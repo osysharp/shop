@@ -1,0 +1,9 @@
+namespace Osysharp.Shop;
+
+public class ListPriceView {
+  public Guid Variant;
+  /// "" for the shop's own.
+  public string Currency = "";
+  public decimal Price = 0;
+  public int MinQuantity = 0;
+}

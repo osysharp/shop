@@ -152,16 +152,16 @@ partial entity ReturnRequest {
   }
 
   /// The replacement's goods have come back and it still owes something: the customer is mailed a payment link for the
-  /// difference (the order desk's `SendPayLink`) — its page pays through the order's provider, or, for a payment by
+  /// difference (the order desk's `PayLink.Send`) — its page pays through the order's provider, or, for a payment by
   /// hand, says how to pay.
   internal static void AskForDifference(Osysharp.Shop.Order replacement) {
     if (AmountDue(replacement) <= 0) { return; }
     var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == replacement.PaymentMethod);
     if (provider != null && provider.IsManual) {
-      // Asked for now, for what is left — the page and the mail show it.
-      replacement.PayInstructions = ShopSettings.HandPayInstructions(provider, PaymentRequestFor(replacement));
+      // The instructions for paying by hand, for what is left — the page and the mail show them.
+      replacement.PayInstructions = ShopSettings.HandPayInstructions(provider, ShopPayments.RequestFor(replacement));
       UnitOfWork.Commit();
     }
-    SendPayLink(replacement, true);
+    PayLink.Send(replacement, true);
   }
 }

@@ -1,5 +1,125 @@
 # Osysharp.Shop — changes
 
+## 3.0.0
+- The desk, the order desk and the counter grouped into classes (`osy restructure`), the last part of the move 2.0.0 began. Calls move:
+  - `AccountName(…)` → `OrderEvent.AccountName(…)`
+  - `AddProductPhoto(product, …)` → `product.AttachPhoto(…)`
+  - `AddressCanChange(…)` → `OrderContact.CanChange(…)`
+  - `AddressLine(…)` → `OrderContact.AddressLine(…)`
+  - `AddressLocked(…)` → `OrderContact.WhyLocked(…)`
+  - `AddToCounterSale(…)` → `Counter.Put(…)`
+  - `AddToDeskOrder(…)` → `DeskOrder.Put(…)`
+  - `AddVariant(product, …)` → `product.NewVariant(…)`
+  - `AdjustStock(variant, …)` → `variant.Adjust(…)`
+  - `ArchiveProduct(product)` → `product.Archive()`
+  - `AskForCustomer(…)` → `CounterCustomer.Ask(…)`
+  - `AskToMove(…)` → `OrderContact.AskToMove(…)`
+  - `AttachCounterCustomer(…)` → `CounterCustomer.Attach(…)`
+  - `BookPickup(…)` → `ShopPickup.Book(…)`
+  - `CancelCounterSale(…)` → `Counter.CancelSale(…)`
+  - `CancelOrder(…)` → `OrderDesk.Cancel(…)`
+  - `CanSellAt(…)` → `Counter.CanSellAt(…)`
+  - `CardPaidAtCounter(…)` → `Counter.CardPaid(…)`
+  - `CarrierKeyOf(…)` → `ShopPickup.CarrierKeyOf(…)`
+  - `ChangeMyOrderAddress(…)` → `OrderContact.ReaddressMine(…)`
+  - `ChangeOrderAddress(…)` → `OrderContact.Readdress(…)`
+  - `CheckCounterBag(…)` → `Counter.CheckBag(…)`
+  - `CheckCounterOrder(…)` → `Counter.CheckOrder(…)`
+  - `ConfirmCounterCustomer(c)` → `c.MarkConfirmed()`
+  - `ConfirmCustomer(ask, …)` → `ask.Confirm(…)`
+  - `ConfirmedCounterCustomer(…)` → `CounterCustomer.ConfirmedFor(…)`
+  - `CounterCardKey()` → `Counter.CardKey()`
+  - `CounterCode(…)` → `Counter.UseCode(…)`
+  - `CounterCodeFits(c, …)` → `c.CodeFits(…)`
+  - `CounterFind(…)` → `Counter.Find(…)`
+  - `CounterFindSale(…)` → `Counter.FindSale(…)`
+  - `CounterPayChoices(…)` → `Counter.PayChoices(…)`
+  - `CounterPaymentsFor(…)` → `Counter.PaymentsFor(…)`
+  - `CounterPayState(…)` → `Counter.PayState(…)`
+  - `CounterReceiptLink(…)` → `Counter.ReceiptLink(…)`
+  - `CounterReceiptPath(…)` → `Counter.ReceiptPath(…)`
+  - `CounterReturnLines(…)` → `Counter.LinesToTakeBack(…)`
+  - `CounterSale(…)` → `Counter.Tally(…)`
+  - `CounterSalesToday(…)` → `Counter.SalesToday(…)`
+  - `CounterWay(…)` → `Counter.Way(…)`
+  - `CountReasons()` → `StockMove.CountReasons()`
+  - `CreateProduct(…)` → `Product.Draft(…)`
+  - `DeskDeliveryChoices(…)` → `DeskOrder.Deliveries(…)`
+  - `DeskFindVariants(…)` → `DeskOrder.Find(…)`
+  - `DeskOrderLines(…)` → `DeskOrder.Lines(…)`
+  - `DeskOrderQuote(…)` → `DeskOrder.Quote(…)`
+  - `DeskReturnOutcome(r, …)` → `r.DeskOutcome(…)`
+  - `DropCustomer(…)` → `CounterCustomer.Drop(…)`
+  - `EmailCounterReceipt(…)` → `Counter.EmailReceipt(…)`
+  - `EndPayLinks(…)` → `PayLink.End(…)`
+  - `HandOverAtCounter(…)` → `Counter.HandOver(…)`
+  - `InOrderStage(…)` → `OrderDesk.InStage(…)`
+  - `IsShopWholesale` → `WholesaleAccount.IsTradeBuyer`
+  - `IsStaffMember()` → `OrderDesk.IsStaffMember()`
+  - `LabelLink(…)` → `OrderDesk.LabelLink(…)`
+  - `LimitCounter(…)` → `Counter.Limit(…)`
+  - `LimitRole(…)` → `ShopRoleLimit.Set(…)`
+  - `LocationDoes(l)` → `l.Duties()`
+  - `LowStock(…)` → `Variant.RunningLow(…)`
+  - `MailCounterReceipt(…)` → `Counter.MailReceipt(…)`
+  - `MarkDelivered(…)` → `OrderDesk.MarkDelivered(…)`
+  - `MarkPacked(…)` → `OrderDesk.MarkPacked(…)`
+  - `MarkPaid(…)` → `OrderDesk.MarkPaid(…)`
+  - `MarkSent(…)` → `OrderDesk.MarkSent(…)`
+  - `MessageCustomer(…)` → `OrderNote.SendToCustomer(…)`
+  - `MessagesAbout(…)` → `OrderNote.Conversation(…)`
+  - `MoveOrder(…)` → `OrderContact.Move(…)`
+  - `MovePhoto(image, …)` → `image.Move(…)`
+  - `MyCounters()` → `Counter.Mine()`
+  - `MyOrderContact(…)` → `OrderContact.Mine(…)`
+  - `NoteOnOrder(…)` → `OrderNote.Leave(…)`
+  - `NothingToDo(…)` → `OrderDesk.NothingToDo(…)`
+  - `OrderStageTabs()` → `OrderDesk.StageTabs()`
+  - `OrderStatusesIn(…)` → `OrderDesk.StatusesIn(…)`
+  - `OrderTimeline(…)` → `OrderEvent.Timeline(…)`
+  - `PaidByHandKeys()` → `OrderDesk.PaidByHandKeys()`
+  - `ParcelCount(…)` → `ShopPickup.ParcelCount(…)`
+  - `ParcelsFor(…)` → `ShopPickup.ParcelsFor(…)`
+  - `ParcelsToLabel()` → `OrderDesk.ParcelsToLabel()`
+  - `PayByLink(…)` → `PayLink.Checkout(…)`
+  - `PayLinkFor(…)` → `PayLink.Open(…)`
+  - `PaymentRequestFor(…)` → `ShopPayments.RequestFor(…)`
+  - `PickupCarriers()` → `ShopPickup.Carriers()`
+  - `PlaceCounterSale(…)` → `Counter.PlaceSale(…)`
+  - `PlaceDeskOrder(…)` → `DeskOrder.Place(…)`
+  - `RefundOrder(…)` → `OrderDesk.Refund(…)`
+  - `RemoveCounterGiftCard(…)` → `Counter.WithdrawGiftCard(…)`
+  - `RemoveFromDeskOrder(…)` → `DeskOrder.PutBack(…)`
+  - `RemovePhoto(image)` → `image.Detach()`
+  - `ReturnKindText(r)` → `r.KindText()`
+  - `ReturnLabelLine(r)` → `r.LabelLine()`
+  - `ReturnStatusText(r)` → `r.StatusText()`
+  - `ScanIntoCounterSale(…)` → `Counter.Scan(…)`
+  - `SendCounterCode(c)` → `c.SendCode()`
+  - `SendParcels()` → `OrderDesk.SendParcels()`
+  - `SendPayLink(…)` → `PayLink.Send(…)`
+  - `SetCounterQuantity(…)` → `Counter.SetQuantity(…)`
+  - `SetProductCustoms(product, …)` → `product.SetCustoms(…)`
+  - `SetProductGiftCard(product, …)` → `product.SetGiftCard(…)`
+  - `SetProductVat(product, …)` → `product.SetVat(…)`
+  - `SettleCounterReturn(r)` → `r.Settle()`
+  - `ShopCollectedSample(…)` → `Order.CollectedSample(…)`
+  - `ShopConfirmationSample(…)` → `Order.ConfirmationSample(…)`
+  - `ShopRefundedSample(…)` → `Order.RefundedSample(…)`
+  - `ShopShippedSample(…)` → `Order.ShippedSample(…)`
+  - `SlugOf(…)` → `Product.SlugOf(…)`
+  - `StartCounterPayment(…)` → `Counter.StartPayment(…)`
+  - `StartCounterSale(…)` → `Counter.StartSale(…)`
+  - `StartDeskOrder()` → `DeskOrder.Start()`
+  - `StartPicking(…)` → `OrderDesk.StartPicking(…)`
+  - `StockMoveNote(m)` → `m.Describe()`
+  - `TakeBackAtCounter(…)` → `CounterReturn.TakeBack(…)`
+  - `TodaysLabels()` → `OrderDesk.TodaysLabels()`
+  - `UpdateProduct(product, …)` → `product.Revise(…)`
+  - `VoidOrder(…)` → `OrderDesk.Void(…)`
+- No longer public, so a project cannot call them: `CounterCodeText()`, `CustomerViewOf(…)`, `StatusDetail(…)`, `StatusMoves(…)`, `StatusWords(…)`, `WhoIs(…)`. They are the package's own now.
+- A project moves when it bumps the kit: `use Osysharp.Shop@3;`, then the calls above.
+
 ## 2.0.0
 - Grouped into classes (`osy restructure`). Calls move:
   - `AcceptReturn(ret)` → `ret.Accept()`

@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+/// Why money went back to a card or to store credit — a fact, said in the reader's language when the ledger is read
+///. ⚠ Appended, never inserted: an enum is stored by position.
+public enum GiveBackCause {
+  [Label("Refunded")] Refunded,
+  [Label("Not paid in time")] NotPaidInTime,
+  [Label("Cancelled")] Cancelled,
+  [Label("Voided")] Voided,
+  [Label("Returned")] Returned,
+}

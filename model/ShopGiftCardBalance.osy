@@ -1,0 +1,36 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// What is left on a gift card — anybody may ask, by its code.
+[Composable]
+[AllowAnonymous]
+public component ShopGiftCardBalance() {
+  live var shop = ShopSettings.FirstOrDefault();
+  string code = "";
+  GiftCardBalanceView? answer = null;
+  string problem = "";
+  action Check() {
+    problem = "";
+    try { answer = GiftCard.BalanceOf(code); }
+    catch (Exception ex) { problem = ex.Message; answer = null; }
+  }
+  render {
+    Stack(gap: 4, label: "Check a gift card") {
+      Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+        Box(grow: 1, minW: "220px") { Field("Gift card code", value: code, placeholder: "ABCD-EFGH-JKLM-NPQR", onEnter: Check); }
+        Button("Check", onPress: Check, tone: Tone.Primary);
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      if (answer != null && !answer!.Found) { Alert(answer!.Problem, tone: Tone.Danger); }
+      if (answer != null && answer!.Found) {
+        Stack(gap: 1) {
+          Text($"Gift card ending {answer!.Ending}", color: Colors.TextMuted);
+          Text(ShopSettings.MoneyIn(answer!.Balance, answer!.Currency, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1");
+          Text(answer!.Problem != "" ? answer!.Problem : $"To spend until {answer!.ValidUntil}.", color: Colors.TextSecondary);
+        }
+      }
+    }
+  }
+}

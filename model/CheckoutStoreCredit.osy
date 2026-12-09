@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Ui;
+
+/// The signed-in customer's store credit at the checkout: what they hold, and a box to pay with it. Shows nothing to a
+/// visitor or a customer who holds none. `onChange` re-prices the checkout — its `ShopCheckout.Quote` then carries `Credit`
+/// and `ToPay`, and when the credit covers it all the order is placed with the payment "storecredit"
+/// (`StoreCredit.PaymentKey()`).
+[Composable]
+[AllowAnonymous]
+public component CheckoutStoreCredit(Action onChange) {
+  live var shop = ShopSettings.FirstOrDefault();
+  decimal balance = 0;
+  bool using = false;
+  bool inOwn = true;
+  on mount { balance = ShopAccount.MyCreditBalance(); using = StoreCredit.InUse(); inOwn = ShopCheckout.InShopCurrency(); }
+  // The box has already written `using` when this runs (a two-way binding) — this only tells the shop.
+  action Toggle() { StoreCredit.Use(using); onChange(); }
+  render {
+    // Store credit is the shop's own money, and pays an order in it only (StoreCredit.osy).
+    if (balance > 0 && inOwn) {
+      Checkbox($"Pay with my store credit — {ShopSettings.Money(balance, shop)}", value: using, onToggle: Toggle);
+    }
+  }
+}

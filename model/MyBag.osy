@@ -28,7 +28,7 @@ public static class MyBag {
       return visitBag;
     }
     // An exchange's replacement is placed from a bag of the customer's own that the shop fills and places at once
-    // (Returns.osy) — it is never the bag they shop in.
+    // (ReturnStatus.osy) — it is never the bag they shop in.
     var mines = Bag.Include(b => b.Lines).Where(b => b.Owner == me && (b.VisitId == null || !b.VisitId.StartsWith("exchange-")))
       .OrderBy(b => b.CreatedAt).ToList();
     var mine = mines.FirstOrDefault();
@@ -37,7 +37,7 @@ public static class MyBag {
     if (mine == null && visitBag != null) {
       // Signed in with no bag of their own yet: the visit's bag BECOMES theirs — claimed where it is, not copied, so
       // requests arriving together all claim the one row rather than each making an account bag of their own. An age
-      // verified for it was verified on this visit before anybody was signed in (AgeChecks.osy): it does not carry over.
+      // verified for it was verified on this visit before anybody was signed in (AgeCheckStatus.osy): it does not carry over.
       AgeCheck.Forget(visitBag!);
       visitBag!.Owner = me;
       UnitOfWork.Commit();
@@ -63,7 +63,7 @@ public static class MyBag {
     if (variant.Product.Status != ProductStatus.Listed) { return "That is no longer for sale."; }
     // A gift card is bought for somebody — `GiftCardChoice.PutInBag`, with who it is for.
     if (variant.Product.IsGiftCard) { return "Choose who the gift card is for."; }
-    // What one order can have: what the fullest location that sells holds (Locations.osy) — for a shop with one place,
+    // What one order can have: what the fullest location that sells holds (StockLocation.osy) — for a shop with one place,
     // its stock.
     var have = variant.Buyable();
     if (!variant.Unlimited && have == 0) { return "Sold out."; }

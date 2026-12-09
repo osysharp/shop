@@ -1,0 +1,31 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// Where staff sign in — the page they bookmark, in the store's own working shell. Signed in, it lists the staff pages
+/// they may open (`Nav.Pages()`), so a counter clerk is not sent to a desk they cannot open. A desk page opened signed
+/// out goes to the app's login page and back; this one is for coming in the front door. To use a page of your own,
+/// take this one over by name (`component ShopStaffSignInPage()` in the app), or leave it out:
+/// `use Osysharp.Shop@3 { without ShopStaffSignInPage; }`.
+[Route("/staff")] [Layout(WorkspaceFrame)] [AllowAnonymous] [Render(CSR)] [Title("Staff sign-in")]
+public component ShopStaffSignInPage() {
+  // Who is here, read once as the page opens — signing in opens it again.
+  var me = Session.CurrentUser;
+
+  render {
+    Stack(gap: 5, w: "100%", maxW: "420px", py: 16, label: "Staff sign-in") {
+      if (me != null) {
+        PageTitle("Signed in");
+        Stack(gap: 3, role: UiRole.Navigation, label: "Staff pages") {
+          foreach (var n in Nav.Pages()) { Link(href: n.To, label: n.Label) { Text(n.Label, color: Colors.Primary); } }
+        }
+      } else {
+        PageTitle("Sign in");
+        // Osysharp.UserAccounts' own form: the password, then an authenticator's code or setting one up when the account
+        // has (or the app asks for) two-step sign-in — what a desk that handles money should be able to require.
+        SignInForm(then: "/staff");
+      }
+    }
+  }
+}

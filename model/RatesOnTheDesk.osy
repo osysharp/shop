@@ -1,0 +1,37 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// The rates as the desk shows them (`DeskExchangeRates`).
+public class RatesOnTheDesk {
+  /// The app lists a provider — without one there is nothing to show.
+  public bool Listed = false;
+  public string Source = "";
+  /// The shop's own currency.
+  public string Own = "";
+  public List<string> Offered = [];
+  /// The rate job is running.
+  public bool Running = false;
+  /// What went wrong on the last fetch, or "".
+  public string Problem = "";
+  public List<DeskRate> Rates = [];
+
+  [Server, Authorize(IsShopStaff)]
+  public static RatesOnTheDesk Current() {
+    var setup = App.Setting<ShopSetup>();
+    if (setup.ExchangeRates == null) { return new RatesOnTheDesk(); }
+    var watch = RateWatch.FirstOrDefault(w => w.Status == RateWatchStatus.Watching);
+    var own = ShopSettings.TheShop().Currency;
+    var view = new RatesOnTheDesk {
+      Listed = true, Source = setup.ExchangeRates.Source, Own = own, Running = watch != null,
+      Problem = watch == null ? "" : watch.Problem,
+      Offered = setup.DisplayCurrencies.Where(c => c != own).ToList(),
+    };
+    foreach (var r in ExchangeRate.OrderBy(x => x.Currency).ToList()) {
+      view.Rates.Add(new DeskRate { Currency = r.Currency, PerUnit = r.PerUnit, Usable = ExchangeRate.Usable(r), Sold = r.Sold,
+                                    Date = r.RateDate == null ? "" : r.RateDate.Value.ToString("d MMMM") });
+    }
+    return view;
+  }
+}

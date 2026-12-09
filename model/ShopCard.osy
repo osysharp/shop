@@ -1,0 +1,32 @@
+// Finding things: a search with a sort and a size filter, and the sale shelf. Written once, dressed by each store's
+// theme; a store only says where its product pages live.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+
+/// One product as a listing shows it, with everything a card says already worked out — what `ShopSearchPage` hands a
+/// store's own card (`slot card { c => … }`).
+public class ShopCard {
+  public Product Product;
+  public string Name = "";
+  /// Where its page is.
+  public string Href = "";
+  /// Its cover photograph's address — `Image(src: c.Photo, alt: c.PhotoAlt)` — or "" when it has none.
+  public string Photo = "";
+  /// What the photograph shows: the words staff gave it, or the product's name.
+  public string PhotoAlt = "";
+  /// What it costs now, as the shop writes money ("€120").
+  public string Price = "";
+  /// What it cost before its sale, or "" when it is not marked down.
+  public string WasPrice = "";
+  /// "excl. VAT" in a shop that shows prices so, else "".
+  public string PriceNote = "";
+  /// How many can be bought now; null when it never runs out.
+  public int? Left;
+  public bool SoldOut;
+  /// "Sold out", "Only one left", "3 left" — or "" when there is plenty.
+  public string Stock = "";
+}

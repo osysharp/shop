@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The shop's own settings, edited in place — what a shop owner changes without a developer. A shop that has not been
+/// set up yet has no settings row, and only staff may make one: here it is made, from the shop's name.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskSettings() {
+  live var isSetUp = ShopSettings.Any();
+  render {
+    if (isSetUp) { DeskShopSettings(); } else { DeskFirstSettings(); }
+  }
+}

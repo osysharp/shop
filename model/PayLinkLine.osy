@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public class PayLinkLine {
+  /// "Kiambu AA — 250 g"; the two halves are `Product` and `Variant` for a page that writes them its own way.
+  public string Name = "";
+  public string Product = "";
+  public string Variant = "";
+  public int Quantity = 1;
+  public decimal Amount = 0;
+}

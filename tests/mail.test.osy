@@ -42,9 +42,9 @@ void the_shipped_mail_has_a_button_to_follow_the_parcel() {
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
-      MarkSent(order, "");
+      OrderDesk.MarkSent(order, "");
       Workflow.Settle(order);
       var mail = ShopMail.Single(m => m.Subject.StartsWith($"On its way — order {reference}"));
       Assert.Contains($"href=\"https://track.example/{reference}\"", mail.Html ?? "");
@@ -62,7 +62,7 @@ void a_store_can_send_its_own_template_for_one_kind_of_mail() {
   Buy("v-own", "Chelsea", "38", 1);
   StockAlert.NotifyMe(Pick("Chelsea", "38"), "own@example.test");
   runas (Desk) {
-    AdjustStock(Pick("Chelsea", "38"), 2, StockReason.Received, "");
+    Pick("Chelsea", "38").Adjust(2, StockReason.Received, "");
     var back = ShopMail.Single(m => m.To == "own@example.test");
     Assert.Equal("Back at Kit Test Shop: Chelsea (38)", back.Subject);
     Assert.Contains("Good news — it is back", back.Html ?? "");

@@ -23,7 +23,7 @@ Each of these is its own app on this one package: the design is the app's, the s
 | **Accounts** | customers and staff are one kind of account — `ShopAccount`, an Osysharp.UserAccounts `User` — so sign-up (which never says an address is taken — the mail tells its owner), sign-in, two-step sign-in, a reset by mail, a changed password, a changed address (moved once the new address confirms it), an address proven before the first sign-in (off by default) and erasure are that kit's, with the shop's own screens and mail; Customer, Staff, Packer and Counter roles; guest checkout still works |
 | **The bag** | kept per visit and saved on the account, merged at sign-in, re-checked against stock on return; "mail me when it is back"; one reminder about a bag left behind (to a reader of the list the store names), whose "Back to your bag" is a `ResumeBag` link that opens the bag on any device, signed in or not (`ShopResumeBag`), at today's prices and stock, and stops once the bag is ordered or emptied |
 | **Orders** | placing an order reserves its goods; an unpaid order lapses after the shop's hold days and puts them back; paid → sent → refunded, each step mailed. An order is read by the account it was placed from, the browser that placed it, staff — and whoever holds its link: every mail about it, the page a payment comes back to and the receipt carry an `OrderLink` (a year), opened by `ShopOrderByLink(link)` at `ShopSetup.OrderPath`; the reference alone opens nothing, and nobody lists orders. An order is priced by the shop: its workflow prices every customer's order again from the bag it came from, with the checkout's own computation, before it holds anything — an order written at any other price is refused. The link also sends things back — a guest has no account to return from: `ReturnAsk.WithLink`, by the account's own rules, refunded the way it was paid — and fetches the receipt. "Bought together" is a tally the order's workflow keeps; `BoughtTogetherRecount` (a row in the store's data, or `BoughtTogetherRecount.Start` at the desk) counts it again from every order, once or as often as asked, for orders paid before it existed |
-| **Payments** | Stripe Checkout (card, wallets) with its signed webhook; Klarna's hosted page (charged when the order is sent); bank transfer; pay on collection; a payment link for an order staff took by phone, or an exchange's difference — a `Pay` grant (`SendPayLink`, `ShopPayByLink`) that works for seven days and is taken back once the order is paid or called off |
+| **Payments** | Stripe Checkout (card, wallets) with its signed webhook; Klarna's hosted page (charged when the order is sent); bank transfer; pay on collection; a payment link for an order staff took by phone, or an exchange's difference — a `Pay` grant (`PayLink.Send`, `ShopPayByLink`) that works for seven days and is taken back once the order is paid or called off |
 | **Receipts** | a PDF per order, kept private and handed to its owner as a signed link — to the account (`Order.ReceiptLink`) and to whoever holds the order's link (`LinkedOrder.ReceiptLink`, the same document without the buyer's name and address) |
 | **Returns** | the customer returns lines from their order history within the shop's return window; staff accept them (the carrier that delivered books the return label, mailed as a PDF with its tracking; a carrier that cannot says so and the customer is told where to post it) and receive them; the refund goes back the way the money came, or as store credit |
 | **Exchanges** | another size, colour or product instead of the money (`ReturnRequest.Exchange`, or `ReturnRequest.ExchangeForCustomer` at the desk): the replacement is placed and held by its own order at once, linked to the original, sent free when the parcel is in; a dearer one is paid through a payment link for the difference, a cheaper one leaves the rest in store credit |
@@ -86,7 +86,7 @@ app MyShop {
   use Osysharp.Storage;
   use Osysharp.Http;
   // The shop reaches Stripe, Klarna and Resend and reads their keys. This is where the app allows each one.
-  use Osysharp.Shop@2 {
+  use Osysharp.Shop@3 {
     egress "api.stripe.com"; egress "api.resend.com"; egress "api.klarna.com"; egress "api.playground.klarna.com";
     secret "StripeApiKey"; secret "StripeWebhookSecret"; secret "ResendApiKey";
     secret "KlarnaUsername"; secret "KlarnaPassword";
@@ -366,7 +366,7 @@ it owed (BAS 1510) until staff record the money.
 |---|---|
 | ![Swish's code on the counter's screen, waiting for the payment](docs/counter-swish.png) | *From Grounds & Grapes, a coffee and wine shop built on the shop kit (`/staff/counter`).* |
 
-**A counter sale is an order.** `PlaceCounterSale` places the counter's bag through the checkout's own path: the order's
+**A counter sale is an order.** `Counter.PlaceSale` places the counter's bag through the checkout's own path: the order's
 workflow prices it again from the bag, takes its stock at the counter's location (`Order.Location`), and — paid — issues
 its invoice and hands it over (`Delivered` at once, the receipt PDF written; mailed with the "collected" mail when the
 customer gave an address). So the VAT report, the SIE file and the CSV count counter sales with the web's, and a return
@@ -374,14 +374,14 @@ over the counter is an ordinary return with its credit note. The order says wher
 `SoldBy`) and how it was paid.
 
 **Money is taken four ways.** A card on a terminal the shop runs itself (its bank's or acquirer's): the clerk charges it
-there and presses Paid, with the slip's number if they like (`CardPaidAtCounter`); it is given back on that terminal, and
+there and presses Paid, with the slip's number if they like (`Counter.CardPaid`); it is given back on that terminal, and
 the bookkeeping kit keeps it in clearing (BAS 1580) until the acquirer pays out. Swish: the customer scans the code on the
 screen with their own app, and only Swish's answer, asked over the shop's certificate, marks it paid. A Stripe reader
 (Stripe Reader S700 or BBPOS WisePOS E, driven from the server; `StripeTerminal`): a `card_present` payment intent handed to
 the reader, paid when Stripe says so, refunded by Stripe. And gift cards, store credit and discount codes as at the
 checkout. `ShopSetup.CounterCardByHand = false` hides the first. Cash is not offered — see below.
 
-**A clerk is bounded.** `ShopRole.Counter` sells at one counter when its grant names one (`LimitCounter`, the desk's
+**A clerk is bounded.** `ShopRole.Counter` sells at one counter when its grant names one (`Counter.Limit`, the desk's
 locations) and reads only what that counter hands over — its sales and the web's collections there; no parcel's order,
 no desk, no figures, no invoices, no books. A customer joins a sale only by reading out the code the shop mailed to their
 account; only then does the sale carry their account, and it is the order's workflow that puts it on the order.
@@ -465,7 +465,7 @@ Z report are a cash register's job.
   }
   ```
   Your own staff pages stand in the same frame (`[Layout(WorkspaceFrame)] [Nav("Orders", Order = 15)]`). To change one
-  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@2 { without
+  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@3 { without
   ShopCounterPage; }`. Their headings are `PageTitle`, which your own `PageTitle` dresses.
 - **Your look.** The components read your theme's tokens (`Bg`, `Surface`, `Primary`, `TextMuted`, your fonts). Change
   the theme and the account pages, the search and the desk change with it.

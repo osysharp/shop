@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// Anything else the shop tells somebody — paid, ready to collect, a reset link — in the shop's frame.
+[Email]
+internal component ShopNotice(string subject, string heading, string text, string? action = null, string? href = null) {
+  subject => subject;
+  render {
+    ShopMailLayout(heading) {
+      EmailHeading(heading);
+      EmailText(text);
+      if (action != null && href != null) { EmailButton(action, href); }
+    }
+  }
+}

@@ -44,7 +44,7 @@ void staff_list_their_customers_and_nobody_else_may() {
   runas (Maja) { Buy("v-c1", "Loafer", "38", 1); }
   runas (Desk) {
     var reference = Order.Single().Reference;
-    MarkPaid(Order.Single(), "");
+    OrderDesk.MarkPaid(Order.Single(), "");
     var maja = ShopAccount.Customers("berg").Single();
     Assert.Equal(1, maja.Orders);
     Assert.Equal(120m, maja.Spent);

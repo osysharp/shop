@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// What the counter shows while a payment is being taken — and when it is done.
+public class CounterPayView {
+  /// "waiting" · "paid" · "failed".
+  public string State = "waiting";
+  public string Message = "";
+  /// A link to the QR code to show, or "".
+  public string Qr = "";
+  public decimal ToPay = 0;
+}

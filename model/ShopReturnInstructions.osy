@@ -1,0 +1,23 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// Where to post a return when no carrier label can be had: the shop's address, and what to put inside.
+[Email]
+internal component ShopReturnInstructions(ReturnRequest ret) {
+  language => ret.Order.Language;
+  subject => $"Sending back your return for order {ret.Order.Reference} — {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    var order = ret.Order;
+    ShopMailLayout("Where to send your return") {
+      EmailHeading("Sending your return back");
+      EmailText("We have accepted your return. Please post the parcel to:");
+      EmailCode(Order.WithdrawalAddressee(shop));
+      EmailText($"Put a note inside with your order number, {order.Reference}, so we know whose it is — and keep the receipt from the post office until we have it.");
+      ShopOrderButton(order, "See your order");
+      EmailNote(ShopMailText.ReturnWhatNext(ret));
+    }
+  }
+}

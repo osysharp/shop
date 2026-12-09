@@ -105,7 +105,7 @@ void the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone() {
   var reference = Buy("v-margin", "Loafer", "38", 2);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     var line = OrderLine.Single(l => l.Order == order);
     Assert.Equal(50m, line.UnitCost);

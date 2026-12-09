@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+
+/// A product's price, and the struck-through one, as they are on a date.
+public class PriceOnDate {
+  public decimal Price;
+  public decimal? WasPrice;
+}

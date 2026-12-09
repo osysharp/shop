@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// The list's own mail — the confirmation — in the shop's frame.
+public class ShopListMails : ListMails {
+  public override RenderedEmail Confirmation(ListSubscriber subscriber, MailingList list, string confirmUrl) {
+    return ShopListConfirmation(subscriber, list, confirmUrl);
+  }
+}

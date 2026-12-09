@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// One photograph of a gallery, cropped to the gallery's shape.
+[Composable]
+internal component ShopGalleryPhoto(Picture photo, string title) {
+  render { Image(picture: photo, alt: title, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover, rounded: Radius.Sm); }
+}

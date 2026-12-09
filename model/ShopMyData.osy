@@ -1,0 +1,55 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The customer's data: a copy of all of it, and erasing the account.
+[Composable]
+public component ShopMyData() {
+  string link = "";
+  bool asking = false;
+  string problem = "";
+  bool erased = false;
+
+  action Copy() { link = ShopAccount.MyDataLink(); }
+  action Ask() { asking = true; problem = ""; }
+  action Close() { asking = false; }
+  action Erase() {
+    try { ShopAccount.EraseMine(); asking = false; erased = true; Session.SignOut(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 6, maxW: "560px") {
+      if (erased) {
+        Alert("Your account is erased. You can no longer sign in and will not be mailed; paid orders stay in the shop's books for the period the law requires.", tone: Tone.Success);
+      } else {
+        Stack(gap: 2) {
+          SectionLabel("A copy of your data");
+          Text("Your details, your orders and where they went, your returns and what we have mailed you — as a file.", color: Colors.TextMuted);
+          Row() {
+            if (link == "") { Button("Download my data", onPress: Copy); }
+            else { TextLink("Open the file (JSON)", to: link); }
+          }
+        }
+        Stack(gap: 2) {
+          SectionLabel("Erase your account");
+          Text("Your sign-in, email and phone are removed for good, and the shop stops mailing you. On orders you paid for, the name and address the invoice was made out to stay in the shop's books for as long as the bookkeeping law requires — then they go too.", color: Colors.TextMuted);
+          Row() { Button("Erase my account…", onPress: Ask, tone: Tone.Danger); }
+        }
+      }
+    }
+    if (asking) {
+      Dialog("Erase your account?", onDismiss: Close, subtitle: "This cannot be undone, and you are signed out.") {
+        Stack(gap: 4) {
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Keep it", onPress: Close);
+            Button("Erase it", onPress: Erase, tone: Tone.Danger);
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// A request to erase a customer — kept after it is done, as the record that it was.
+public entity ShopErasure {
+  [Required] ShopAccount Account;
+  DateTime RequestedAt;
+  DateTime? ErasedAt;
+  /// Who asked: the customer themselves, or staff acting on a request.
+  bool BySelf;
+  /// Why it could not run, while it is `Failed` — the sentence the customer and the desk are shown.
+  [MaxLength(1000)] string Problem = "";
+  ErasureStatus Status;                              // no default — ErasureRun owns it
+  security {
+    allow create when IsAuthenticated where Account == user;
+    allow create when IsShopStaff;
+    // The customer reads their own — whether it ran, and why not when it did not.
+    allow read when IsAuthenticated where Account == user;
+    allow read when IsShopStaff;
+  }
+}

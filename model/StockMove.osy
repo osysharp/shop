@@ -1,0 +1,60 @@
+// What staff do to an order. The catalogue needs no functions of its own — staff write products, variants and
+// photographs directly, and `security { }` on each is what lets them.
+//
+// ⚑ `[Authorize(IsShopStaff)]` IS THE LOCK. A refund's real effect — money leaving through a payment provider —
+//   touches no row, so no `security { }` rule could refuse it. The attribute is checked however the function is reached.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// One change to a variant's stock, and why — so the number on the shelf can be explained later. FACTS, never a
+/// sentence the shop writes: the order a return came from, the transfer it moved with, where stock came
+/// from — said in the reader's language when it is read (`StockMove.Describe`).
+///
+/// ⚑ `StockLocation.MoveStockAt` WRITES ONE FOR EVERY MOVE — a delivery, a count, an order holding, selling or giving back its goods, a
+///   return, a transfer — in the same commit as the move. So `Variant.Stock` is the running total of `Change` (and
+///   `Variant.Reserved` of `Held`), and who took how much, when and why is a row, never a guess.
+public entity StockMove {
+  [Required] Variant Variant;
+  /// Where it changed — null for a shop without locations (its one place).
+  StockLocation? Location;
+  /// Onto (or, negative, off) the shelf.
+  int Change;
+  /// Into (or, negative, out of) what is held for orders not paid yet.
+  int Held = 0;
+  [Required] StockReason Reason;
+  /// What staff wrote about it, as they wrote it ("Delivery 7").
+  [MaxLength(200)] string? Note;
+  /// The order it moved for (`Reserved`, `Variant.Sold`, `OrderCancelled`) or came back from (`Returned`), the transfer it moved
+  /// with (`TransferOut`/`TransferIn`), and where stock nobody counted in came from.
+  Order? Order;
+  StockTransfer? Transfer;
+  StockOrigin? Origin;
+  Principal? By;
+  security { allow read, create when IsShopStaff; }
+
+  /// The reasons staff give when they count stock themselves — the rest are written by the moves that make them.
+  public static StockReason[] CountReasons() {
+    return [StockReason.Received, StockReason.Correction, StockReason.Damaged, StockReason.Returned];
+  }
+
+  /// What a stock move says to whoever reads it — what staff wrote, as they wrote it; else said from its facts in the
+  /// reader's language: "Return on GG-1043", "To the warehouse", "Transfer to the warehouse called off".
+  public string Describe() {
+    if (this.Note != null && this.Note != "") { return this.Note!; }
+    if (this.Origin == StockOrigin.FirstStock) { return "First stock"; }
+    if (this.Origin == StockOrigin.Spreadsheet) { return "Imported from a spreadsheet"; }
+    if (this.Order != null) { return this.Reason == StockReason.Returned ? $"Return on {this.Order!.Reference}" : $"Order {this.Order!.Reference}"; }
+    if (this.Transfer != null) {
+      var t = StockTransfer.Include(x => x.From).Include(x => x.To).Single(x => x.Id == this.Transfer!.Id);
+      if (this.Reason == StockReason.TransferOut) { return $"To {t.To.Name}"; }
+      if (t.Status == TransferStatus.Cancelled) { return $"Transfer to {t.To.Name} called off"; }
+      return $"From {t.From.Name}";
+    }
+    return "";
+  }
+}

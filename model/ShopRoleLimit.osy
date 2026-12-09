@@ -1,0 +1,30 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// A packer or a counter clerk limited to ONE location — the orders they pick, pack and send, or the counter they sell
+/// at. Without one, a packer or clerk works at every location. Staff are never limited. (A shop without locations has
+/// nothing to limit.)
+[Unique(Member, Role, "They are already limited to a location for that role.")]
+public entity ShopRoleLimit {
+  [Required] Principal Member;
+  [Required] ShopRole Role;
+  [Required] StockLocation Location;
+  security {
+    allow read, create, update, delete when IsShopStaff;
+    // …and each person reads their own — what a counter clerk's page asks to know where they sell (Counter.osy).
+    allow read when IsAuthenticated where Member == user;
+  }
+
+  /// Limits `member`'s `role` to `location` — or, with none, lifts the limit.
+  public static void Set(Principal member, ShopRole role, StockLocation? location) {
+    var limit = ShopRoleLimit.FirstOrDefault(l => l.Member == member && l.Role == role);
+    if (location == null) {
+      if (limit != null) { limit.Delete(); }
+    } else if (limit == null) {
+      new ShopRoleLimit { Member = member, Role = role, Location = location! };
+    } else {
+      limit.Location = location!;
+    }
+  }
+}

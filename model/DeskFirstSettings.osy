@@ -1,0 +1,27 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The first settings row — the shop's name; everything else is the settings' defaults until the desk changes it.
+[Composable]
+[Authorize(IsShopStaff)]
+component DeskFirstSettings() {
+  string name = "";
+  string note = "";
+  action SetUp() {
+    if (name.Trim() == "") { note = "Give the shop a name."; return; }
+    ShopSettings.SetUpTheShop(name.Trim());
+  }
+  render {
+    Stack(gap: 3, maxW: "640px") {
+      Text("This shop has not been set up yet. Give it a name — everything else is set here once it has one.");
+      Field("Shop name", value: name);
+      Button("Set up the shop", onPress: SetUp, tone: Tone.Primary);
+      if (note != "") { Text(note, color: Colors.TextMuted); }
+    }
+  }
+}

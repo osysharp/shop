@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// A code of the customer's own — a gift or an apology — to type at the checkout.
+[Email]
+internal component ShopGiftCode(string code, string gives, DateOnly until) {
+  subject => $"A code from {ShopSettings.TheShop().Name}";
+  render {
+    ShopMailLayout($"A code for {gives} your next order") {
+      EmailHeading("A code for you");
+      EmailText($"Here is a code for {gives} your next order: {code}");
+      EmailCode(code);
+      EmailNote($"Type it at the checkout. It is yours alone, for one order, until {until.ToString("d MMMM")}.");
+      EmailButton("Go to the shop", ShopSettings.Link("/"));
+    }
+  }
+}

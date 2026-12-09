@@ -8,7 +8,7 @@ void a_basket_mixing_rates_states_the_vat_at_each_and_delivery_and_discount_foll
   runas (new Visitor { Id = "v-promo-vat" }) {
     runas (Desk) {
       var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; shop.VatReducedPercent = 12m; UnitOfWork.Commit();
-      SetProductVat(Product.Single(p => p.Name == "Chelsea"), VatClass.Reduced);
+      Product.Single(p => p.Name == "Chelsea").SetVat(VatClass.Reduced);
     }
     Bag("v-promo-vat", "Loafer", "38", 1);        // 120 at 25 %
     Bag("v-promo-vat", "Chelsea", "38", 1);       // 190 at 12 %; the visit's promo takes 10 % off
@@ -35,7 +35,7 @@ void a_basket_mixing_rates_states_the_vat_at_each_and_delivery_and_discount_foll
 void an_exempt_product_carries_no_vat() {
   runas (Desk) {
     var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit();
-    SetProductVat(Product.Single(p => p.Name == "Loafer"), VatClass.Exempt);
+    Product.Single(p => p.Name == "Loafer").SetVat(VatClass.Exempt);
   }
   var reference = Buy("v-exempt", "Loafer", "38", 1);
   runas (Desk) {
@@ -104,7 +104,7 @@ void a_business_in_another_eu_country_buys_without_vat_and_its_invoice_says_why(
       Assert.Equal(96m, order.Lines.Single().Price);
       Assert.Equal(0m, order.Vat);
       Assert.Equal("DE", order.VatRates.Single().Country);
-      MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
       var hex = Crypto.ToHex(order.ReceiptPdf()).ToUpper();
       Assert.Contains(Crypto.ToHex(Text.ToBytes("Reverse charge")).ToUpper(), hex);
     }
@@ -201,13 +201,13 @@ void a_parcel_leaving_the_eu_is_sold_without_vat_and_declared_to_customs() {
       Assert.Equal(136m, order.Total);
       Assert.Equal(0m, order.VatRates.Single().Vat);
       Assert.Equal("NO", order.VatRates.Single().Country);
-      MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
       // Customs needs the shop's EORI and each product's tariff number and origin — said before anything is booked.
-      Assert.Contains("EORI", Assert.Throws<Exception>(() => MarkSent(order, "")).Message);
+      Assert.Contains("EORI", Assert.Throws<Exception>(() => OrderDesk.MarkSent(order, "")).Message);
       ShopSettings.TheShop().Eori = "SE5566778899"; UnitOfWork.Commit();
-      Assert.Contains("tariff number", Assert.Throws<Exception>(() => MarkSent(order, "")).Message);
-      SetProductCustoms(Product.Single(p => p.Name == "Loafer"), "6403 99", "Leather shoes", "it");
-      MarkSent(order, "");
+      Assert.Contains("tariff number", Assert.Throws<Exception>(() => OrderDesk.MarkSent(order, "")).Message);
+      Product.Single(p => p.Name == "Loafer").SetCustoms("6403 99", "Leather shoes", "it");
+      OrderDesk.MarkSent(order, "");
       Workflow.Settle(order);
       Assert.Contains("customs=640399x1-IT-96&eori=SE5566778899", order.TrackingUrl);
     }
@@ -223,8 +223,8 @@ void a_parcel_inside_the_eu_carries_no_customs() {
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
       Assert.False(order.Exported);
-      MarkPaid(order, ""); Workflow.Settle(order);
-      MarkSent(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+      OrderDesk.MarkSent(order, ""); Workflow.Settle(order);
       Assert.DoesNotContain("customs=", order.TrackingUrl);
     }
   }

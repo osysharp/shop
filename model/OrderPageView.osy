@@ -1,0 +1,43 @@
+namespace Osysharp.Shop;
+
+/// One order as its page shows it to whoever holds the link: what it holds and costs, where it stands, and how it
+/// reaches them. Nothing about who it is for.
+public class OrderPageView {
+  public string Reference = "";
+  /// "3 October 2026", in the shop's time zone.
+  public string PlacedOn = "";
+  public OrderStatus Status;
+  public string StatusText = "";
+  /// Waiting for its payment — `PayInstructions` says how, for a payment with no page to go to.
+  public bool AwaitingPayment = false;
+  public string PayInstructions = "";
+  public string PaymentLabel = "";
+  public Fulfilment Fulfilment;
+  public string DeliveryLabel = "";
+  public List<PayLinkLine> Lines = [];
+  /// The currency the order was placed and charged in — the shop's own unless it was sold in another.
+  public string? Currency = null;
+  public decimal Discount = 0;
+  public decimal Delivery = 0;
+  public decimal Total = 0;
+  public decimal Vat = 0;
+  /// Paid already another way — store credit, gift cards, goods sent back in exchange — and what is left to pay.
+  public decimal PaidAlready = 0;
+  public decimal ToPay = 0;
+  /// The carrier's tracking number and the page to follow the parcel on — "" until it is sent.
+  public string Tracking = "";
+  public string TrackingUrl = "";
+  /// When it was paid, sent and delivered — "" for a step not reached.
+  public string PaidOn = "";
+  public string SentOn = "";
+  public string DeliveredOn = "";
+  /// Why it did not go through, or was called off — "" otherwise.
+  public string Problem = "";
+  /// Something in it may be sent back now — it was sent, and the shop's return window is open — until `ReturnsUntil`
+  /// ("12 November 2026"), through the link (`ReturnAsk.WithLink`), with the same rules as an account's return.
+  public bool CanReturn = false;
+  public string ReturnsUntil = "";
+  public List<ReturnableLine> Returnable = [];
+  /// Its returns, newest first.
+  public List<OrderPageReturn> Returns = [];
+}

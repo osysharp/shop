@@ -1,0 +1,71 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The day's labels, printed together: the packed parcels a carrier labels, booked in one press, and every label made
+/// today listed with its order — so a packer prints the batch at once rather than order by order. Each label stays on
+/// its order's Details too.
+///
+/// ⚑ A LIST OF PDFs, NOT ONE PDF. Joining the carriers' PDFs into one document needs a PDF reader/merger, and the kits
+///   have a writer only (Osysharp.PdfWriter writes text and rules) — so each label opens on its own, in order.
+[Composable]
+[Authorize(IsShopPacker)]
+public component DeskLabels() {
+  List<Order> packed = [];
+  List<LabelToPrint> labels = [];
+  List<string> problems = [];
+  bool open = false;
+  bool sending = false;
+  on mount { packed = OrderDesk.ParcelsToLabel(); }
+  action Open() { open = true; problems = []; packed = OrderDesk.ParcelsToLabel(); labels = OrderDesk.TodaysLabels(); }
+  action Close() { open = false; }
+  action Send() {
+    sending = true;
+    problems = OrderDesk.SendParcels();
+    packed = OrderDesk.ParcelsToLabel();
+    labels = OrderDesk.TodaysLabels();
+    sending = false;
+  }
+  render {
+    Row(justify: Justify.End, align: Align.Center, gap: 3, label: "Labels") {
+      if (packed.Count > 0) { Text($"{packed.Count} packed parcel(s) to label", color: Colors.TextMuted, fontSize: FontSize.Label); }
+      Button("Print labels…", onPress: Open);
+    }
+    if (open) {
+      Dialog("Print the day's labels", onDismiss: Close,
+             subtitle: "Book the packed parcels with their carriers, then open each label in turn and print it. The customers are mailed as each is sent.") {
+        Stack(gap: 4) {
+          if (packed.Count > 0) {
+            Stack(gap: 2, label: "Packed, not yet sent") {
+              SectionLabel($"Packed, not yet sent — {packed.Count}");
+              foreach (var o in packed) { Text($"{o.Reference} · {o.DeliveryLabel ?? ""}", color: Colors.TextMuted); }
+              Row(justify: Justify.End) {
+                Button(packed.Count == 1 ? "Send it and make the label" : $"Send all {packed.Count} and make the labels", onPress: Send,
+                       tone: Tone.Primary, disabled: sending);
+              }
+            }
+          }
+          foreach (var p in problems) { Alert(p, tone: Tone.Danger); }
+          Stack(gap: 2, label: "Today's labels") {
+            SectionLabel($"Today's labels — {labels.Count}");
+            if (labels.Count == 0) { Text("No labels yet today.", color: Colors.TextMuted); }
+            foreach (var l in labels) {
+              Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap, label: l.Reference) {
+                Stack(gap: 0) {
+                  Strong($"{l.Reference} · {l.Name}");
+                  Text($"{l.Delivery}{(l.Tracking == "" ? "" : " · " + l.Tracking)}", color: Colors.TextMuted, fontSize: FontSize.Label);
+                }
+                TextLink("Label (PDF)", to: l.Link);
+              }
+            }
+          }
+          Row(justify: Justify.End) { Button("Done", onPress: Close); }
+        }
+      }
+    }
+  }
+}

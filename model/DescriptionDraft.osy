@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// What happened when a draft was asked for: the offer, or the reason there is none.
+public class DescriptionDraft {
+  /// What stopped the writer, in words the staff member can act on — "" when there is an offer.
+  public string Problem = "";
+  public DescriptionOffer? Offer;
+}

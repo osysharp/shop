@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// A file of the app's own that goes with a mail — a return label to print. Only the shop's own workflows attach one:
+/// a mail row is written by staff or the shop itself, never by a customer.
+public class MailFile {
+  /// Where it is in the app's file store.
+  public string Path = "";
+  public string FileName = "";
+  public string ContentType = "application/octet-stream";
+}

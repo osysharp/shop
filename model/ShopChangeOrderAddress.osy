@@ -1,0 +1,42 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// A customer sends their own order to another address, from their account, before it goes out.
+[Composable]
+internal component ShopChangeOrderAddress(Order order, Action onDone) {
+  string street = "";
+  string postCode = "";
+  string city = "";
+  string problem = "";
+  on mount {
+    var c = OrderContact.Mine(order);
+    street = c == null ? "" : c.Street ?? "";
+    postCode = c == null ? "" : c.PostCode ?? "";
+    city = c == null ? "" : c.City ?? "";
+  }
+  action Save() {
+    problem = "";
+    // The country is not the customer's to change (see `OrderContact.AskToMove`): "" keeps the one the order has.
+    try { OrderContact.ReaddressMine(order, street, postCode, city, ""); onDone(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Close() { onDone(); }
+  render {
+    Dialog($"Send order {order.Reference} somewhere else", onDismiss: Close,
+           subtitle: "Until it goes out you can change the street and town it goes to. The country stays — the delivery was priced for it.") {
+      Stack(gap: 4) {
+        Field("Street", value: street);
+        Row(gap: 3) {
+          Box(w: "40%") { Field("Postcode", value: postCode); }
+          Box(grow: 1) { Field("City", value: city); }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 3, justify: Justify.End) {
+          Button("Keep it as it is", onPress: Close);
+          Button("Send it here", onPress: Save, tone: Tone.Primary);
+        }
+      }
+    }
+  }
+}

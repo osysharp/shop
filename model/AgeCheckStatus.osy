@@ -1,0 +1,30 @@
+// A VERIFIED AGE — the buyer proves it with an identity provider (BankID in Sweden) instead of typing a date of birth.
+//
+// The provider is the app's choice, like payment and delivery: it lists one in `ShopSetup.AgeVerifier` — a class
+// derived from `AgeVerifier`, which `Osysharp.Shop.BankIdAgeCheck` provides for BankID and another country's e-ID would provide
+// for its own. With none listed (or one not ready — its certificate not set) the checkout asks for the date of birth as
+// before, and the order says the age was DECLARED: the parcel is handed over against ID.
+//
+// ⚑ WHAT THE SHOP KEEPS IS THE LEAST THAT ANSWERS THE QUESTION. A provider tells the shop a date of birth (BankID gives
+//   a personal identity number, and the BankID kit turns it into the date and drops it). The shop keeps neither: a
+//   check records that the buyer was proved at least N years old — N the age the bag needed — and when, and by which
+//   provider. The order carries the same three facts; a verified order holds no date of birth at all. Nothing more is
+//   needed to sell the wine, to book the parcel or to answer an inspector, so nothing more is kept (data minimisation,
+//   GDPR art. 5(1)(c)).
+//
+// SECURITY-INVARIANT(an-age-is-verified-by-the-verifier): an order says "verified" only when the SERVER asked the
+//   provider and the provider said so, for THIS bag, recently. The check row is the customer's to write — the checkout
+//   writes it as them — so nothing it SAYS is trusted: a verified check carries a `Seal`, a keyed fingerprint
+//   (`Security.Fingerprint`, keyed by the app — no browser holds the key) over the bag, the provider, the age and the
+//   time, written only by `AgeCheck.Now` after the provider's own answer. `Bag.PriceFor` counts a check only when its seal
+//   is the one the server computes for THIS bag, and the order's workflow prices the order again the same way, so a row
+//   written by hand, a seal copied from another bag (another visit, another customer), or a stale one proves nothing.
+//   The provider's handle is kept encrypted with the bag's id inside it (`Crypto.Encrypt`), so a handle lifted from
+//   somebody else's check cannot be polled from this one either. Guarded by age.test.osy
+//   a_customer_cannot_write_a_verified_check_themselves, a_check_verified_on_one_visit_does_not_verify_another and
+//   a_handle_copied_from_another_bag_is_not_polled.
+
+namespace Osysharp.Shop;
+
+/// Where an age check stands.
+public enum AgeCheckStatus { Waiting, Verified, Failed }

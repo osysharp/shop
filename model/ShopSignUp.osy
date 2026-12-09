@@ -1,0 +1,51 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Open an account — and be signed in to it. For an address that already has one the page says only that a message is on
+/// its way; the mail tells the address's owner. When the shop asks for a proven address, a new account and a taken
+/// address are answered alike: the page asks for the code the mail carries (a new address's mail has one).
+[Composable]
+public component ShopSignUp(string then = "/account") {
+  string name = "";
+  string email = "";
+  string password = "";
+  string problem = "";
+  string mailed = "";
+  string enrolment = "";
+
+  action Submit() {
+    problem = "";
+    try {
+      var step = SignUp(email, password, name);
+      if (step.Ticket != "") { Session.SignIn(step.Ticket, then); return; }
+      if (step.MustEnrol) { enrolment = step.Enrolment; return; }
+      mailed = step.Account != "" ? step.Account : email.Trim().ToLower();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    if (mailed != "") {
+      ShopAddressCodeStep(mailed, password, "Create an account", then: then,
+                          intro: $"We have sent a message to {mailed}. Type the code it gives you — or open its link.");
+    } else if (enrolment != "") {
+      Stack(gap: 5, w: "100%", maxW: "420px") {
+        PageHead("Create an account");
+        SecondFactorEnrolment(email, "", then, enrolment: enrolment);
+      }
+    } else {
+      Stack(gap: 5, w: "100%", maxW: "420px") {
+        PageHead("Create an account", subtitle: "Keep your bag between visits, follow your orders and send things back.");
+        Field("Your name", value: name);
+        Field("Email", value: email, type: "email");
+        Field("Password", value: password, type: "password", hint: "At least 8 characters.", onEnter: Submit);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Button("Create account", onPress: Submit, tone: Tone.Primary, size: Size.Lg);
+        TextLink("I already have an account", to: "/login");
+      }
+    }
+  }
+}

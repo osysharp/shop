@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// Under a bag line: what changed since it went in — sold out, fewer left, a new price — or nothing.
+[Composable]
+[AllowAnonymous]
+public component ShopLineNote(BagLine line) {
+  string note = "";
+  // Read when the bag is opened — the checkout checks again, so a change while it is open is still caught there.
+  on mount { note = line.Problem(); }
+  render {
+    if (note != "") { Text(note, fontSize: FontSize.Label, color: Colors.Danger, role: UiRole.Status); }
+  }
+}

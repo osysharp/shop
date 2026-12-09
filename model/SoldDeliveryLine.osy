@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+public class SoldDeliveryLine {
+  public string Id = "";
+  public string Label = "";
+  /// Set by the desk, or "" — then `ExchangeRate.Converted` applies.
+  public string Set = "";
+  public decimal Converted = 0;
+}

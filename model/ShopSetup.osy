@@ -1,0 +1,113 @@
+// How this shop takes money and hands goods over — the providers the APP chooses, through `app.Shop`.
+//
+// The shop depends on the two contracts (`Osysharp.Payments`, `Osysharp.Shipping`) and on no provider. An app lists
+// what it offers, once:
+//
+//     app.Shop = new ShopSetup {
+//       Payments = [ new StripePayments { ApiKey = Secret.StripeApiKey, WebhookSecret = Secret.StripeWebhookSecret },
+//                    new ManualPayment { Key = "banktransfer", Label = "Bank transfer" } ],
+//       Delivery = [ new FlatRateDelivery { Label = "Delivery" }, new CollectInStore() ],
+//     };
+//
+// ⚑ THE SETUP IS CONFIGURATION — worked out once per app version and kept — so it does NOT read the
+//   shop's own settings. The SHOP reads them, where it uses them, so a change on the desk applies to the next order
+//   without a recompile:
+//   - a `ManualPayment` given no `Instructions` (and not offered only when collecting) is paid into the shop's account,
+//     and tells the customer the desk's `BankDetails` (`ShopSettings.HandPayInstructions`);
+//   - a `FlatRateDelivery` given no `Price` charges the desk's `DeliveryFee`, and is free from the desk's
+//     `FreeDeliveryFrom` when given no `FreeFrom`; a `CollectInStore` given no `Address` is at the desk's
+//     `CollectionAddress` (`ShopSettings.FillFromTheDesk`). Another carrier keeps the prices it is given.
+//
+// ⚑ PROVIDER EVENTS ARRIVE AT ONE ENDPOINT, and the address is the app's to declare — a package opens no routes:
+//     new RestApi("Payments") { Route = "payments", Auth = new ApiAuth { Anonymous = true },
+//       Endpoints = [ new Endpoint(ShopPaymentEvents) { Method = HttpMethod.Post, Path = "/{provider}/events",
+//                                                       Raw = true, Headers = ["Stripe-Signature"] } ] }
+//   `Headers` names every header the listed providers' webhooks need (each provider's `EventHeaders`).
+//   ⚠ Declare it EXACTLY so — `Route = "payments"`, no `Version` — because the shop hands each provider the address it
+//   is served at, `{App.BaseUrl}/api/rest/v1/payments/{provider}/events` (every API is served at /api/rest/v{major}/{route}/…).
+//   The shop registered `/payments/{provider}/events` until 2026-10-21, which nothing serves: a provider's callback got a 404.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// What the app offers. Unset, a shop takes a bank transfer and hands goods over at the counter.
+[AppSetting("Shop")]
+public class ShopSetup {
+  public List<IPaymentProvider> Payments = [
+    new ManualPayment { Key = "banktransfer", Label = "Bank transfer", Description = "Pay by transfer; the order is held while it arrives." },
+  ];
+  public List<IDeliveryProvider> Delivery = [ new CollectInStore() ];
+  /// How the shop's counter takes money besides a card terminal it runs itself (Counter.osy): Swish's QR code
+  /// (`SwishPayments`), a Stripe reader (`StripeTerminal`) — each refunded through the provider in `Payments` it names.
+  public List<ICounterPayment> CounterPayments = [];
+  /// Offer "Card on the terminal" at the counter: a card taken on a terminal the shop's bank or acquirer runs, apart
+  /// from this app, and recorded by the clerk (and refunded on that terminal).
+  public bool CounterCardByHand = true;
+  /// Payment keys offered only when the goods are collected — "pay on collection".
+  public List<string> OnlyWhenCollecting = [];
+  /// Payment keys offered only to a wholesale account that pays by invoice (PriceList.osy) — an invoice with its price
+  /// list's terms. Such an order goes out before it is paid.
+  public List<string> OnlyForWholesale = [];
+  /// Where the store shows a product and a category — `{slug}` or `{id}` stands for the row. The sitemap lists these.
+  public string ProductPath = "/p/{slug}";
+  public string CategoryPath = "/shop/{slug}";
+  /// Where the store's checkout is — what its analytics reports as `begin_checkout`, and what robots.txt keeps out.
+  public string CheckoutPath = "/checkout";
+  /// Checks a business buyer's VAT number (`Osysharp.Shop.VatNumbers`). Null: the shop sells to everyone with VAT.
+  public IVatNumberCheck? VatNumbers = null;
+  /// Proves a buyer's age with an identity provider (`Osysharp.Shop.BankIdAgeCheck`'s `BankIdAgeCheck`) — AgeCheckStatus.osy.
+  /// Null, or not `Offered()` yet: the checkout asks for a date of birth, and the parcel is handed over against ID.
+  public AgeVerifier? AgeVerifier = null;
+  /// With a provider offered: whether goods with an age are sold ONLY to a verified buyer. False lets a buyer give a
+  /// date of birth instead — the order then says so, and whoever hands it over checks ID.
+  public bool AgeMustBeVerified = false;
+  /// How long a verification counts for the bag it was made for.
+  public int AgeCheckValidHours = 24;
+  /// Where the rates come from when the store shows prices in a visitor's own currency (IExchangeRates.osy) —
+  /// `Osysharp.Shop.ExchangeRates`'s `EcbRates`. Null: every price is in the shop's own currency, and no picker is offered.
+  public IExchangeRates? ExchangeRates = null;
+  /// The currencies a visitor may choose to see prices in, besides the shop's own — ISO 4217 codes. Only a DISPLAY:
+  /// orders, invoices, VAT and payments stay in the shop's own currency.
+  public List<string> DisplayCurrencies = [];
+  /// How many days a rate is shown after the day it is for. Past it the price is shown in the shop's own currency.
+  /// Six covers a weekend and a two-day holiday (Easter), when the ECB publishes nothing.
+  public int RatesStaleAfterDays = 6;
+  /// The mail the shop sends. Derive from `ShopMails` and override a method to send your own template for that mail.
+  public ShopMails Mails = new ShopMails();
+  /// Where a customer's orders are on the store — their account page, after `SiteUrl`.
+  public string AccountPath = "/account";
+  /// Where the store's page for ONE order is — what every mail about an order opens ("See your order"), and where a
+  /// payment provider sends the customer back to, then `/` and the `OrderLink` grant. The page takes it as
+  /// `[Route("/order/{link}")] component P(OrderLink link)` and shows `ShopOrderByLink(link)`. A link, never the
+  /// reference: a reference opens nothing.
+  public string OrderPath = "/order";
+  /// Where the bag is on the store — what a bag reminder's button opens, after `SiteUrl`.
+  public string BagPath = "/bag";
+  /// The mailing list (`Osysharp.MailingLists`, declared in `app.MailingLists`) the checkout and the account offer to
+  /// join — "" offers none.
+  public string NewsletterList = "";
+  /// The list whose confirmed readers get ONE reminder about a bag they left with things in it — "" sends none. Its
+  /// consent is the reader's: the words they agreed to must say so ("…and a reminder if I leave something in my bag").
+  public string BagReminderList = "";
+  /// How long a bag sits untouched before its reminder.
+  public int BagReminderHours = 24;
+  /// Where the store's page for a bag link is — the reminder's "Back to your bag" is this, then `/` and the `ResumeBag`
+  /// grant; the page takes it as `[Route("/bag/back/{link}")] component P(ResumeBag link)` and shows `ShopResumeBag(link)`.
+  public string ResumeBagPath = "/bag/back";
+  /// Where the store's page for a payment link is — the link a customer is mailed is this, then `/` and the `Pay` grant
+  /// (`PayLink.Send`); the page takes it as `[Route("/pay/{pay}")] component P(Pay pay)` and shows `ShopPayByLink(pay)`.
+  public string PayLinkPath = "/pay";
+  /// Where the store's page for a download link is — what the downloads mail links to, then `/` and the `DownloadLink`
+  /// grant; the page takes it as `[Route("/download/{link}")] component P(DownloadLink link)` (`ShopDownload(link)`).
+  public string DownloadPath = "/download";
+  /// Where the store lets anybody check what is left on a gift card — what a gift card's mail links to.
+  public string GiftCardBalancePath = "/gift-card";
+  /// The month (1–12) and day the shop's FISCAL year ends — 12/31 when it is the calendar year. An invoiced buyer kept
+  /// for the books counts from it (`ShopAccount.BooksKeepUntil`): Bokföringslagen keeps an accounting record for seven years from the
+  /// end of the calendar year in which its fiscal year ended. An organisation's policy may set it.
+  [OrgPolicy(OrgPolicyMode.Default, Name = "Shop fiscal year end (month)")] public int FiscalYearEndMonth = 12;
+  [OrgPolicy(OrgPolicyMode.Default, Name = "Shop fiscal year end (day)")] public int FiscalYearEndDay = 31;
+}

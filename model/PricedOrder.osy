@@ -1,0 +1,50 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// What an order costs — worked out by `Bag.PriceFor`. It says nothing of HOW it is paid (store credit, a provider): that
+/// is the customer's choice, and changes no price.
+public class PricedOrder {
+  /// The currency it is priced in — the bag's (`ExchangeRate.BagCurrency`) — and the day's rate that priced it (1: the shop's own).
+  public string Currency = "";
+  public decimal Rate = 1;
+  public DateTime? RateDate = null;
+  public string? RateSource = null;
+  public decimal Subtotal = 0;
+  public decimal Discount = 0;
+  public decimal Delivery = 0;
+  public decimal Total = 0;
+  /// Of `Total`, what is gift cards sold — without VAT and out of `VatRates` unless they are sold as single-purpose
+  /// vouchers (`GiftCardsSinglePurpose`), whose VAT is `GiftCardsSoldVat`.
+  public decimal GiftCardsSold = 0;
+  public bool GiftCardsSinglePurpose = false;
+  public decimal GiftCardsSoldVat = 0;
+  /// What the gift cards on the bag pay (never a customer's to choose — as much as they hold), and of it what
+  /// single-purpose cards pay, with the VAT already paid inside that part.
+  public decimal GiftCardUsed = 0;
+  public decimal SinglePurposeUsed = 0;
+  public decimal VoucherVat = 0;
+  /// The VAT included in `Total`.
+  public decimal Vat = 0;
+  public bool ReverseCharge = false;
+  public bool Exported = false;
+  public string? BuyerVatNumber = null;
+  public string? BuyerCompany = null;
+  /// The age the goods need (0: none), and the date of birth that proves it — or, verified, who proved it and when
+  /// (and then no date of birth).
+  public int AgeChecked = 0;
+  public DateOnly? BornOn = null;
+  public string? AgeVerifiedBy = null;
+  public DateTime? AgeVerifiedAt = null;
+  public int HoldDays = 0;
+  public List<Adjustment> Adjustments = [];
+  public List<PricedLine> Lines = [];
+  public List<PricedVat> VatRates = [];
+  /// What a payment provider is shown — the goods, delivery and anything taken off, per VAT rate; they add up to `Total`.
+  public List<PaymentLine> PaymentLines = [];
+}

@@ -56,4 +56,83 @@ public entity OrderContact {
     var town = $"{postCode ?? ""} {city ?? ""}".Trim();
     return string.Join(", ", new List<string> { name ?? "", street ?? "", town }.Where(s => s != ""));
   }
+
+  // ── a new address ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Whether an order may still go to another address — delivered, not yet out of the door, with no label made.
+  public static bool CanChange(Osysharp.Shop.Order order) {
+    return order.Fulfilment == Fulfilment.Deliver
+        && (order.Status == OrderStatus.Reserved || order.IsBeingPrepared())
+        && order.Tracking == null && order.LabelPath == null;
+  }
+
+  /// Why an order's address cannot change now — "" when it can.
+  public static string WhyLocked(Osysharp.Shop.Order order) {
+    if (order.Fulfilment != Fulfilment.Deliver) { return $"Order {order.Reference} is not delivered — there is no address to change."; }
+    if (order.Tracking != null || order.LabelPath != null || order.IsSent()) {
+      return $"Order {order.Reference} has gone out already — the carrier has the address on its label.";
+    }
+    if (order.Status != OrderStatus.Reserved && !order.IsBeingPrepared()) { return $"Order {order.Reference} is {order.Status.Label}."; }
+    return "";
+  }
+
+  /// Staff send an order to another address before it goes out. See `Move` for what may change.
+  [Authorize(IsShopStaff)]
+  public static void Readdress(Osysharp.Shop.Order order, string street, string postCode, string city, string country) {
+    var me = Session.CurrentUser;
+    AskToMove(order, street, postCode, city, country, me == null ? "the shop" : $"{OrderEvent.AccountName(me!)} (staff)");
+  }
+
+  /// The customer sends their own order to another address, from their account, before it goes out.
+  public static void ReaddressMine(Osysharp.Shop.Order order, string street, string postCode, string city, string country) {
+    var me = Session.CurrentUser;
+    if (me == null || order.Account != me) { throw new Exception("Sign in with the account that placed the order."); }
+    AskToMove(order, street, postCode, city, country, "the customer");
+  }
+
+  /// Where the signed-in customer's own order goes — null for an order that is not theirs.
+  public static OrderContact? Mine(Osysharp.Shop.Order order) {
+    var me = Session.CurrentUser;
+    if (me == null || order.Account != me) { return null; }
+    return OrderContact.FirstOrDefault(c => c.Order == order);
+  }
+
+  /// Checks a new address and hands it to the order's workflow, which writes it.
+  ///
+  /// ⚑ THE COUNTRY STAYS. A delivery was priced — and its VAT charged — for the country it was ordered to, and a paid
+  ///   order's money is already taken; a new country could cost more to send and carry another country's VAT. So a new
+  ///   street, post code or town is fine (no carrier here prices by them), and a new country is refused with what to do.
+  public static void AskToMove(Osysharp.Shop.Order order, string street, string postCode, string city, string country, string who) {
+    var locked = WhyLocked(order);
+    if (locked != "") { throw new Exception(locked); }
+    if (street.Trim() == "" || postCode.Trim() == "" || city.Trim() == "") { throw new Exception("Give the whole address — street, post code and town."); }
+    var contact = order.Contact.FirstOrDefault();
+    if (contact == null) { throw new Exception($"Order {order.Reference} has nobody to deliver to."); }
+    var was = StockLocation.CountryCode(contact.Country ?? "");
+    var now = country.Trim() == "" ? was : StockLocation.CountryCode(country);
+    if (was != "" && now != was) {
+      throw new Exception($"Order {order.Reference} was priced for delivery to {contact.Country} — its delivery and its VAT depend "
+        + "on the country. To send it to another country, cancel it (or refund it) and place it again.");
+    }
+    OrderLifecycle.RaiseChangeAddress(order, street.Trim(), postCode.Trim(), city.Trim(), contact.Country ?? country.Trim(), who);
+  }
+
+  /// Writes the new address on the order's contact and records the change — called by the order's workflow, as the shop.
+  public static void Move(Osysharp.Shop.Order order, string street, string postCode, string city, string country, string who) {
+    var contact = order.Contact.FirstOrDefault();
+    if (contact == null) { return; }
+    var before = AddressLine(contact.Street, contact.PostCode, contact.City);
+    contact.Street = street;
+    contact.PostCode = postCode;
+    contact.City = city;
+    if (country != "") { contact.Country = country; }
+    new OrderEvent { Order = order, Kind = OrderEventKind.AddressChanged, At = DateTime.UtcNow, Who = who,
+                     Text = $"From {before} to {AddressLine(street, postCode, city)}" };
+  }
+
+  /// An address as one line — "Hornsgatan 64, 11821 Stockholm".
+  public static string AddressLine(string? street, string? postCode, string? city) {
+    var town = $"{postCode ?? ""} {city ?? ""}".Trim();
+    return string.Join(", ", new List<string> { street ?? "", town }.Where(s => s != ""));
+  }
 }

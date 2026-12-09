@@ -1,0 +1,5 @@
+namespace Osysharp.Shop;
+
+// ── counting the orders paid before the tally existed ─────────────────────────────────────────────────────────────
+
+public enum TallyRecountStatus { Asked, Done }

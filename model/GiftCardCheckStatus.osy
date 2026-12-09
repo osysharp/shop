@@ -1,0 +1,9 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public enum GiftCardCheckStatus {
+  [Label("Asked")] Asked,
+  [Label("Answered")] Answered,
+}

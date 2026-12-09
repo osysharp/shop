@@ -1,0 +1,37 @@
+// Returns. A customer who bought signed in sends things back from their order history: they pick what, and why, one
+// line at a time, while the return is still waiting for the parcel. Staff open the parcel, and the return refunds what
+// came back — through the payment provider that took it, or by hand, or as STORE CREDIT — and puts it back in stock.
+//
+// ⚑ A RETURN REFUNDS ITS OWN LINES, never the order's face value. An order can be returned in parts, and each part is
+//   refunded for what those lines cost — the order itself stays `Sent`. A whole-order refund is the desk's separate
+//   `OrderDesk.Refund`, for when the shop gives everything back unasked.
+//
+// ⚑ THE CUSTOMER NEVER WRITES AN AMOUNT. They choose lines and quantities; what that is worth is worked out when the
+//   parcel is received, from the prices on the order.
+//
+// ⚑ AN EXCHANGE IS A RETURN WHOSE MONEY BUYS SOMETHING ELSE. Asking for one (`ReturnRequest.Exchange`) places a REPLACEMENT order
+//   at once — through the checkout's own path, so its goods are held by its own workflow like any order's — linked to
+//   the original (`Order.ExchangeFor`), delivered free, and waiting unpaid until the parcel is in. When it is, what came
+//   back is set against the replacement (`Order.ExchangeCredit`): equal value, it is paid and goes out; worth more, the
+//   customer is sent a link to pay the difference; worth less, what is over goes to their store credit (or back to them,
+//   for a guest). The books see what happened: a credit note for what came back, an invoice for what went out.
+//
+// ⚑ A RETURN LABEL COMES FROM THE CARRIER THAT BROUGHT IT. Staff accepting a return (`ReturnRequest.Accept`) — or the customer
+//   asking for a code (`ReturnRequest.SendItBack`) — books the parcel back through the delivery provider the order went with, and the
+//   customer is mailed its label (attached), its code and its tracking. A carrier that does not book returns, or an
+//   order that went without one, is SAID so on the desk, and the customer is mailed where to post it instead.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum ReturnStatus {
+  [Label("Waiting for the parcel")] Requested,
+  [Label("Refund on its way")] Refunding,
+  [Label("Refunded")] Refunded,
+  [Label("Declined")] Declined,
+}

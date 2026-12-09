@@ -11,23 +11,23 @@ void a_packer_gets_an_order_out_of_the_door_and_touches_no_money() {
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Packer) {
       var order = Order.Single(o => o.Reference == reference);
-      Assert.Throws<Exception>(() => MarkPaid(order, ""));                  // taking money is staff's
+      Assert.Throws<Exception>(() => OrderDesk.MarkPaid(order, ""));                  // taking money is staff's
     }
-    runas (Desk) { var o = Order.Single(x => x.Reference == reference); MarkPaid(o, ""); Workflow.Settle(o); }
+    runas (Desk) { var o = Order.Single(x => x.Reference == reference); OrderDesk.MarkPaid(o, ""); Workflow.Settle(o); }
     runas (Packer) {
       var order = Order.Single(o => o.Reference == reference);
       Assert.Equal("Storgatan 1", order.Contact.Single().Street);           // the address, to ship to
-      StartPicking(order);   Workflow.Settle(order);
-      MarkPacked(order);     Workflow.Settle(order);
-      Assert.NotEqual("", MarkSent(order, ""));                             // books the carrier, answers the label
+      OrderDesk.StartPicking(order);   Workflow.Settle(order);
+      OrderDesk.MarkPacked(order);     Workflow.Settle(order);
+      Assert.NotEqual("", OrderDesk.MarkSent(order, ""));                             // books the carrier, answers the label
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Fulfilled, order.Status);
       Assert.NotNull(order.TrackingUrl);
-      Assert.Throws<Exception>(() => RefundOrder(order, "no", true));       // giving money back is staff's
+      Assert.Throws<Exception>(() => OrderDesk.Refund(order, "no", true));       // giving money back is staff's
       Assert.Throws<Exception>(() => { order.Total = 1m; UnitOfWork.Commit(); });   // …and so is a price
-      Assert.False(IsStaffMember());
+      Assert.False(OrderDesk.IsStaffMember());
     }
-    runas (Desk) { Assert.True(IsStaffMember()); }
+    runas (Desk) { Assert.True(OrderDesk.IsStaffMember()); }
   }
 }
 
@@ -38,7 +38,7 @@ void the_shop_is_told_of_a_new_order_and_again_when_it_is_paid() {
   runas (Desk) {
     Assert.True(ShopMail.Any(m => m.To == "orders@shop.test" && m.Subject.StartsWith($"New order {reference}")));
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     Assert.True(ShopMail.Any(m => m.To == "orders@shop.test" && m.Subject.StartsWith($"Paid — {reference} is ready to pick")));
   }

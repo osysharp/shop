@@ -39,7 +39,7 @@ void a_customer_cannot_price_their_own_order() {
     Assert.Equal(2, Pick("Loafer", "38").Stock);
     Assert.Equal(0, Pick("Loafer", "38").Reserved);
     // …and nobody can take a payment for it.
-    Assert.Throws<Exception>(() => MarkPaid(order, "1 kr by transfer"));
+    Assert.Throws<Exception>(() => OrderDesk.MarkPaid(order, "1 kr by transfer"));
     Workflow.Settle(order);
     Assert.Null(order.PaidAt);
   }

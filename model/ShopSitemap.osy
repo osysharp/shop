@@ -1,0 +1,33 @@
+// What a search engine reads: a sitemap of every listed product and category, robots.txt, and what a product page
+// puts in its head. Served on the store's own address (`[Serve]`), from the store's own rows — nothing to keep in step.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+/// Every listed product and every category, where a search engine looks for them.
+[Serve("/sitemap.xml")]
+[AllowAnonymous]
+public string ShopSitemap() {
+  var setup = App.Setting<ShopSetup>();
+  var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">";
+  xml = xml + $"<url><loc>{App.BaseUrl}/</loc></url>";
+  foreach (var c in Category.OrderBy(c => c.Slug).ToList()) {
+    xml = xml + "<url><loc>" + Product.XmlText(App.BaseUrl + setup.CategoryPath.Replace("{slug}", c.Slug).Replace("{id}", c.Id.ToString())) + "</loc></url>";
+  }
+  foreach (var p in Product.Where(p => p.Status == ProductStatus.Listed).OrderBy(p => p.Slug).ToList()) {
+    xml = xml + "<url><loc>" + Product.XmlText(p.Url()) + "</loc></url>";
+  }
+  return xml + "</urlset>";
+}
+
+/// Crawl the shop, not the parts that are one customer's: the bag, the checkout, accounts, payments and the desk.
+[Serve("/robots.txt")]
+[AllowAnonymous]
+public string ShopRobots() {
+  var checkout = App.Setting<ShopSetup>().CheckoutPath;
+  return "User-agent: *\nDisallow: /account\n"
+       + (checkout == "/checkout" ? "" : $"Disallow: {checkout}\n")
+       + "Disallow: /checkout\nDisallow: /bag\nDisallow: /paid\nDisallow: /staff\nDisallow: /desk\n"
+       + $"Sitemap: {App.BaseUrl}/sitemap.xml\n";
+}

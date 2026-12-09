@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+// ── a product that moved ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// An address a product used to have — kept when its slug changes, so a link or a search result pointing at the old
+/// one still arrives (with a 301, which tells a search engine to move its ranking over).
+public entity ProductOldSlug {
+  [Required] Product Product;
+  [Required, Unique, MaxLength(120)] string Slug;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, delete when IsShopStaff;
+  }
+
+  /// Where a product that used to live at `slug` lives now — the path a product page's `head { RedirectTo }` answers
+  /// with — or null when no product ever did (or one still does).
+  [AllowAnonymous]
+  public static string? MovedPath(string slug) {
+    if (Osysharp.Shop.Product.Any(p => p.Slug == slug)) { return null; }
+    var old = ProductOldSlug.FirstOrDefault(o => o.Slug == slug);
+    if (old == null) { return null; }
+    return App.Setting<ShopSetup>().ProductPath.Replace("{slug}", old.Product.Slug).Replace("{id}", old.Product.Id.ToString());
+  }
+}

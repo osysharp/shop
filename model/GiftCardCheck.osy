@@ -5,11 +5,6 @@ namespace Osysharp.Shop;
 using Osysharp.Identity;
 using Osysharp.Workflow;
 
-public enum GiftCardCheckStatus {
-  [Label("Asked")] Asked,
-  [Label("Answered")] Answered,
-}
-
 /// A shopper asks about a code — to see what is on it, or to pay with it. The row is the question; the shop's workflow
 /// writes the answer onto it (and, for a bag, puts the card on the bag), then the asking function reads it and takes
 /// the row away again.
@@ -95,31 +90,4 @@ public entity GiftCardCheck {
     // Answered by the shop's workflow by now.
     return check;
   }
-}
-
-public workflow GiftCardChecking {
-  Tracks    = GiftCardCheck.Status;
-  Autostart = true;
-  Initial   = Asked;
-
-  state Asked {
-    enter {
-      this.Item.Answer();
-      goto Answered;
-    }
-  }
-  terminal success Answered { }
-}
-
-/// What a code holds, as the customer reads it.
-public class GiftCardBalanceView {
-  public bool Found = false;
-  public string Ending = "";
-  public decimal Balance = 0;
-  /// The card's currency (ISO 4217).
-  public string Currency = "";
-  /// The last day it pays, in the shop's time zone.
-  public string ValidUntil = "";
-  /// Why it cannot be spent — "" when it can.
-  public string Problem = "";
 }

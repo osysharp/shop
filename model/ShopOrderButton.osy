@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// A button to the order on the store — its page, through the customer's link to it (`OrderLink`), so it opens for a
+/// guest as well as for an account, on any device.
+[Email]
+internal component ShopOrderButton(Order order, string label) {
+  render {
+    EmailButton(label, order.PageLink());
+  }
+}

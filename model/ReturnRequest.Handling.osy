@@ -16,7 +16,7 @@ partial entity ReturnRequest {
     var order = this.Order;
     var lines = this.Lines.ToList();
     if (lines.Count == 0) { return "The return has nothing in it yet."; }
-    var carrierKey = CarrierKeyOf(order);
+    var carrierKey = ShopPickup.CarrierKeyOf(order);
     var carrier = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == carrierKey);
     var contact = order.Contact.FirstOrDefault();
     if (order.Fulfilment != Fulfilment.Deliver) { return "It was collected at the shop, so there is no carrier to book it back with."; }
@@ -94,7 +94,7 @@ partial entity ReturnRequest {
   [Authorize(IsShopStaff)]
   public ReturnLabelView Label(bool track) {
     var view = new ReturnLabelView();
-    var carrier = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == CarrierKeyOf(this.Order));
+    var carrier = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == ShopPickup.CarrierKeyOf(this.Order));
     view.Carrier = carrier == null ? "" : carrier.Name;
     if (this.ParcelNumber != null || this.DropOffCode != null) {
       view.Kind = "booked";
@@ -342,29 +342,4 @@ partial entity ReturnRequest {
     if (this.CreditAmount > 0) { return $"Refunded {ShopSettings.MoneyIn(this.Amount - this.CreditAmount, this.Order.Currency, shop)}, and {ShopSettings.MoneyIn(this.CreditAmount, this.Order.Currency, shop)} to your store credit"; }
     return $"Refunded {ShopSettings.MoneyIn(this.Amount, this.Order.Currency, shop)}";
   }
-}
-
-/// How a return goes back through the carrier: the code to show at the counter, where to follow it, and links (which
-/// expire) to its QR image and its label. Empty strings for what the carrier did not give.
-public class ReturnParcel {
-  public string Code = "";
-  public string TrackingUrl = "";
-  public string QrLink = "";
-  public string LabelLink = "";
-}
-
-/// Where a return's label stands, as the desk shows it.
-public class ReturnLabelView {
-  /// "none" — not accepted yet; "booked"; "instructions" — no label, the customer was told where to post it.
-  public string Kind = "none";
-  /// One line for the desk: "Booked with PostNord — RET-123", "PostNord does not book return parcels…".
-  public string State = "";
-  public string Carrier = "";
-  public string Tracking = "";
-  public string TrackingUrl = "";
-  public string Code = "";
-  /// A fresh link to the label (PDF), when the carrier made one.
-  public string LabelLink = "";
-  /// Where the parcel is now, as its carrier says — only when asked (`track`), "" otherwise.
-  public string Where = "";
 }

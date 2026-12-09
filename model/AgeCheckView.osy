@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+/// What the checkout shows of the bag's age check.
+public class AgeCheckView {
+  /// "none" (no check, or it lapsed) · "waiting" · "verified" · "failed".
+  public string State = "none";
+  public string Message = "";
+  /// The provider, as the customer reads it — "BankID".
+  public string Provider = "";
+  /// The code to scan from another device, as rows of modules ("1" dark) — empty when the provider has none.
+  public List<string> Qr = [];
+  /// Opens the provider's app on this device.
+  public string AppLink = "";
+  /// The age proved, when verified.
+  public int ProvenAge = 0;
+}

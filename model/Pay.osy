@@ -1,0 +1,13 @@
+namespace Osysharp.Shop;
+
+/// A link that pays one order — signed by the platform, checked before any function taking it runs. Made by staff
+/// (`PayLink.Send`), or by the return's workflow for an exchange's difference.
+// SECURITY-INVARIANT(a-pay-link-pays-only-its-order): a `Pay` link is the whole capability — the platform opens it to
+//   exactly the order it was made for (a forged, altered, expired or taken-back link reaches no function below), the
+//   page shows only what that order holds and costs (never who it is for or where it goes: `OrderContact` names no
+//   grant), and it starts a payment only while the order is waiting for one. The order's workflow takes every link to
+//   it back the moment it is paid, cancelled, voided or lapses (`PayLink.End`), and `PayLink.Checkout` still refuses an order
+//   that is not `Reserved`. Where a link was mailed, and who made it, are the shop's (`OrderEvent`, staff and packers;
+//   the timeline shows it to staff). Guarded by order-desk.test.osy a_payment_link_pays_its_own_order_once_and_nothing_else
+//   and a_payment_link_stops_working_when_the_order_is_called_off.
+public grant Pay for Order { Expires = TimeSpan.FromDays(7); }

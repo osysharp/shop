@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// What whoever packs and hands over an order must know about the buyer's age: PROVED by an identity provider (no ID
+/// to ask for; a carrier still makes its own check at the door), or only DECLARED (check ID when it is handed over).
+/// Nothing for an order with no age.
+[Composable]
+public component DeskAgeLine(Order order) {
+  render {
+    if (order.AgeChecked > 0) {
+      if (order.AgeVerifiedBy != null) {
+        Alert($"Age {order.AgeChecked}+ verified with {order.AgeVerifiedBy}"
+              + (order.AgeVerifiedAt == null ? "." : $" on {order.AgeVerifiedAt.Value.ToString("d MMM")}.")
+              + (order.Fulfilment == Fulfilment.Deliver ? " No ID to ask for. The carrier makes its own check at the door."
+                                                         : " No ID to ask for."), tone: Tone.Success);
+      } else {
+        Alert($"Age {order.AgeChecked}+ declared, not verified. Check ID when it is handed over.", tone: Tone.Warning);
+      }
+    }
+  }
+}

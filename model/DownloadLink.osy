@@ -1,0 +1,4 @@
+namespace Osysharp.Shop;
+
+/// The link a paid order's mail carries to one download — it opens that download and nothing else.
+public grant DownloadLink for Download { Expires = TimeSpan.FromDays(30); }

@@ -174,7 +174,7 @@ partial entity GiftCard {
   public List<GiftCardLedgerLine> Ledger() {
     return GiftCardEntry.Include(e => e.Order).Include(e => e.By).Where(e => e.Card == this).OrderByDescending(e => e.At).ToList()
       .Select(e => new GiftCardLedgerLine { At = e.At, What = e.Kind.Label, Amount = e.Amount, BalanceAfter = e.BalanceAfter,
-                                           Note = e.LedgerNote(), Who = e.By == null ? "" : AccountName(e.By!),
+                                           Note = e.LedgerNote(), Who = e.By == null ? "" : OrderEvent.AccountName(e.By!),
                                            OrderReference = e.Order == null ? "" : e.Order!.Reference }).ToList();
   }
 
@@ -209,56 +209,4 @@ partial entity GiftCard {
     return GiftCard.Where(c => c.Line == line).ToList()
       .Count(c => (c.Status == GiftCardStatus.Active || c.Status == GiftCardStatus.Waiting) && c.Balance == c.Amount);
   }
-}
-
-/// A card as the desk lists it.
-public class GiftCardRow {
-  public GiftCard? Card = null;
-  /// The card's currency (ISO 4217).
-  public string Currency = "";
-  public string Ending = "";
-  public decimal Amount = 0;
-  public decimal Balance = 0;
-  public string Status = "";
-  public string ValidUntil = "";
-  /// "Order GG-1043", or "From the shop: <reason>".
-  public string Source = "";
-  public string SentTo = "";
-  /// When it goes, for a card waiting for its date.
-  public string SendsOn = "";
-  /// "Single-purpose, VAT 25 % paid when sold", or "Multi-purpose" — how it was sold, which is how it is booked.
-  public string Kind = "";
-  /// "Reissued in SEK as …ABCD" — the card it went to — or "". (The new card says where it came from as its `Source`.)
-  public string Reissue = "";
-  /// In a currency the shop no longer sells, with something left: the desk offers to reissue it in the shop's own.
-  public bool CanReissue = false;
-  /// What it would be in the shop's own money, at the rate it was sold at — what a reissue would give.
-  public decimal InShopMoney = 0;
-}
-
-/// One change to a card, as the desk reads it.
-public class GiftCardLedgerLine {
-  public DateTime At;
-  public string What = "";
-  public decimal Amount = 0;
-  public decimal BalanceAfter = 0;
-  public string Note = "";
-  public string Who = "";
-  public string OrderReference = "";
-}
-
-// ── the customer's side ─────────────────────────────────────────────────────────────────────────────────────────
-
-/// A gift card the signed-in customer bought, as their account shows it — to whom, when, for how much. Never what is
-/// left on it: that is the recipient's.
-public class BoughtGiftCard {
-  /// The card's currency (ISO 4217).
-  public string Currency = "";
-  public string Ending = "";
-  public decimal Amount = 0;
-  public string To = "";
-  public string OrderReference = "";
-  /// "Sent 3 October", "Goes on 24 December", "Voided".
-  public string State = "";
-  public string ValidUntil = "";
 }

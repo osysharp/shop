@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public enum GiftCardEntryKind {
+  /// Paid for in an order.
+  [Label("Sold")] Sold,
+  /// Given by staff, with their reason.
+  [Label("From the shop")] Issued,
+  [Label("Spent")] Spent,
+  /// Given back — an order it paid was called off or refunded, or part of it came back.
+  [Label("Given back")] Refunded,
+  /// Changed by staff, with their reason.
+  [Label("Adjusted")] Adjusted,
+  [Label("Voided")] Voided,
+  [Label("Expired")] Expired,
+  /// Its own sale was refunded — the money went back to whoever paid for it, on the credit note — so what was on it is
+  /// not written off as income: the shop owes it no longer because it gave the money back.
+  [Label("Sale refunded")] SaleRefunded,
+  /// Moved to a new card in the shop's own currency, at the rate the card was sold at — its currency is no longer sold
+  /// (`GiftCard.Reissue`). Not a write-off and not a sale: the same debt, on another card.
+  [Label("Reissued")] Reissued,
+}

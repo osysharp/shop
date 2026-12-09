@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+// ── where a clerk sells ──────────────────────────────────────────────────────────────────────────────────────────
+
+/// A size of a product as the counter finds it — with what the counter's location has on the shelf.
+public class CounterPick {
+  public Variant? Variant;
+  public string Name = "";
+  public decimal Price = 0;
+  /// On the shelf at this counter — what can be sold here now.
+  public int HereStock = 0;
+  public bool Unlimited = false;
+  public string Sku = "";
+  public string Barcode = "";
+}

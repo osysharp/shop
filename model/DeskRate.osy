@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// One offered currency as the desk lists it.
+public class DeskRate {
+  public string Currency = "";
+  public decimal PerUnit = 0;
+  /// The shop SELLS in it — not only shows it.
+  public bool Sold = false;
+  /// "28 September", or "" before the first rate.
+  public string Date = "";
+  public bool Usable = false;
+}

@@ -1,0 +1,61 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// A row of the shop's products — from one shelf, or the newest — each with its photograph and price.
+public component ShopProductRow(string title = "New in", Category? shelf = null, int count = 4, string more = "See them all", PageLink link = "/search") : ProductRow {
+  live var shop = ShopSettings.FirstOrDefault();
+  // The row's own products, asked for as the row shows them — its shelf, its count — so a shop of ten thousand sends
+  // four; and the covers and sales of those four only.
+  live var products = Product.Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard
+      && (shelf == null || (p.Category != null && p.Category.Id == shelf.Id)))
+    .OrderBy(p => p.Rank).Take(count).ToList();
+  live var shownIds = products.Select(p => p.Id).ToList();
+  live var covers = ProductImage.Where(i => i.Rank == 0 && shownIds.Contains(i.Product.Id)).ToList();
+  live var sales = Sale.Where(s => shownIds.Contains(s.Product.Id)).ToList();
+  string path = "/p/{slug}";
+  // The date the site is looked at — a staff preview as of a date shows that date's sale prices.
+  DateTime at = DateTime.UtcNow;
+  on mount { path = ShopBlocks.ProductPath(); at = SiteDate(); }
+  render {
+    var shown = products;
+    Stack(gap: 5, px: 5, py: 10, bg: Colors.Bg, color: Colors.OnBg, label: "Products: " + title) {
+      Row(justify: Justify.Between, align: Align.Baseline, gap: 4, wrap: Wrapping.Wrap) {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold);
+        if (more != "") { TextLink(more, to: link); }
+      }
+      if (shown.Count == 0) {
+        Text("Nothing on this shelf yet.", color: Colors.TextMuted);
+      } else {
+        Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(min(100%, 180px), 1fr))", gap: 5) {
+          foreach (var p in shown) {
+            Link(href: path.Replace("{slug}", p.Slug), label: p.Name, display: Display.Block, color: "inherit",
+                 textDecoration: TextDecoration.None) {
+              Stack(gap: 2) {
+                if (covers.Any(c => c.Product == p)) {
+                  Image(src: File.Url(covers.First(c => c.Product == p).Path), alt: p.Name, aspectRatio: "4 / 5",
+                        objectFit: ObjectFit.Cover, w: "100%", rounded: Radius.Md);
+                }
+                Text(p.Name, fontWeight: FontWeight.Semibold);
+                if (shop != null) {
+                  var price = Sale.PriceAt(p, sales, at);
+                  Row(gap: 2) {
+                    Text(ShopSettings.Money(ShopSettings.ShownPrice(price.Price, p.Vat, shop), shop), color: price.WasPrice == null ? Colors.TextMuted : Colors.Danger);
+                    if (price.WasPrice != null) {
+                      Text(ShopSettings.Money(ShopSettings.ShownPrice(price.WasPrice.Value, p.Vat, shop), shop), color: Colors.TextMuted, textDecoration: TextDecoration.LineThrough);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

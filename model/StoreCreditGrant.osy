@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// Staff give a customer store credit, with a reason. The row is the request and the record of who gave it; its
+/// workflow posts the credit.
+public entity StoreCreditGrant {
+  [Required] ShopAccount Account;
+  decimal Amount;
+  [Required, MaxLength(300)] string Reason;
+  Principal? By;
+  DateTime At;
+  StoreCreditGrantStatus Status;                     // no default — StoreCreditGranting owns it
+  invariant Amount > 0 message "Give an amount above nothing.";
+  security {
+    allow read, create when IsShopStaff;
+  }
+}

@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// Store credit the shop gave: how much, why, and how it is spent.
+[Email]
+internal component ShopStoreCreditMail(ShopAccount account, decimal amount, string reason) {
+  language => account.Language;
+  subject => $"{ShopSettings.Money(amount, ShopSettings.TheShop())} store credit from {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"{ShopSettings.Money(amount, shop)} store credit") {
+      EmailHeading($"{ShopSettings.Money(amount, shop)} store credit from {shop.Name}");
+      EmailText(account.DisplayName.Trim() == "" ? "Hello," : $"Hello {ShopMailText.FirstName(account.DisplayName)},");
+      EmailText($"We have added {ShopSettings.Money(amount, shop)} to your store credit: {reason}");
+      EmailText("It comes off your next order when you choose to pay with it at the checkout.");
+      EmailButton("Your store credit", ShopSettings.Link(App.Setting<ShopSetup>().AccountPath));
+    }
+  }
+}

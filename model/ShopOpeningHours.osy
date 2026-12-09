@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// When the shop is open, under a heading.
+public component ShopOpeningHours(string heading = "Opening hours", Markdown hours = "Monday to Friday 8–18  \nSaturday 10–16  \nSunday closed") : OpeningHours {
+  render {
+    Stack(gap: 1, label: "Opening hours") {
+      Text(heading, fontWeight: FontWeight.Semibold);
+      Box(color: Colors.TextMuted) { Markdown(hours); }
+    }
+  }
+}

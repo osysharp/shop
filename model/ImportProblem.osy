@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Csv;
+using Osysharp.Storage;
+
+public class ImportProblem {
+  /// The line in the file (the header is line 1).
+  public int Line = 0;
+  public string Message = "";
+}

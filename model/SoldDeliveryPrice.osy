@@ -1,0 +1,35 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A delivery option's price in a sold currency, set by the desk. Without one, its own price is converted and rounded.
+[Unique(Rate, Delivery)]
+public entity SoldDeliveryPrice {
+  [Required] ExchangeRate Rate;
+  /// The option's `DeliveryChoice.Id` — "flat", "postnord/collect".
+  [Required, MaxLength(80)] string Delivery;
+  decimal Price;
+  invariant Price >= 0 message "A delivery price cannot be below nothing.";
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// A delivery option's price in `currency` — "" takes it off, and the option's own is converted and rounded again.
+  [Authorize(IsShopStaff)]
+  public static void Set(string currency, string delivery, string price) {
+    var code = currency.Trim().ToUpper();
+    var rate = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    if (rate == null) { throw new Exception($"The shop has no rate for {code}."); }
+    var row = SoldDeliveryPrice.FirstOrDefault(d => d.Rate == rate && d.Delivery == delivery);
+    var amount = ProductSheet.ParseAmount(price);
+    if (price.Trim() != "" && (amount == null || amount!.Value < 0)) { throw new Exception($"\"{price.Trim()}\" is not a price."); }
+    if (amount == null) { if (row != null) { row.Delete(); } }
+    else {
+      if (row == null) { row = new SoldDeliveryPrice { Rate = rate, Delivery = delivery }; }
+      row.Price = Math.Round(amount!.Value, 2, MidpointRounding.AwayFromZero);
+    }
+    UnitOfWork.Commit();
+  }
+}

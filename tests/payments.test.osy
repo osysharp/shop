@@ -141,7 +141,7 @@ void a_card_refund_goes_to_stripe_against_this_orders_payment_once() {
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
-    RefundOrder(order, "Returned", true);
+    OrderDesk.Refund(order, "Returned", true);
     Workflow.Settle(order);
     Assert.Equal(OrderStatus.Refunded, order.Status);
     Assert.Equal("re_1", order.RefundRef);
@@ -161,7 +161,7 @@ void a_pending_refund_is_processing_until_stripes_webhook_says_it_succeeded() {
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
-    RefundOrder(order, "Returned", true);
+    OrderDesk.Refund(order, "Returned", true);
     Workflow.Settle(order);
     Assert.Equal(OrderStatus.RefundProcessing, order.Status);
   }
@@ -186,7 +186,7 @@ void a_refund_the_provider_fails_goes_back_to_paid_and_says_why() {
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
-    RefundOrder(order, "Returned", true);
+    OrderDesk.Refund(order, "Returned", true);
     Workflow.Settle(order);
   }
   var payload = RefundEvent("pi_" + reference, "failed");
@@ -206,6 +206,6 @@ void a_visitor_cannot_refund_an_order() {
   // Even the visit that placed it — which reads its own order — cannot refund it; somebody else's reads nothing at all.
   runas (new Visitor { Id = "v-thief" }) {
     var order = Order.Single(o => o.Reference == reference);
-    Assert.Throws<Exception>(() => RefundOrder(order, "to me", true));
+    Assert.Throws<Exception>(() => OrderDesk.Refund(order, "to me", true));
   }
 }

@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public class DataExportMail {
+  public DateTime At;
+  public string Subject = "";
+}

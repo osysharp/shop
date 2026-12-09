@@ -1,0 +1,61 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Ui;
+
+/// Where a customer chooses the point they collect from, for a delivery that asks (`DeliveryChoice.ChoosePoint`) — the
+/// points near the address the checkout already has, and the one chosen. A store places it under its delivery
+/// choice, handing it the address fields it already keeps. Shows nothing for a delivery without points.
+[Composable]
+[AllowAnonymous]
+public component CheckoutPickupPoint(string delivery, string street, string postCode, string city, string country) {
+  List<PickupPoint> points = [];
+  PickupPoint? chosen = null;
+  string problem = "";
+  bool searched = false;
+  on mount { chosen = PickupChoice.Chosen(delivery); }
+  action Find() {
+    problem = "";
+    try { points = PickupChoice.PointsNear(delivery, street, postCode, city, country); searched = true; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Pick(string id) {
+    problem = "";
+    try { chosen = PickupChoice.Choose(delivery, id, street, postCode, city, country); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 3, label: "Pickup point") {
+      if (chosen != null && chosen.Id != "") {
+        Alert($"You collect it at {chosen.Name}, {chosen.Street}, {chosen.PostCode} {chosen.City}.", tone: Tone.Success);
+      }
+      if (postCode.Trim() == "") {
+        Text("Give your postcode and we will list the points near you.", color: Colors.TextMuted);
+      } else {
+        Row() {
+          Button(searched ? "Search again" : $"Show points near {postCode.Trim()}", onPress: Find,
+                 tone: chosen == null ? Tone.Primary : Tone.Default);
+        }
+      }
+      if (searched && points.Count == 0 && problem == "") { Text("No points near that postcode — check it, or choose another delivery.", color: Colors.TextMuted); }
+      Stack(gap: 2, role: UiRole.RadioGroup, label: "Points near you") {
+        foreach (var p in points) {
+          Pressable(onClick: () => Pick(p.Id), label: p.Name, role: UiRole.Radio, checked: chosen != null && chosen.Id == p.Id,
+                    p: 3, borderW: chosen != null && chosen.Id == p.Id ? 2 : 1,
+                    border: chosen != null && chosen.Id == p.Id ? Colors.Primary : Colors.Border,
+                    w: "100%", textAlign: TextAlign.Left, cursor: Cursor.Pointer) {
+            Stack(gap: 1) {
+              Row(justify: Justify.Between, gap: 3) {
+                Text(p.Name, fontWeight: FontWeight.Semibold);
+                if (p.DistanceMetres != null) { Text(PickupChoice.DistanceText(p.DistanceMetres), color: Colors.TextMuted, fontSize: FontSize.Label); }
+              }
+              Text($"{p.Street}, {p.PostCode} {p.City}", color: Colors.TextMuted, fontSize: FontSize.Label);
+              if (p.OpeningHours != "") { Text(p.OpeningHours, color: Colors.TextMuted, fontSize: FontSize.Label); }
+            }
+          }
+        }
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+    }
+  }
+}

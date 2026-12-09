@@ -1,0 +1,17 @@
+// A newsletter — a CAMPAIGN — written by staff on the desk. Staff write the WHOLE body in the
+// Markdown editor; it goes out inside the shop's own frame (its name, its address, its look) through the same `[Email]`
+// renderer as every other shop mail, with the same closed list of `{placeholders}`.
+//
+// ⚑ WHAT IS HERE, AND WHAT IS NOT. Writing, previewing and sending ONE test are here. The subscriber list, consent,
+//   unsubscribing and sending to everyone are NOT — they are a mailing list, with its own law, and they are built on
+//   the seam this file leaves: `campaign.MailTo(name, unsubscribe)` renders the campaign for ONE recipient and
+//   answers subject + HTML + text, and it refuses a campaign whose words name a placeholder it does not fill.
+
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+
+public enum ShopCampaignState { Draft, Sent }

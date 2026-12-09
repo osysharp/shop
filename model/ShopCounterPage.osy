@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// The till: a sale rung up at the counter, paid and handed over, and a bag brought back.
+[Route("/staff/counter")] [Layout(WorkspaceFrame)] [Authorize(IsShopCounter)] [Render(CSR)] [Title("Counter")]
+[Nav("Counter", Order = 10)]
+public component ShopCounterPage() {
+  render { Stack(gap: 6, w: "100%", maxW: "1200px") { PageTitle("Counter"); ShopCounter(); } }
+}

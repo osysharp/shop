@@ -1,0 +1,29 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+
+/// One of the shop's policies — "terms", "privacy" or "returns" — in the shop's own words, from its settings.
+[Composable]
+[AllowAnonymous]
+public component ShopPolicy(string which) {
+  live var shop = ShopSettings.FirstOrDefault();
+
+  render {
+    Stack(gap: 4, maxW: "720px") {
+      PageTitle(which == "terms" ? "Terms of sale" : which == "privacy" ? "Privacy" : "Returns");
+      if (shop != null) {
+        foreach (var para in ((which == "terms" ? shop.Terms : which == "privacy" ? shop.Privacy : shop.ReturnsPolicy) ?? "")
+            .Split("\n\n").Where(x => x.Trim() != "").ToList()) {
+          Text(para.Trim(), whiteSpace: WhiteSpace.PreWrap, lineHeight: "1.6");
+        }
+        if (((which == "terms" ? shop.Terms : which == "privacy" ? shop.Privacy : shop.ReturnsPolicy) ?? "").Trim() == "") {
+          Text(which == "returns"
+            ? $"You may send back anything you bought within {shop.ReturnDays} days of it being sent. Sign in and return it from your orders."
+            : "This shop has not written this page yet.", color: Colors.TextMuted);
+        }
+      }
+    }
+  }
+}

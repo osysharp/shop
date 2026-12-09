@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// What proves an address — a six-digit code AND a link, either one enough: the account's own (a new account, or one the
+/// shop asks to prove it), or the new address it asked to move to (`isChange`). In the account's language, as a reset is.
+[Email]
+internal component ShopConfirmAddressMail(ShopAccount account, string address, string code, string link, bool isChange) {
+  language => account.Language;
+  subject => isChange ? $"Confirm your new address at {ShopSettings.TheShop().Name}" : $"Confirm your address at {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"Your code is {code}") {
+      EmailHeading(isChange ? "Confirm your new address" : "Confirm your address");
+      if (isChange) { EmailText($"Confirm that {address} is yours, and your {shop.Name} account moves to it."); }
+      else { EmailText($"Confirm that {address} is yours, and your {shop.Name} account is ready."); }
+      EmailText($"Type this code where you were asked for it: {code}");
+      EmailText($"Or open this link: {link}");
+      EmailButton(isChange ? "Confirm my new address" : "Confirm my address", link);
+      EmailNote("The code works for fifteen minutes, the link for three days. If you did not ask for this, ignore this mail — nothing happens.");
+    }
+  }
+}

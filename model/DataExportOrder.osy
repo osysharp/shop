@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+public class DataExportOrder {
+  public string Reference = "";
+  public DateTime PlacedAt;
+  public string Status = "";
+  public decimal Total = 0;
+  public string Currency = "";
+  public List<string> Lines = [];
+  public string DeliveredTo = "";
+  /// What the shop wrote to them about the order (`OrderNote.SendToCustomer`).
+  public List<string> Messages = [];
+}

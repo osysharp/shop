@@ -39,4 +39,23 @@ public entity ProductImage {
   public static string LookSecondCover(ProductImage[] images) {
     return images.OrderBy(i => i.Rank).Skip(1).Select(i => i.Path).FirstOrDefault() ?? CoverPhoto(images);
   }
+
+  /// Moves a photograph one place earlier (`-1`) or later (`+1`); the first is the cover.
+  [Authorize(IsShopStaff)]
+  public void Move(int by) {
+    var images = this.Product.Images.OrderBy(i => i.Rank).ToList();
+    var at = images.IndexOf(this);
+    var to = at + by;
+    if (at < 0 || to < 0 || to >= images.Count) { return; }
+    images.RemoveAt(at);
+    images.Insert(to, this);
+    for (var i = 0; i < images.Count; i++) { images[i].Rank = i; }
+    UnitOfWork.Commit();
+  }
+
+  [Authorize(IsShopStaff)]
+  public void Detach() {
+    this.Delete();
+    UnitOfWork.Commit();
+  }
 }

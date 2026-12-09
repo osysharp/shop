@@ -8,7 +8,7 @@ app ShopKitTests {
   tests "**/*.test.osy";
 
   // The kit reads its mail key; the providers the app lists bring their own hosts, which the app grants.
-  use Osysharp.Shop@2 { egress "api.resend.com"; secret "ResendApiKey"; }
+  use Osysharp.Shop@3 { egress "api.resend.com"; secret "ResendApiKey"; }
   // Who signs in — the shop's customers and staff — through Osysharp.UserAccounts (model/shop.osy states its setup), whose
   // mail waits in Osysharp.Mail's outbox, where the tests read the links and codes it carried.
   use Osysharp.Identity@0;

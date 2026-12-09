@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// "Confirm your subscription", in the shop's own frame — in the language on their account, else the one they signed
+/// up in.
+[Email]
+internal component ShopListConfirmation(ListSubscriber reader, MailingList list, string confirmUrl) {
+  language => ShopAccount.LanguageOf(reader.Email) ?? reader.Language;
+  subject => $"Confirm your subscription to {list.Name}";
+  render {
+    ShopMailLayout("One press and you are on the list.") {
+      EmailHeading("Please confirm your address");
+      EmailText($"You asked for {list.Name} at {reader.Email}. Press the button to confirm it is you.");
+      EmailButton("Confirm my subscription", confirmUrl);
+      EmailNote("The link works for seven days. If you did not ask, ignore this mail and nothing more will come.");
+    }
+  }
+}

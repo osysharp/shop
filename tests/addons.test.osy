@@ -41,7 +41,7 @@ void an_add_on_hears_the_order_placed_paid_and_sent_and_a_cancellation() {
   runas (Desk) {
     PayAndSend(sent);
     var order = Order.Single(o => o.Reference == called);
-    CancelOrder(order, "Changed their mind");
+    OrderDesk.Cancel(order, "Changed their mind");
     Workflow.Settle(order);
     // A collection is sent and delivered in one step, so what is compared is WHAT was heard, not its row order.
     Assert.Equal(["delivered " + sent, "paid " + sent, "placed " + sent, "sent " + sent],

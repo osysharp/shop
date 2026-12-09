@@ -1,0 +1,60 @@
+// One order's page on the desk beyond its moves — notes and the timeline, the address it goes to, a link to pay it —
+// the phone sale, and the two pages a customer sees of this: paying through a link, and a new address from their
+// account. The logic is OrderDesk.osy; these are the kit's views of it, in the store's theme.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// Notes on an order, and everything that happened to it, oldest first. Staff and packers keep a note; staff may send it
+/// to the customer instead, who is mailed it.
+[Composable]
+[Authorize(IsShopPacker)]
+public component DeskOrderHistory(Order order) {
+  List<TimelineEntry> entries = [];
+  bool staff = false;
+  string text = "";
+  bool toCustomer = false;
+  string problem = "";
+  string done = "";
+  on mount { staff = OrderDesk.IsStaffMember(); entries = OrderEvent.Timeline(order); }
+  action Keep() {
+    problem = ""; done = "";
+    try {
+      if (toCustomer) { OrderNote.SendToCustomer(order, text); done = "Sent to the customer, and kept here."; }
+      else { OrderNote.Leave(order, text); }
+      text = ""; toCustomer = false;
+      entries = OrderEvent.Timeline(order);
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 3, label: "Notes and history") {
+      SectionLabel("Notes and history");
+      TextAreaField(toCustomer ? "Message to the customer" : "Note", value: text, rows: 2,
+                    placeholder: toCustomer ? "Your beans go out on Monday — we roast them fresh that morning." : "Gift-wrap it. She collects Friday.");
+      Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
+        if (staff) { Checkbox("Send it to the customer (mailed)", value: toCustomer); } else { Box() { } }
+        Button(toCustomer ? "Send message" : "Keep note", onPress: Keep, size: Size.Sm, tone: Tone.Primary);
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      Stack(gap: 0, role: UiRole.List, label: "Timeline") {
+        foreach (var e in entries) {
+          Row(gap: 3, align: Align.Start, py: 2, borderTW: 1, border: Colors.Border, role: UiRole.ListItem, label: e.What) {
+            Box(w: "92px", shrink: 0) { Text(e.At.ToString("d MMM HH:mm"), color: Colors.TextMuted, fontSize: FontSize.Label); }
+            Stack(gap: 0, minW: "0", grow: 1) {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                if (e.Kind == "status") { Text(e.What, fontWeight: FontWeight.Semibold); } else { Text(e.What); }
+                if (e.Kind == "note") { Badge("Staff only", tone: Tone.Default); }
+                if (e.Kind == "message") { Badge("Customer sees it", tone: Tone.Warning); }
+              }
+              if (e.Detail != "") { Text(e.Detail, color: e.Kind == "note" || e.Kind == "message" ? Colors.OnBg : Colors.TextMuted, fontSize: FontSize.Label); }
+              if (e.Who != "") { Text($"by {e.Who}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+// ── placing the sale and taking the money ────────────────────────────────────────────────────────────────────────
+
+/// A way the counter takes money: `Key` is what the counter chooses by; `PaysAs` the payment method the order records
+/// (the provider that refunds it, or the counter's card key); `Label` what the button and the receipt say.
+public class CounterPayChoice {
+  public string Key = "";
+  public string PaysAs = "";
+  public string Label = "";
+  /// The customer scans a code on the counter's screen (Swish).
+  public bool Scans = false;
+  /// The provider says when it is paid (a reader, Swish); false: the clerk says so (a terminal the shop runs itself).
+  public bool Asks = false;
+}

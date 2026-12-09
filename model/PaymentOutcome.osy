@@ -1,0 +1,14 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// What the customer's return from a provider's page means — asked of the PROVIDER, never read off the address.
+public class PaymentOutcome {
+  public bool Paid;
+  /// Not paid YET: the provider is still waiting on the customer (a Swish request on their phone) or deciding — a page
+  /// that waits asks again rather than calling it failed.
+  public bool Pending;
+  public string Message = "";
+}

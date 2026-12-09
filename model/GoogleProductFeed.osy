@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+/// Google Merchant Center's product feed. Register `{BaseUrl}/feeds/google.xml` as a scheduled fetch.
+[Serve("/feeds/google.xml")]
+[AllowAnonymous]
+public string GoogleProductFeed() { return Product.Feed(FeedChannel.Google); }
+
+/// Meta's catalogue feed (Facebook and Instagram shops). Register `{BaseUrl}/feeds/meta.xml` as a scheduled feed.
+[Serve("/feeds/meta.xml")]
+[AllowAnonymous]
+public string MetaProductFeed() { return Product.Feed(FeedChannel.Meta); }

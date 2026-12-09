@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+// ── business buyers: reverse charge ───────────────────────────────────────────────────────────────────────────────
+//
+// A business in ANOTHER EU country, with a VAT number that checks out and the goods delivered to it there, buys
+// without VAT — it accounts for the VAT itself (reverse charge, art. 138 of the VAT Directive). The check is a
+// provider the app lists (`ShopSetup.VatNumbers`), like payment and delivery — `Osysharp.Shop.VatNumbers` asks the EU's VIES.
+
+/// What a VAT-number check answers.
+public class VatNumberResult {
+  public bool Valid = false;
+  /// The registered name and address, when the register gives them.
+  public string Name = "";
+  public string Address = "";
+}

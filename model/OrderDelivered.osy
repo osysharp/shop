@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+/// An order arrived — collected, handed over at the counter, or delivered by the carrier.
+[Event("Order delivered")]
+public sealed class OrderDelivered {
+  public Order Order;
+  public override string Sentence() { return $"Order {Order.Reference} was delivered."; }
+}

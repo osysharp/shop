@@ -1,0 +1,111 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Returns and exchanges, newest first: accept one (the carrier's return label is booked and mailed, or the customer is
+/// told where to post it), receive it — its money back, as store credit, or the exchange sent out — or decline it; and
+/// the ones already settled.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskReturns() {
+  live var shop = ShopSettings.FirstOrDefault();
+  live var returns = ReturnRequest.Include(r => r.Lines).Include(r => r.Order).Include(r => r.Replacement.Lines)
+    .OrderByDescending(r => r.RequestedAt).Take(200).ToList();
+  // With locations: where goods that come back go on a shelf — none chosen, where each order was picked.
+  live var locations = StockLocation.Where(l => l.Active).OrderBy(l => l.Rank).Take(100).ToList();
+  StockLocation? backTo = null;
+  ReturnRequest declining = null;
+  string reason = "";
+  string problem = "";
+  // What the desk last heard about one return's label — asked of the carrier when pressed, never on every render.
+  string labelFor = "";
+  ReturnLabelView? label = null;
+
+  action Receive(ReturnRequest r, bool restock) {
+    problem = "";
+    try {
+      if (backTo == null) { r.Receive(restock); } else { r.ReceiveAt(restock, backTo); }
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action ReceiveAsCredit(ReturnRequest r) {
+    problem = "";
+    try { r.ReceiveAsCredit(true); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Accept(ReturnRequest r) {
+    problem = "";
+    try { r.Accept(); labelFor = r.Id.ToString(); label = r.Label(false); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action WhereIsIt(ReturnRequest r) { labelFor = r.Id.ToString(); label = r.Label(true); }
+  action AskDecline(ReturnRequest r) { declining = r; reason = ""; }
+  action Close() { declining = null; }
+  action ConfirmDecline() { declining.Decline(reason); declining = null; }
+
+  render {
+    Stack(gap: 4) {
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      if (returns.Count == 0) { EmptyState("No returns", body: "When a customer sends something back, or asks for an exchange, it waits here for the parcel."); }
+      if (locations.Count > 1 && returns.Count > 0) {
+        Box(maxW: "320px") {
+          Dropdown("Back in stock at", value: backTo, options: locations, placeholder: "Where each order was picked") { l => Text(l.Name); }
+        }
+      }
+      foreach (var r in returns) {
+        Card($"{r.Order.Reference} · {r.StatusText()}", subtitle: $"{r.RequestedAt.ToString("d MMM yyyy")} · {r.KindText()}") {
+          Stack(gap: 2) {
+            foreach (var l in r.Lines) {
+              Text($"{l.Quantity} × {l.Line.ProductName}{(l.Line.VariantLabel == null ? "" : " (" + l.Line.VariantLabel + ")")}{(l.Reason == null ? "" : ": " + l.Reason)}");
+            }
+            if (r.Replacement != null) {
+              Text($"Instead: {string.Join(", ", r.Replacement!.Lines.ToList().Select(x => $"{x.Quantity} × {x.ProductName}{(x.VariantLabel == null ? "" : " (" + x.VariantLabel + ")")}"))}, order {r.Replacement!.Reference} ({r.Replacement!.StatusText().ToLower()})",
+                   color: Colors.TextSecondary);
+            }
+            if (r.Status == ReturnStatus.Requested) { Text(r.LabelLine(), color: Colors.TextMuted, fontSize: FontSize.Label); }
+            if (labelFor == r.Id.ToString() && label != null) {
+              Row(gap: 3, wrap: Wrapping.Wrap, align: Align.Center) {
+                if (label!.Where != "") { Badge(label!.Where); }
+                if (label!.LabelLink != "") { TextLink("The return label (PDF)", to: label!.LabelLink); }
+                if (label!.TrackingUrl != "") { TextLink("Follow it", to: label!.TrackingUrl); }
+              }
+            }
+            if (r.Status == ReturnStatus.Refunded) { Text(r.DeskOutcome(shop), color: Colors.TextMuted); }
+            if (r.Problem != null) { Text(r.Problem, color: Colors.TextMuted); }
+            if (r.Status == ReturnStatus.Requested) {
+              Row(gap: 2, justify: Justify.End, wrap: Wrapping.Wrap) {
+                Button("Decline…", onPress: () => AskDecline(r), size: Size.Sm);
+                if (r.ParcelNumber == null && r.DropOffCode == null && r.Order.Fulfilment != Fulfilment.Collect) {
+                  Button(r.AcceptedAt == null ? "Accept and send a label" : "Try the label again", onPress: () => Accept(r), size: Size.Sm);
+                }
+                if (r.ParcelNumber != null) { Button("Where is it?", onPress: () => WhereIsIt(r), size: Size.Sm); }
+                Button("Received — not resellable", onPress: () => Receive(r, false), size: Size.Sm);
+                if (r.Replacement == null && r.Order.Account != null && !r.AsCredit) {
+                  Button("Received — as store credit", onPress: () => ReceiveAsCredit(r), size: Size.Sm);
+                }
+                Button(r.Replacement != null ? "Received — send the exchange" : "Received — back in stock", onPress: () => Receive(r, true),
+                       tone: Tone.Primary, size: Size.Sm);
+              }
+            }
+          }
+        }
+      }
+    }
+    if (declining != null) {
+      Dialog($"Decline the return for {declining.Order.Reference}", onDismiss: Close,
+             subtitle: "The customer is mailed this reason. An exchange's new order is called off with it.") {
+        Stack(gap: 4) {
+          Field("Reason", value: reason, placeholder: "It has been worn.");
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: Close);
+            Button("Decline", onPress: ConfirmDecline, tone: Tone.Danger);
+          }
+        }
+      }
+    }
+  }
+}

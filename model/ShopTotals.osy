@@ -1,0 +1,35 @@
+namespace Osysharp.Shop;
+
+/// What paid orders brought in over the last `days` — the headline numbers for the desk.
+public class ShopTotals {
+  public int Orders;
+  public decimal Revenue;
+  public decimal AverageOrder;
+  public int Returns;
+  public decimal Refunded;
+  /// What the goods sold brought in without VAT and after discounts, less what they cost the shop — over the sizes
+  /// that have a cost price. `MarginPercent` is that of their revenue; `CostedPercent` how much of the period's goods
+  /// revenue had a cost to measure against, so a margin over half the sales says so.
+  public decimal Margin;
+  public decimal MarginPercent;
+  public decimal CostedPercent;
+
+  [Server, Authorize(IsShopStaff)]
+  public static ShopTotals OverDays(int days) {
+    var since = DateTime.UtcNow.AddDays(-days);
+    var paid = Order.Where(o => o.PaidAt != null && o.PlacedAt >= since).ToList();
+    var returns = ReturnRequest.Where(r => r.RequestedAt >= since).ToList();
+    var margin = MarginFigures.Measure(since);
+    return new ShopTotals {
+      Orders = paid.Count,
+      // In the shop's own money: an order in another currency counts at its own rate.
+      Revenue = paid.Sum(o => Product.InShopMoney(o.Total, o)),
+      AverageOrder = paid.Count == 0 ? 0 : Math.Round(paid.Sum(o => Product.InShopMoney(o.Total, o)) / paid.Count, 2),
+      Returns = returns.Count,
+      Refunded = returns.Where(r => r.Status == ReturnStatus.Refunded).Sum(r => Product.InShopMoney(r.Amount, r.Order)),
+      Margin = margin.Margin,
+      MarginPercent = margin.Percent,
+      CostedPercent = margin.Costed,
+    };
+  }
+}

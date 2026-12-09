@@ -1,0 +1,81 @@
+// Invoices and credit notes — what the bookkeeping law asks of a sale and of money given back.
+//
+// ⚑ AN INVOICE IS ISSUED WHEN AN ORDER IS PAID, inside the order's workflow, numbered from its own gap-free series.
+//   A refund never edits it: money given back — the whole order, or a return — is a CREDIT NOTE, numbered from a
+//   second series and pointing at the invoice it corrects. So the sales ledger is a sequence of documents that only
+//   ever grows, which is what an auditor, the accounting export and the 7 years of retention all rely on.
+//
+// ⚑ EACH STATES ITS VAT PER RATE — a credit note for a return carries the returned lines at the rates they were sold
+//   at, less their share of any discount, exactly as the invoice carried them.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.PdfWriter;
+using Osysharp.Storage;
+
+Counter InvoiceNumber = new() { Start = 1 };
+
+public entity Invoice {
+  [Counter(InvoiceNumber)] int Number;
+  [Required, Unique] Order Order;
+  DateTime IssuedAt;
+  decimal Total;
+  decimal Vat;
+  /// For an order in another currency than the shop's: how many of it one unit of the shop's own bought the day the
+  /// invoice was issued (the VAT fell due — it is paid), whose rate, and the day it is for. The VAT is stated in the
+  /// shop's own currency at it (EU VAT Directive 2006/112/EC art. 230, with art. 91(2) allowing the ECB's rate), and
+  /// the books convert the sale at it. 1 for an order in the shop's own currency.
+  [Precision(18, 8)] decimal Rate = 1;
+  DateTime? RateDate;
+  [MaxLength(80)] string? RateSource;
+  /// On invoice terms (PriceList.osy): the days to pay, and the day it is due — null for an invoice issued as it is paid.
+  int TermsDays = 0;
+  DateTime? DueAt;
+  security {
+    // SECURITY-INVARIANT(a-link-opens-only-its-own-orders-return-and-receipt): besides the account and staff, the order's link
+    //   reads its invoice — for the receipt a guest fetches from the order's page — and no other. An invoice names
+    //   nobody (the buyer is the order's contact, which no link reads).
+    allow read when IsAnonymous || IsAuthenticated where Order.Account == user || Order == OrderLink.Row;
+    allow read when IsShopStaff;
+    allow create, update when IsShopStaff;
+  }
+
+  /// How an invoice's number reads — "INV-1042"'s own series, prefixed like the order's.
+  public string Code() { return $"{ShopSettings.TheShop().OrderPrefix}INV-{this.Number}"; }
+
+  /// An amount of an invoiced order in the shop's own currency, at the invoice's rate — its VAT as art. 230 wants it
+  /// stated, and a sale as the books take it.
+  public static decimal ShopMoney(decimal amount, Invoice invoice) {
+    if (invoice.Rate <= 0 || invoice.Rate == 1m) { return amount; }
+    return Math.Round(amount / invoice.Rate, 2, MidpointRounding.AwayFromZero);
+  }
+
+  /// The lines a foreign-currency document adds under its VAT: the rate, and the VAT per rate in the shop's own
+  /// currency. None for a document in the shop's own currency.
+  public List<string> VatInShopCurrency(List<decimal> percents, List<decimal> vats) {
+    var order = this.Order;
+    var shop = ShopSettings.TheShop();
+    if (order.Currency == null || order.Currency == "" || order.Currency == shop.Currency) { return []; }
+    var date = this.RateDate == null ? this.IssuedAt : this.RateDate!.Value;
+    var perOne = this.Rate <= 0 ? 0m : Math.Round(1m / this.Rate, 4);
+    List<string> lines = [ $"Prices in {order.Currency}. VAT in {shop.Currency} at the {this.RateSource ?? "day's"} rate of {date.ToString("d MMMM yyyy")}: 1 {order.Currency} = {perOne:0.0000} {shop.Currency} (article 230, Council Directive 2006/112/EC)." ];
+    for (var i = 0; i < percents.Count; i = i + 1) {
+      if (vats[i] == 0) { continue; }
+      lines.Add($"VAT {percents[i]:0.##} % in {shop.Currency}: {ShopSettings.Money(ShopMoney(vats[i], this), shop)}");
+    }
+    return lines;
+  }
+
+  /// The seller's lines every sales document carries: name, company number, VAT number, address.
+  internal static double SellerBlock(PdfDocument doc, double left, double right, double y, ShopSettings shop) {
+    doc.Text(left, y, shop.Name, 20, true);
+    if (shop.ContactEmail != null) { doc.TextRight(right, y, shop.ContactEmail, 9); }
+    List<string> facts = [];
+    if (shop.CompanyNumber != null) { facts.Add($"Company no. {shop.CompanyNumber}"); }
+    if (shop.VatNumber != null) { facts.Add($"VAT no. {shop.VatNumber}"); }
+    if (shop.CompanyAddress != null) { facts.Add(shop.CompanyAddress); }
+    foreach (var f in facts) { y = y - 12; doc.Text(left, y, f, 8); }
+    return y;
+  }
+}

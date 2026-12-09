@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A way to receive the goods, priced for this bag.
+public class DeliveryChoice {
+  /// What `Order.Place` takes — the provider's key, and the option's id when a provider offers several.
+  public string Id = "";
+  public string Label = "";
+  public string Description = "";
+  public decimal Price = 0;
+  public bool NeedsAddress = true;
+  /// "2–4 days", or "".
+  public string Days = "";
+  /// The customer chooses where to collect it — a service point, a locker — before placing (`CheckoutPickupPoint`).
+  public bool ChoosePoint = false;
+  /// Nothing in the bag is packed — gift cards and files, mailed. The one choice such a bag has (`Fulfilment.Digital`).
+  public bool NothingToShip = false;
+  /// Why the bag cannot go this way as it is — the counter it is collected at, or every location that ships, does not
+  /// hold all of it (StockLocation.osy) — in the customer's words; "" when it can. Such a choice is shown, and refused.
+  public string Problem = "";
+}

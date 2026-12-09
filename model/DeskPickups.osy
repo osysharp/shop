@@ -1,0 +1,76 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The carrier's pickups: those coming, and asking one to come for today's parcels. Shown only when a carrier the
+/// shop sends with could be asked.
+[Composable]
+[Authorize(IsShopPacker)]
+public component DeskPickups() {
+  live var pickups = ShopPickup.OrderBy(p => p.Date).Take(200).ToList();
+  // With locations: the carrier comes to one of them — the ones that send parcels.
+  live var senders = StockLocation.Where(l => l.Active && l.Ships).OrderBy(l => l.Rank).Take(100).ToList();
+  StockLocation? from = null;
+  List<PickupCarrier> carriers = [];
+  bool asking = false;
+  PickupCarrier? carrier = null;
+  DateOnly? day = null;
+  int parcels = 1;
+  string problem = "";
+  string done = "";
+  on mount { carriers = ShopPickup.Carriers(); }
+  action Ask() {
+    asking = true; problem = ""; done = "";
+    carrier = carriers.Count > 0 ? carriers[0] : null;
+    day = DateOnly.FromDateTime(DateTime.UtcNow);
+    from = senders.Count > 0 ? senders[0] : null;
+    parcels = carrier == null ? 1 : Math.Max(1, ShopPickup.ParcelCount(carrier.Key, from));
+  }
+  action Close() { asking = false; }
+  action Book() {
+    problem = "";
+    if (day == null || carrier == null) { problem = "Choose the carrier and the day."; return; }
+    try { var p = ShopPickup.Book(carrier.Key, day.Value, parcels, from); done = $"Booked for {p.Date.ToString("d MMM")} — reference {p.Reference}."; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    if (carriers.Count > 0) {
+      Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap, label: "Pickups") {
+        Stack(gap: 0) {
+          foreach (var p in pickups) {
+            if (p.Date >= DateOnly.FromDateTime(DateTime.UtcNow)) {
+              Text($"{p.CarrierName ?? p.Carrier} comes {p.Date.ToString("ddd d MMM")} for {p.Parcels} parcel(s) · {p.Reference}", color: Colors.TextMuted, fontSize: FontSize.Label);
+            }
+          }
+        }
+        Button("Book a pickup…", onPress: Ask);
+      }
+    }
+    if (asking) {
+      Dialog("Book a pickup", onDismiss: Close, subtitle: "The carrier comes to the shop for the day's parcels.") {
+        Stack(gap: 4) {
+          if (done == "") {
+            Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(150px, 1fr))", gap: 3) {
+              Dropdown("Carrier", value: carrier, options: carriers) { c => Text(c.Name); }
+              if (senders.Count > 1) { Dropdown("From", value: from, options: senders) { l => Text(l.Name); } }
+              DatePicker("Day", value: day);
+              NumberField("Parcels", value: parcels, min: 1);
+            }
+            if (problem != "") { Alert(problem, tone: Tone.Danger); }
+            Row(gap: 3, justify: Justify.End) {
+              Button("Not now", onPress: Close);
+              Button("Book it", onPress: Book, tone: Tone.Primary);
+            }
+          } else {
+            Alert(done, tone: Tone.Success);
+            Row(justify: Justify.End) { Button("Done", onPress: Close); }
+          }
+        }
+      }
+    }
+  }
+}

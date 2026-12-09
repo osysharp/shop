@@ -1,0 +1,24 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+/// One attempt to take a counter sale's money through a provider — who started it, and the provider's id for it.
+public entity CounterPayment {
+  [Required] Order Order;
+  /// The counter payment's key — "swish", "stripe-terminal".
+  [Required, MaxLength(40)] string Key;
+  [Required, MaxLength(120)] string ProviderRef;
+  /// Swish's QR code, kept privately — the counter shows it through a link that expires.
+  [MaxLength(200)] string? QrPath;
+  [MaxLength(300)] string? Instructions;
+  DateTime StartedAt;
+  [Required] Principal StartedBy;
+  security {
+    allow create, read when IsShopCounter where StartedBy == user && Order.AtCounter && SellsAt(Order.SoldAt);
+    allow create, read when IsShopStaff;
+  }
+}

@@ -70,7 +70,7 @@ string MajaBuysACard(string visitId, Variant variant, decimal amount, string to,
     }
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
       foreach (var c in GiftCard.Where(c => c.SoldWith == order).ToList()) { Workflow.Settle(c); }
     }
@@ -181,7 +181,7 @@ void the_checkout_pays_with_a_gift_card_first_then_store_credit_then_the_rest() 
       // A means of payment, not money off: the VAT is on the whole price, and the invoice is the whole price.
       Assert.Equal(0m, order.Discount);
       Assert.Equal(120m, order.VatRates.Sum(r => r.Gross));
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
       Assert.Equal(120m, Invoice.Single(i => i.Order == order).Total);
       var used = OrderGiftCard.Single(u => u.Order == order);
@@ -410,9 +410,9 @@ void a_refund_puts_it_back_on_the_card_and_a_return_in_the_part_it_paid() {
     }
     runas (Desk) {
       var order = Order.Single(o => o.Reference == whole);
-      MarkPaid(order, "");
+      OrderDesk.MarkPaid(order, "");
       Workflow.Settle(order);
-      RefundOrder(order, "Changed her mind", true);
+      OrderDesk.Refund(order, "Changed her mind", true);
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Refunded, order.Status);
       var note = CreditNote.Single(c => c.Invoice.Order == order);
@@ -538,7 +538,7 @@ void an_unused_gift_card_is_refunded_and_voided_and_a_used_one_is_not() {
     runas (Desk) {
       var order = Order.Single(o => o.Reference == second);
       Assert.Throws<Exception>(() => ReturnRequest.RefundPart(order.Lines.Single(), 1, "Changed her mind", false));
-      Assert.Throws<Exception>(() => RefundOrder(order, "Changed her mind", false));
+      Assert.Throws<Exception>(() => OrderDesk.Refund(order, "Changed her mind", false));
     }
   }
 }

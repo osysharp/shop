@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+
+/// Returns and exchanges: accept one, take it in for the money, store credit or the exchange, or decline it.
+[Route("/staff/returns")] [Layout(WorkspaceFrame)] [Authorize(IsShopStaff)] [Render(CSR)] [Title("Returns")]
+[Nav("Returns", Order = 30)]
+public component ShopReturnsPage() {
+  render { Stack(gap: 6, w: "100%", maxW: "1200px") { PageTitle("Returns"); DeskReturns(); } }
+}

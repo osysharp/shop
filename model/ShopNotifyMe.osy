@@ -1,0 +1,29 @@
+// What a visit keeps without an account: being told when goods are back, the bag across devices, and the account button.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// A sold-out size: leave an address to be told when it is back.
+[Composable]
+internal component ShopNotifyMe(Variant variant) {
+  var me = Session.CurrentUser;
+  string email = me == null ? "" : me.Email;
+  string said = "";
+
+  action Ask() { said = StockAlert.NotifyMe(variant, email); }
+
+  render {
+    Stack(gap: 2) {
+      if (said == "") {
+        Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "200px") { Field("Tell me when it is back", value: email, type: "email", placeholder: "you@example.com", onEnter: Ask); }
+          Button("Notify me", onPress: Ask);
+        }
+      }
+      if (said != "") { Text(said, color: Colors.TextMuted); }
+    }
+  }
+}

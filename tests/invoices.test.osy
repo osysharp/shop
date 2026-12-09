@@ -25,9 +25,9 @@ void a_full_refund_is_a_credit_note_against_the_invoice_rate_by_rate() {
   var reference = Buy("v-inv-refund", "Loafer", "38", 1);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
-    RefundOrder(order, "Changed their mind", true);
+    OrderDesk.Refund(order, "Changed their mind", true);
     Workflow.Settle(order);
     var note = CreditNote.Single(c => c.Invoice.Order == order);
     Assert.Equal(120m, note.Total);
@@ -42,7 +42,7 @@ void a_full_refund_is_a_credit_note_against_the_invoice_rate_by_rate() {
 void a_return_is_credited_at_the_rates_its_lines_were_sold_at() {
   runas (Desk) {
     var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; shop.VatReducedPercent = 12m; UnitOfWork.Commit();
-    SetProductVat(Product.Single(p => p.Name == "Chelsea"), VatClass.Reduced);
+    Product.Single(p => p.Name == "Chelsea").SetVat(VatClass.Reduced);
   }
   var reference = "";
   runas (Maja) {

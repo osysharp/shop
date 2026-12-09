@@ -1,0 +1,33 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// The shop's shelves as tiles, each with its picture and name — the way into the catalogue.
+public component ShopCategoryTiles(string title = "The shelves") : CategoryTiles {
+  live var shelves = Category.Where(c => c.Parent == null).OrderBy(c => c.Rank).Take(24).ToList();
+  render {
+    Stack(gap: 5, px: 5, py: 10, bg: Colors.Bg, color: Colors.OnBg, label: "Shelves: " + title) {
+      Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold);
+      Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gap: 4) {
+        foreach (var c in shelves) {
+          Link(href: "/shop/" + c.Slug, label: c.Name, display: Display.Block, color: "inherit", textDecoration: TextDecoration.None) {
+            Stack(gap: 2, bg: Colors.Surface, rounded: Radius.Md, overflow: Overflow.Hidden) {
+              if (c.Picture != null) {
+                Image(src: File.Url(c.Picture), alt: c.Name, aspectRatio: "3 / 2", objectFit: ObjectFit.Cover, w: "100%");
+              }
+              Stack(gap: 1, p: 4) {
+                Text(c.Name, fontFamily: Font.Display, fontSize: FontSize.Heading, fontWeight: FontWeight.Bold);
+                if (c.Blurb != null) { Text(c.Blurb, color: Colors.TextMuted, fontSize: FontSize.Label); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

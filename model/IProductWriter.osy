@@ -1,0 +1,32 @@
+// OFFERED DESCRIPTIONS — a product's description, drafted by a writer the app has and offered in the product editor.
+// Staff take it into the description field, change it and save it, or discard it. Nothing a writer drafts reaches the
+// shop floor by itself: it is an offer on the desk, never the product's own words, until somebody saves it.
+//
+// ⭐ THE WRITER IS ANOTHER KIT'S. The shop holds no model and calls none: a writer is an `IProductWriter`, found in the
+//   app like an add-on (`App.Implementations<IProductWriter>()`) — `Osysharp.Shop.Agents` is one, an agent that drafts
+//   from the product's details. With none in the app, the editor offers nothing and the settings say nothing.
+//
+// ⚑ THE WRITER READS WHAT THE ASKING STAFF MEMBER READS. `Product.DraftDescription` runs as them and hands the writer the
+//   product they opened; what it is told about the product is read with their own access.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// A writer of product descriptions, from its own kit — found by the shop, never listed.
+/// e.g. `Osysharp.Shop.Agents`' `DescriptionWriter`, an agent. The first one the app has is the shop's writer.
+public interface IProductWriter {
+  /// What the editor says prepared a draft — "Description writer".
+  string Name();
+  /// Whether it writes now: set up, switched on and answered for. Off, the editor does not offer "Draft a description".
+  bool IsOn();
+  /// A description of `product`, as the person asking reads it. Throws a `ValidationException` saying, in words the
+  /// staff member can act on, why it could not — it is shown to them as it is.
+  string Write(Product product);
+  /// Where it stands and what it did lately — the desk's settings show it.
+  ProductWriterState State();
+  /// Switch it on: whoever does answers for it from then on.
+  void TurnOn();
+  /// Switch it off: it drafts nothing until it is switched on again. Drafts already offered stay offered.
+  void TurnOff();
+}

@@ -1,0 +1,9 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+/// The shop's shelves as tiles, each with its picture and name — the way into the catalogue.
+[Block("Shelves")]
+public abstract component CategoryTiles([Label("Heading"), MaxLength(80)] string title = "The shelves");

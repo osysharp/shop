@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Resend;
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// A kind of mail the desk can preview for an order.
+public class MailPreviewKind {
+  public string Key = "";
+  public string Label = "";
+}

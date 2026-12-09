@@ -1,0 +1,33 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// Asks the provider as soon as it has started (after the commit that made the watch), then every six hours: the source publishes once a working day (the ECB at about
+/// 16:00 CET), so a new day's rates land within hours of it, and a fetch that failed is tried again soon. Asking
+/// more often than the source changes costs one small request and changes nothing stored.
+public workflow ExchangeRateRefresh {
+  Tracks    = RateWatch.Status;
+  Autostart = true;
+  Initial   = Watching;
+
+  /// The shop stops showing other currencies (`RateWatch.Stop`).
+  event Stop();
+
+  // ⚑ THE FIRST FETCH IS ON A CLOCK DUE AT ONCE, NOT IN `enter`. The watch row is written by somebody's commit (the
+  //   desk's "Show other currencies", the app's data), and an autostarted run's `enter` is part of that commit: it
+  //   would wait on the provider — the ECB, over the network — and past five seconds the commit stops waiting
+  //   (`workflow-first-step-waits-on-a-slow-call`). The reminder that already polls every six hours
+  //   simply starts at zero: the same clock, due as the run parks, fired after the commit.
+  state Watching {
+    subscribe Stop() as StopAsking {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Fetch(After = TimeSpan.Zero, ThenEvery = TimeSpan.FromHours(6)) { this.Item.FetchRates(); }
+        Unfinished { }
+      }
+    }
+    on StopAsking() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}

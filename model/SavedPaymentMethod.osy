@@ -1,0 +1,52 @@
+// Ways to pay a customer asked the shop to keep — so a subscription renews without them.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A way to pay the provider kept for an account (`PaymentRequest.SaveMethod`) — a card, by its brand and last four.
+public entity SavedPaymentMethod {
+  [Required] ShopAccount Account;
+  /// The provider's `Key` — which one kept it, and which one charges it.
+  [Required, MaxLength(40)] string Provider;
+  /// The provider's own reference — what `ChargeSaved` takes.
+  [Required, MaxLength(200)] string Ref;
+  /// "Visa •••• 4242".
+  [MaxLength(80)] string Label;
+  DateTime SavedAt;
+  security {
+    // SECURITY-INVARIANT(saved-method-only-from-the-provider): no `create` or `update` grant, on purpose — the only
+    // writer is the order's own workflow, from what the provider answered, for the order's account. A customer who could
+    // create a row could put a way to pay (or a broken one) on another account and turn its renewals. The compiler
+    // refuses a write in any app code (a package's grants are a floor an app cannot widen); the handle itself is masked
+    // from customers. Guarded by the platform's own tests and the
+    // subscriptions kit's test a_card_kept_at_checkout_pays_each_renewal_with_nobody_there.
+    allow read when IsAuthenticated where Account == user;
+    allow read when IsShopStaff;
+    allow delete when IsShopStaff;
+    deny read Ref when !IsShopStaff;
+  }
+
+  /// Keeps what the provider answered — once per reference.
+  internal static void Keep(ShopAccount account, string provider, string reference, string label) {
+    if (SavedPaymentMethod.Any(m => m.Account == account && m.Ref == reference)) { return; }
+    new SavedPaymentMethod { Account = account, Provider = provider, Ref = reference,
+                             Label = label == "" ? "Saved payment method" : label, SavedAt = DateTime.UtcNow };
+  }
+
+  internal void ForgetAtProvider() {
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == this.Provider);
+    if (provider == null) { return; }
+    try { provider.ForgetMethod(this.Ref); }
+    catch (Exception ex) { Log.Warning($"{provider.Label} could not forget a saved way to pay: {ex.Message}"); }
+  }
+
+  /// Stops keeping a way to pay — at the provider too.
+  [Authorize(IsShopStaff)]
+  public void Forget() {
+    this.ForgetAtProvider();
+    this.Delete();
+    UnitOfWork.Commit();
+  }
+}

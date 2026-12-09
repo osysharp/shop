@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// Where an order can be picked from — a location, or why none.
+public class FulfilFrom {
+  public StockLocation? Location = null;
+  /// "" when a location holds it all; else the sentence the customer reads.
+  public string Problem = "";
+}

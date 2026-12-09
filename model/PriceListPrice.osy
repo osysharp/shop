@@ -1,0 +1,78 @@
+namespace Osysharp.Shop;
+
+/// One variant's price on a price list — in the shop's own currency (`Currency` null) or in one it sells in — and the
+/// least an order on the list takes of it.
+public entity PriceListPrice {
+  [Required] PriceList List;
+  [Required] Variant Variant;
+  /// ISO 4217 — null: the shop's own.
+  [MaxLength(3)] string? Currency;
+  /// VAT included, as every price in the shop is (`ShopSettings.ShownPrice` shows it without).
+  decimal Price;
+  /// Bought by this many or more — 0: any number.
+  int MinQuantity = 0;
+  invariant Price >= 0 && MinQuantity >= 0 message "A list price and its minimum are not negative.";
+  security {
+    // SECURITY-INVARIANT(wholesale-prices-are-their-accounts-alone) — its list's readers, and nobody else.
+    allow read when IsShopStaff;
+    allow read when WholesaleAccount.IsTradeBuyer where WholesaleAccount.Any(w => w.PriceList.Id == List.Id && w.Account == user && w.Active);
+    allow read when IsShopCounter
+      where CounterCustomer.Any(c => c.PriceList.Id == List.Id && c.ServedBy == user && c.Status == CounterCustomerStatus.Confirmed);
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// Why `bag` cannot be ordered on its owner's price list as it is — a line under its minimum, the goods under the
+  /// list's minimum order — or "" when it can, and always "" for a bag that is not wholesale.
+  internal static string WholesaleProblem(Bag bag) {
+    var w = WholesaleAccount.OfBag(bag);
+    if (w == null) { return ""; }
+    var list = w.PriceList;
+    var shop = ShopSettings.TheShop();
+    var rate = ExchangeRate.SaleRate(bag.Currency);
+    var mins = PriceListPrice.Where(p => p.List == list && p.MinQuantity > 0).ToList();
+    foreach (var l in bag.Lines.ToList().Where(x => x.Variant.KindOf() == LineKind.Goods)) {
+      var v = l.Variant;
+      // The least any of its rows asks (one per currency, which may each say it).
+      var min = mins.Where(p => p.Variant.Id == v.Id).Select(p => p.MinQuantity).DefaultIfEmpty(0).Max();
+      var have = bag.Lines.ToList().Where(x => x.Variant.Id == v.Id).Sum(x => x.Quantity);
+      if (min > 0 && have < min) { return $"{BagLine.VariantName(v)} is sold to you by {min} or more. Your bag has {have}."; }
+    }
+    var least = ExchangeRate.Converted(list.MinimumOrder, rate);
+    var goods = bag.GoodsSubtotal();
+    if (least > 0 && goods < least) {
+      var currency = ExchangeRate.BagCurrency(bag);
+      return $"An order on your price list is at least {ShopSettings.MoneyIn(least, currency, shop)}. Add {ShopSettings.MoneyIn(least - goods, currency, shop)} more.";
+    }
+    return "";
+  }
+
+  /// The caller's price list, or null — a guest, a retail customer, or staff browsing as themselves.
+  [AllowAnonymous]
+  public static PriceListView? MyPriceList() {
+    var w = WholesaleAccount.ForAccount(ShopAccount.Mine());
+    if (w == null) { return null; }
+    var list = w.PriceList;
+    return new PriceListView {
+      Name = list.Name, Company = w.Company ?? "", PercentOff = list.PercentOff, MinimumOrder = list.MinimumOrder,
+      InvoiceDays = w.PaysByInvoice ? list.InvoiceDays : 0,
+      Prices = PriceListPrice.Where(p => p.List == list).ToList()
+        .Select(p => new ListPriceView { Variant = p.Variant.Id, Currency = p.Currency ?? "", Price = p.Price, MinQuantity = p.MinQuantity }).ToList(),
+    };
+  }
+
+  /// What one of a variant costs a wholesale customer, from the list they read (`MyPriceList`) and its retail price in
+  /// the same currency (`currency` "" for the shop's own) — pure, so a page may call it while it renders. `list` null:
+  /// the retail price.
+  public static decimal ListUnit(PriceListView? list, Guid variant, decimal retail, string currency) {
+    if (list == null) { return retail; }
+    var own = list.Prices.FirstOrDefault(p => p.Variant == variant && p.Currency == currency);
+    if (own != null) { return own.Price; }
+    return list.PercentOff <= 0 ? retail : Math.Round(retail * (100m - list.PercentOff) / 100m, 2, MidpointRounding.AwayFromZero);
+  }
+
+  /// The least of a variant a wholesale customer's order takes — 0 for any number.
+  public static int ListMinimum(PriceListView? list, Guid variant) {
+    if (list == null) { return 0; }
+    return list.Prices.Where(p => p.Variant == variant).Select(p => p.MinQuantity).DefaultIfEmpty(0).Max();
+  }
+}

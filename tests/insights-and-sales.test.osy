@@ -11,7 +11,7 @@ void views_and_sales_become_the_desks_figures() {
   var reference = Buy("v-fig", "Loafer", "38", 2);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
 
     var top = Product.TopSellers(30, 5);
@@ -37,7 +37,7 @@ void what_has_sat_unsold_is_named_and_what_sold_is_not() {
   TestClock.Advance(TimeSpan.FromDays(40));          // the floor's products have been on the shelf a while
   var reference = Buy("v-slow", "Loafer", "38", 1);
   runas (Desk) {
-    MarkPaid(Order.Single(o => o.Reference == reference), "");
+    OrderDesk.MarkPaid(Order.Single(o => o.Reference == reference), "");
     var slow = Product.SlowMovers(30, 10);
     Assert.False(slow.Any(p => p.Name == "Loafer"));  // sold this month
     Assert.True(slow.Any(p => p.Name == "Chelsea"));  // in stock, not sold

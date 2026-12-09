@@ -1,0 +1,36 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+using Osysharp.MailingLists;
+
+/// The account's mail, in the shop's design and in the account's language — each one the shop's `ShopMails` writes, so a
+/// store that rewrote a shop mail has it here too. Osysharp.UserAccounts sends them; `ShopAccount.Setup()` names this.
+/// An account the shop did not make (staff added with `osy user add`, which makes a plain `User`), and any account before
+/// the shop is set up (its first day: no name, no address to write from yet), is sent the UserAccounts kit's own mail.
+public class ShopAccountMails : AccountMails {
+  public override RenderedEmail PasswordReset(User account, string link) {
+    if (account is ShopAccount a && ShopSettings.Any()) { return App.Setting<ShopSetup>().Mails.PasswordReset(a, link); }
+    return base.PasswordReset(account, link);
+  }
+  public override RenderedEmail Verification(User account, string address, string link, bool isChange, string code) {
+    if (account is ShopAccount a && ShopSettings.Any()) { return App.Setting<ShopSetup>().Mails.ConfirmAddress(a, address, code, link, isChange); }
+    return base.Verification(account, address, link, isChange, code);
+  }
+  public override RenderedEmail AccountExists(string address, string signInLink, string resetLink) {
+    if (ShopSettings.Any()) { return App.Setting<ShopSetup>().Mails.AccountExists(address, signInLink, resetLink); }
+    return base.AccountExists(address, signInLink, resetLink);
+  }
+  public override RenderedEmail AddressChangeRequested(User account, string newAddress, string cancelLink) {
+    if (account is ShopAccount a && ShopSettings.Any()) {
+      return App.Setting<ShopSetup>().Mails.AddressChanged(a, newAddress, toTheOldAddress: true, cancelLink: cancelLink);
+    }
+    return base.AddressChangeRequested(account, newAddress, cancelLink);
+  }
+  public override RenderedEmail AddressChangeRequested(User account, string newAddress) {
+    if (account is ShopAccount a && ShopSettings.Any()) { return App.Setting<ShopSetup>().Mails.AddressChanged(a, newAddress, toTheOldAddress: true); }
+    return base.AddressChangeRequested(account, newAddress);
+  }
+}

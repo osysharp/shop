@@ -1,0 +1,18 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Storage;
+using Osysharp.Workflow;
+
+/// The checkbox a checkout places above its order button when the bag holds a file.
+[Composable]
+[AllowAnonymous]
+public component CheckoutDigitalConsent() {
+  bool holds = false;
+  bool agreed = false;
+  on mount { holds = Download.InBag(); }
+  // The box has written `agreed` already (a two-way binding) — this only tells the shop.
+  action Toggle() { Download.AgreeToDelivery(agreed); }
+  render {
+    if (holds) { Checkbox(Download.ConsentWords(), value: agreed, onToggle: Toggle); }
+  }
+}

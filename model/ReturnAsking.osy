@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public workflow ReturnAsking {
+  Tracks    = ReturnAsk.Status;
+  Autostart = true;
+  Initial   = Asked;
+  state Asked {
+    enter {
+      this.Item.Answer();
+      goto Answered;
+    }
+  }
+  terminal success Answered { }
+}
+
+// ── return labels ───────────────────────────────────────────────────────────────────────────────────────────────

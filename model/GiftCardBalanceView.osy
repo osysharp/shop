@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// What a code holds, as the customer reads it.
+public class GiftCardBalanceView {
+  public bool Found = false;
+  public string Ending = "";
+  public decimal Balance = 0;
+  /// The card's currency (ISO 4217).
+  public string Currency = "";
+  /// The last day it pays, in the shop's time zone.
+  public string ValidUntil = "";
+  /// Why it cannot be spent — "" when it can.
+  public string Problem = "";
+}

@@ -1,0 +1,192 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+// ── the desk ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// The desk's gift cards: every card, found by its code or its last four characters; issue one; and for a card — its
+/// ledger, add or take, a new code, send it now, void it. Every change asks why, and the ledger keeps who.
+/// `onStoreCredit` opens where staff give store credit — usually simpler than a free card, which the issue dialog points
+/// to first, beside what the add-ons offer instead (`GiftCardGoodwill`: the discount codes kit's codes page).
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskGiftCards(Action onStoreCredit) {
+  live var shop = ShopSettings.FirstOrDefault();
+  List<string> kindWarnings = [];
+  string search = "";
+  List<GiftCardRow> rows = [];
+  GiftCardRow? showing = null;
+  List<GiftCardLedgerLine> ledger = [];
+  string problem = "";
+  string note = "";
+  // A new card.
+  bool issuing = false;
+  decimal issueAmount = 0;
+  string issueEmail = "";
+  string issueName = "";
+  string issueMessage = "";
+  string issueReason = "";
+  // A change to the card being shown.
+  decimal adjustBy = 0;
+  string why = "";
+
+  on mount { Find(); kindWarnings = GiftCard.KindWarnings(); }
+  action Find() { rows = GiftCard.DeskRows(search); }
+  action AskIssue() { issuing = true; problem = ""; }
+  action CloseIssue() { issuing = false; }
+  action StoreCreditInstead() { issuing = false; onStoreCredit(); }
+  action Issue() {
+    problem = "";
+    try {
+      GiftCard.Issue(issueAmount, issueEmail, issueName, issueMessage, issueReason);
+      issuing = false; issueAmount = 0; issueEmail = ""; issueName = ""; issueMessage = ""; issueReason = "";
+      note = "Issued and mailed."; Find();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Show(GiftCardRow r) { showing = r; ledger = r.Card!.Ledger(); problem = ""; why = ""; adjustBy = 0; }
+  action Close() { showing = null; }
+  action Refresh() {
+    Find();
+    var id = showing!.Card!.Id;
+    showing = rows.FirstOrDefault(r => r.Card!.Id == id);
+    if (showing != null) { ledger = showing!.Card!.Ledger(); }
+    why = ""; adjustBy = 0;
+  }
+  action Adjust() {
+    problem = "";
+    try { showing!.Card!.Adjust(adjustBy, why); Refresh(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Void() {
+    problem = "";
+    try { showing!.Card!.Void(why); Refresh(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Replace() {
+    problem = "";
+    try { showing!.Card!.ReplaceCode(why); Refresh(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action SendNow() {
+    problem = "";
+    try { showing!.Card!.SendNow(); Refresh(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  // A card in a currency the shop no longer sells: what is left, in the shop's own, at the rate it was sold at.
+  action Reissue() {
+    problem = "";
+    try {
+      var again = showing!.Card!.Reissue(why);
+      note = $"Reissued as …{again.Last4} and mailed to {again.SendTo}.";
+      Refresh();
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 3) {
+      Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+        Box(grow: 1, minW: "220px") { Field("Find a card: its code, its last four, or where it went", value: search, onEnter: Find); }
+        Button("Find", onPress: Find);
+        Button("Issue a gift card…", onPress: AskIssue, tone: Tone.Primary);
+      }
+      if (note != "") { Alert(note, tone: Tone.Success); }
+      // How a card sold now is taxed — the settings' choice — and why it is wrong for this shop, when it is.
+      Text(shop != null && shop.GiftCardsAreSinglePurpose
+             ? $"Cards sold now are single-purpose vouchers: their VAT ({shop.VatPercent:0.##} %) is paid when they are sold, and none when they are spent. Change it in the settings."
+             : "Cards sold now are multi-purpose vouchers: no VAT when they are sold — what they pay for carries its own. Change it in the settings.",
+           color: Colors.TextMuted, fontSize: FontSize.Label);
+      foreach (var w in kindWarnings) { Alert(w, tone: Tone.Warning); }
+      if (rows.Count == 0) { Text("No gift cards yet.", color: Colors.TextMuted); }
+      foreach (var r in rows) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: $"Card ending {r.Ending}") {
+          Stack(gap: 0, minW: "0") {
+            Text($"…{r.Ending} · {r.Status}", fontWeight: FontWeight.Semibold);
+            Text($"{r.SentTo} · {r.Source} · until {r.ValidUntil}" + (r.SendsOn == "" ? "" : $" · goes on {r.SendsOn}"),
+                 color: Colors.TextMuted, fontSize: FontSize.Label);
+            if (r.Reissue != "") { Text(r.Reissue, color: Colors.TextMuted, fontSize: FontSize.Label); }
+            if (r.CanReissue) { Text($"{r.Currency} is no longer sold — it cannot be spent until it is reissued.", color: Colors.Danger, fontSize: FontSize.Label); }
+          }
+          Row(gap: 3, align: Align.Center) {
+            Text($"{ShopSettings.MoneyIn(r.Balance, r.Currency, shop)} left", whiteSpace: WhiteSpace.Nowrap);
+            Button("Open", onPress: () => Show(r), size: Size.Sm);
+          }
+        }
+      }
+    }
+    if (issuing) {
+      Dialog("Issue a gift card", onDismiss: CloseIssue, subtitle: "Mailed at once, with its code. The reason stays with the card.") {
+        Stack(gap: 3) {
+          // A free card's goods still carry their VAT when it is spent — for a sorry or a thank
+          // you, money off or credit on their account is usually the simpler gift.
+          Stack(gap: 2, p: 3, borderW: 1, border: Colors.Border, label: "Usually simpler") {
+            Text("For goodwill — a sorry, a thank-you — a discount code or store credit is usually simpler. A gift card given away is still a multi-purpose voucher: what it pays for carries its VAT when it is spent.",
+                 fontSize: FontSize.Label, color: Colors.TextSecondary);
+            Row(gap: 3, wrap: Wrapping.Wrap, align: Align.Center) {
+              GiftCardGoodwill();
+              Button("Give store credit instead", onPress: StoreCreditInstead, size: Size.Sm, tone: Tone.Ghost);
+            }
+          }
+          DecimalField(label: "Amount", value: issueAmount);
+          Field("Email", value: issueEmail, type: "email", placeholder: "anna@example.com");
+          Field("Their name", value: issueName, hint: "Optional — the mail greets them by it.");
+          Field("A message in the mail", value: issueMessage, hint: "Optional.");
+          Field("Why — for whoever reads the card next", value: issueReason, placeholder: "Sorry about the broken cup.");
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: CloseIssue);
+            Button("Issue and mail it", onPress: Issue, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+    if (showing != null) {
+      Dialog($"Gift card ending {showing!.Ending}", onDismiss: Close,
+             subtitle: $"{showing!.Status} · {ShopSettings.MoneyIn(showing!.Balance, showing!.Currency, shop)} left · issued for {ShopSettings.MoneyIn(showing!.Amount, showing!.Currency, shop)} · until {showing!.ValidUntil}") {
+        Stack(gap: 3) {
+          Text($"{showing!.SentTo} · {showing!.Source} · {showing!.Kind}", color: Colors.TextMuted);
+          if (showing!.Reissue != "") { Text(showing!.Reissue, color: Colors.TextMuted); }
+          // Its currency is no longer sold, so it pays for nothing: the same money on a card in the shop's own.
+          if (showing!.CanReissue && shop != null) {
+            Stack(gap: 2, p: 3, borderW: 1, border: Colors.Border, label: "Reissue it") {
+              Text($"The shop no longer sells in {showing!.Currency}, so this card cannot be spent. Reissued, what is left becomes {ShopSettings.MoneyIn(showing!.InShopMoney, null, shop)} on a new card in {shop!.Currency} — at the rate it was sold at, so nothing is gained or lost — of the same kind and valid to the same day. The old code stops working; the new one is mailed to {showing!.SentTo}.",
+                   fontSize: FontSize.Label, color: Colors.TextSecondary);
+              Row(justify: Justify.End) {
+                Button($"Reissue in {shop!.Currency} and mail it", onPress: Reissue, tone: Tone.Primary, size: Size.Sm);
+              }
+            }
+          }
+          Stack(gap: 0, label: "Ledger") {
+            foreach (var l in ledger) {
+              Row(justify: Justify.Between, gap: 3, py: 2, borderTW: 1, border: Colors.Border) {
+                Stack(gap: 0, minW: "0") {
+                  Text(l.What, fontWeight: FontWeight.Semibold);
+                  Text(string.Join(" · ", new List<string> { l.At.ToString("d MMM yyyy HH:mm"), l.Note, l.Who, l.OrderReference }.Where(x => x != "").ToList()),
+                       color: Colors.TextMuted, fontSize: FontSize.Label);
+                }
+                Text((l.Amount >= 0 ? "+" : "−") + ShopSettings.MoneyIn(Math.Abs(l.Amount), showing!.Currency, shop), whiteSpace: WhiteSpace.Nowrap);
+              }
+            }
+          }
+          if (showing!.Status == "Active" || showing!.Status == "Waiting to be sent") {
+            Stack(gap: 3, pt: 3, borderTW: 1, border: Colors.Border, label: "Change it") {
+              Field("Why", value: why, placeholder: "Made up for a late parcel");
+              Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+                Box(w: "140px") { DecimalField(label: "Add (or take, below 0)", value: adjustBy); }
+                Button("Change the balance", onPress: Adjust, size: Size.Sm);
+              }
+              Row(gap: 2, wrap: Wrapping.Wrap) {
+                if (showing!.Status == "Active") { Button("New code, and send it again", onPress: Replace, size: Size.Sm); }
+                if (showing!.Status == "Waiting to be sent") { Button("Send it now", onPress: SendNow, size: Size.Sm); }
+                Button("Void it", onPress: Void, tone: Tone.Danger, size: Size.Sm);
+              }
+            }
+          }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        }
+      }
+    }
+  }
+}

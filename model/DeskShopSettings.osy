@@ -1,0 +1,107 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+[Composable]
+[Authorize(IsShopStaff)]
+component DeskShopSettings() {
+  var shop = ShopSettings.Single();
+  live var countries = VatCountry.OrderBy(v => v.Country).Take(300).ToList();
+  string note = "";
+  List<string> cardWarnings = [];
+
+  on mount { cardWarnings = GiftCard.KindWarnings(); }
+  action Save() { UnitOfWork.Commit(); note = "Saved."; cardWarnings = GiftCard.KindWarnings(); }
+  List<ProviderRow> providers = [];
+  on mount { providers = ProviderChoice.Providers(); }
+  action Offer(ProviderRow r) { ProviderChoice.Offer(r.Kind, r.Key, !r.Offered); providers = ProviderChoice.Providers(); }
+  action Move(ProviderRow r, int by) { ProviderChoice.Move(r.Kind, r.Key, by); providers = ProviderChoice.Providers(); }
+  action LoadEuRates() { var added = VatCountry.SeedEu(); note = $"Added {added} countries' rates — check them against your tax authority's."; }
+
+  render {
+    Stack(gap: 4, maxW: "640px") {
+      Field("Shop name", value: shop.Name);
+      Field("Mail from", value: shop.MailFrom, placeholder: "Your Shop <orders@yourshop.se>",
+            hint: "Mail goes out through Resend once this and the ResendApiKey secret are set.");
+      Field("Contact email", value: shop.ContactEmail);
+      Field("New orders to", value: shop.OrderAlertEmail, placeholder: "orders@yourshop.se", hint: "Mailed when an order is placed and when it is paid.");
+      Field("Web address", value: shop.SiteUrl, placeholder: "https://yourshop.se", hint: "So mails can link back to the shop.");
+      // What the checkout offers, and in what order — the providers are the app's; which of them run is the desk's.
+      foreach (var kind in new List<string> { "payment", "delivery" }) {
+        Stack(gap: 1) {
+          SectionLabel(kind == "payment" ? "Ways to pay" : "Ways to deliver");
+          foreach (var r in providers.Where(p => p.Kind == kind)) {
+            Row(justify: Justify.Between, align: Align.Center, gap: 2, py: 1, borderTW: 1, border: Colors.Border, label: $"{kind} {r.Key}") {
+              Stack(gap: 0) {
+                Text(r.Label);
+                if (!r.Ready) {
+                  Text(r.NotReady != "" ? r.NotReady + " It is not offered." : "Not set up — its keys are missing, so it is not offered.",
+                       color: Colors.TextMuted, fontSize: FontSize.Label);
+                }
+              }
+              Row(gap: 1, align: Align.Center) {
+                Button("↑", onPress: () => Move(r, -1), size: Size.Sm, tone: Tone.Ghost);
+                Button("↓", onPress: () => Move(r, 1), size: Size.Sm, tone: Tone.Ghost);
+                Button(r.Offered ? "Offered" : "Not offered", onPress: () => Offer(r), size: Size.Sm, tone: r.Offered ? Tone.Primary : Tone.Default);
+              }
+            }
+          }
+        }
+      }
+      DeskExchangeRates();
+      DeskProductWriterSettings();
+      SectionLabel("Money");
+      DecimalField("VAT included in prices", value: shop.VatPercent, unit: "%", hint: "The standard rate.");
+      DecimalField("Reduced VAT rate", value: shop.VatReducedPercent, unit: "%", hint: "For products classed Reduced — 12 in Sweden.");
+      DecimalField("Lower VAT rate", value: shop.VatLowerPercent, unit: "%", hint: "For products classed Lower — 6 in Sweden."); 
+      Field("Home country", value: shop.HomeCountry, placeholder: "SE", hint: "Where the shop is registered for VAT — two letters.");
+      Checkbox("Show prices without VAT — for a shop whose customers are businesses", value: shop.PricesExcludeVat);
+      Checkbox("Registered for the EU One-Stop Shop — charge each EU country's own VAT", value: shop.OssRegistered);
+      if (shop.OssRegistered) {
+        Stack(gap: 2) {
+          SectionLabel("VAT by country");
+          if (countries.Count == 0) { Text("No rates yet.", color: Colors.TextMuted); }
+          foreach (var c in countries) {
+            Row(gap: 2, align: Align.End, label: $"VAT {c.Country}") {
+              Box(w: "48px") { Text(c.Country, fontWeight: FontWeight.Bold); }
+              Box(w: "110px") { DecimalField("Standard", value: c.Standard, unit: "%"); }
+              Box(w: "110px") { DecimalField("Reduced", value: c.Reduced, unit: "%"); }
+              Box(w: "110px") { DecimalField("Lower", value: c.Lower, unit: "%"); }
+            }
+          }
+          Row() { Button("Load the EU rates (January 2026)", onPress: LoadEuRates, size: Size.Sm); }
+        }
+      }
+      Stack(gap: 1) {
+        Checkbox("Gift cards are single-purpose vouchers — their VAT is paid when a card is sold, and none when it is spent", value: shop.GiftCardsAreSinglePurpose);
+        Text("Only for a shop whose goods all carry one VAT rate and which sells in one country (VAT Directive, article 30a). Off: no VAT when a card is sold — what it pays for carries its own. A card keeps the kind it was sold as.",
+             color: Colors.TextMuted, fontSize: FontSize.Label);
+        foreach (var w in cardWarnings) { Alert(w, tone: Tone.Warning); }
+      }
+      DecimalField("Delivery fee", value: shop.DeliveryFee);
+      DecimalField("Free delivery from", value: shop.FreeDeliveryFrom, hint: "Zero: never free.");
+      TextAreaField("Bank details", value: shop.BankDetails, rows: 3);
+      SectionLabel("On invoices");
+      Field("Company number", value: shop.CompanyNumber, placeholder: "556677-8899");
+      Field("EORI number", value: shop.Eori, placeholder: "SE5566778899", hint: "Needed to send parcels out of the EU.");
+      Field("VAT number", value: shop.VatNumber, placeholder: "SE556677889901");
+      TextAreaField("Registered address", value: shop.CompanyAddress, rows: 2);
+      SectionLabel("Orders");
+      NumberField("Days an unpaid order holds its goods", value: shop.HoldDays, min: 1, max: 30);
+      NumberField("Days to return after sending", value: shop.ReturnDays, min: 14, max: 365, hint: "The EU floor is 14 days from delivery.");
+      TextAreaField("Collection address", value: shop.CollectionAddress, rows: 2);
+      SectionLabel("Your policies");
+      TextAreaField("Terms of sale", value: shop.Terms, rows: 6, hint: "Paragraphs are separated by a blank line.");
+      TextAreaField("Privacy notice", value: shop.Privacy, rows: 6);
+      TextAreaField("Returns policy", value: shop.ReturnsPolicy, rows: 4, hint: "Empty: the shop says the return window from above.");
+      Row(gap: 3, align: Align.Center) {
+        Button("Save settings", onPress: Save, tone: Tone.Primary);
+        if (note != "") { Text(note, color: Colors.TextMuted); }
+      }
+    }
+  }
+}

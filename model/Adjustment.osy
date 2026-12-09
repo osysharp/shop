@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+/// What an add-on takes off a basket, as the customer reads it.
+public class Adjustment {
+  /// The add-on's `Key` — which one gave it.
+  public string Source = "";
+  /// "SUMMER10 — 10% off", "Free delivery", "250 points".
+  public string Label = "";
+  /// Taken off the goods. Never more than they cost — the shop caps the sum.
+  public decimal Amount = 0;
+  /// True when delivery costs nothing because of this.
+  public bool FreeDelivery = false;
+  /// The add-on's own id for what it applied — a code's id, a voucher's number. Kept on the order.
+  public string Reference = "";
+}

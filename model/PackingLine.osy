@@ -1,0 +1,23 @@
+// A receipt as a PDF: what was bought, what it cost, the VAT inside it and how it was paid — the document a customer
+// keeps for their records and a return needs. Written by Osysharp.PdfWriter and kept as a PRIVATE file; the link to
+// it is signed and expires, so a receipt is never a public address.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.PdfWriter;
+using Osysharp.Storage;
+
+// ── packing ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// One line of an order as the packer reads it: what, which size, how many, and its photo.
+public class PackingLine {
+  public string LineId = "";
+  public string Name = "";
+  /// Size or colour — "" for a one-size piece.
+  public string Variant = "";
+  public string Sku = "";
+  public int Quantity = 1;
+  /// The product's first photograph's path, or "".
+  public string Photo = "";
+}

@@ -1,0 +1,38 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// The currency a visit chose to see prices in — keyed to the visit, like its bag, and holding nothing else. No row,
+/// or no `Rate`: the shop's own currency.
+public entity VisitCurrency {
+  [Required, Unique, MaxLength(64)] string VisitId;
+  ExchangeRate? Rate;
+  // The visit's own, as its bag is (SECURITY-INVARIANT(a-guest-row-is-its-visits)): no visitor reads or changes
+  // another's choice — or takes the one row a visit may have by writing it first.
+  security { allow read, create, update when IsAnonymous || IsAuthenticated where VisitId == Visitor.Id;
+  allow read, create, update when IsShopStaff; }
+
+  /// Shows this visit's prices in `currency` — one the shop offers, or its own. The choice is kept for the visit.
+  [AllowAnonymous]
+  public static void ShowPricesIn(string currency) {
+    var code = currency.Trim().ToUpper();
+    var rate = code == ShopSettings.TheShop().Currency ? null : ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    if (code != ShopSettings.TheShop().Currency && rate == null) { throw new Exception($"This shop does not show prices in {code}."); }
+    var visitId = Visitor.Id;
+    var choice = VisitCurrency.FirstOrDefault(v => v.VisitId == visitId);
+    if (choice == null) { choice = new VisitCurrency { VisitId = visitId }; }
+    choice.Rate = rate;
+    // A SOLD currency is the currency the bag is bought in from now on; any other leaves the bag in the shop's own.
+    var bag = MyBag.Current(false);
+    if (bag != null) { ExchangeRate.SwitchBagCurrency(bag, rate != null && rate.Sold && ExchangeRate.Usable(rate) ? rate.Currency : null); }
+    UnitOfWork.Commit();
+  }
+
+  /// The currency a new bag starts in — the visit's choice, when it chose a currency the shop sells in.
+  internal static string? SaleCurrency(string visitId) {
+    var choice = VisitCurrency.Include(v => v.Rate).FirstOrDefault(v => v.VisitId == visitId);
+    if (choice == null || choice.Rate == null) { return null; }
+    return choice.Rate!.Sold && ExchangeRate.Usable(choice.Rate) ? choice.Rate!.Currency : null;
+  }
+}

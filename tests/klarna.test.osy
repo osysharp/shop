@@ -63,13 +63,13 @@ void sending_a_klarna_order_charges_it_and_a_refused_capture_leaves_it_unsent() 
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
     Http.Post.Stub((url, body) => new HttpResponse { StatusCode = 403, Body = "{\"error_code\":\"CAPTURE_NOT_ALLOWED\"}" });
-    Assert.Throws<Exception>(() => MarkSent(order, "PostNord 1"));
+    Assert.Throws<Exception>(() => OrderDesk.MarkSent(order, "PostNord 1"));
     Workflow.Settle(order);
     Assert.Equal(OrderStatus.Paid, order.Status);
 
     var urls = new List<string>();
     Http.Post.Stub((url, body) => { urls.Add(url); return new HttpResponse { StatusCode = 201, Body = "{\"capture_id\":\"c-1\"}" }; });
-    MarkSent(order, "PostNord 1");
+    OrderDesk.MarkSent(order, "PostNord 1");
     Workflow.Settle(order);
     Assert.True(order.IsSent());
     Assert.Equal("https://api.playground.klarna.com/ordermanagement/v1/orders/k-1/captures", urls[0]);
@@ -87,7 +87,7 @@ void refunding_an_unsent_klarna_order_cancels_it_and_a_sent_one_is_refunded() {
   runas (Desk) {
     var a = Order.Single(o => o.Reference == unsent);
     Workflow.Settle(a);
-    RefundOrder(a, "Changed mind", true);
+    OrderDesk.Refund(a, "Changed mind", true);
     Workflow.Settle(a);
     Assert.Equal(OrderStatus.Refunded, a.Status);
   }
@@ -101,10 +101,10 @@ void refunding_an_unsent_klarna_order_cancels_it_and_a_sent_one_is_refunded() {
   runas (Desk) {
     var b = Order.Single(o => o.Reference == sent);
     Workflow.Settle(b);
-    MarkSent(b, "");
+    OrderDesk.MarkSent(b, "");
     Workflow.Settle(b);
     Http.Get.Stub((url, headers) => KlarnaOrderAnswer(sent, 12000, "CAPTURED"));
-    RefundOrder(b, "Damaged", false);
+    OrderDesk.Refund(b, "Damaged", false);
     Workflow.Settle(b);
     Assert.Equal(OrderStatus.Refunded, b.Status);
   }
@@ -124,7 +124,7 @@ void a_returned_line_of_a_klarna_order_is_refunded_for_what_that_line_cost() {
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
-    MarkSent(order, "");
+    OrderDesk.MarkSent(order, "");
     Workflow.Settle(order);
   }
   runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too small"); }

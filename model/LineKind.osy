@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// What a line of the bag or an order is: goods that are packed and sent, a gift card, or a file to download.
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum LineKind {
+  [Label("Goods")] Goods,
+  [Label("Gift card")] GiftCard,
+  [Label("Download")] Download,
+}

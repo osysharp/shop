@@ -1,0 +1,27 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+/// One adjustment as the order keeps it.
+public entity OrderAdjustment {
+  [Required] Order Order;
+  [Required, MaxLength(40)] string Source;
+  [Required, MaxLength(160)] string Label;
+  decimal Amount;
+  bool FreeDelivery = false;
+  [MaxLength(80)] string? Reference;
+  security {
+    // SECURITY-INVARIANT(an-order-reads-through-its-link): its order's readers, and nobody else.
+    allow read when IsAnonymous || IsAuthenticated
+      where Order.Account == user
+         || Order.VisitId == Visitor.Id
+         || Order == OrderLink.Row
+         || Order == Pay.Row;
+    allow read when IsShopPacker where PacksAt(Order.Location);
+    allow read when IsShopCounter where SellsAt(Order.Location) && Order.Fulfilment == Fulfilment.Collect;
+    allow create when IsAnonymous || IsAuthenticated
+      where Order.Status == OrderStatus.Placed && (Order.Account == null || Order.Account == user);
+    allow create when IsShopStaff;
+    allow update, delete when IsShopStaff;
+  }
+}

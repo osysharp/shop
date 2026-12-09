@@ -1,0 +1,11 @@
+namespace Osysharp.Shop.Looks;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Shop;
+
+// ── the parts of a store a look draws ────────────────────────────────────────────────────────────────────────────────
+
+/// The frame around every page — the header and its menu, the strip across the top, the footer, the account and the
+/// bag — with the page inside it. A store's layout places it once, with its `Outlet` inside.
+public abstract component ShopFrame();

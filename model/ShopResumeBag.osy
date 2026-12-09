@@ -1,0 +1,60 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The page a bag link opens (the reminder's "Back to your bag"): what the bag holds at today's prices, and one button
+/// that brings it into this device's bag and goes there. Signed in as the bag's owner, it goes straight to the bag. A
+/// store puts it on its page at `ShopSetup.ResumeBagPath` + `/{link}` — a link that does not check out (run out, or
+/// the bag was ordered or emptied) never reaches it.
+[Composable]
+[AllowAnonymous]
+public component ShopResumeBag(ResumeBag link) {
+  live var shop = ShopSettings.FirstOrDefault();
+  ResumeBagView? view = null;
+  string problem = "";
+  bool going = false;
+  on mount {
+    view = MyBag.Resumable(link);
+    if (view!.Yours) { Navigation.Go(view!.BagPath); }
+  }
+  // Brought over on the visitor's word, never on the page opening: a mail scanner opening the link fills no bag.
+  action BringIt() {
+    going = true;
+    try {
+      problem = MyBag.BringHere(link);
+      if (problem == "") { Navigation.Go(view!.BagPath); }
+    } catch (Exception ex) { problem = ex.Message; }
+    going = false;
+  }
+  action GoToBag() { Navigation.Go(view!.BagPath); }
+  render {
+    if (view != null && !view!.Yours) {
+      Stack(gap: 5, w: "100%", label: "Your bag") {
+        Stack(gap: 1) {
+          Text("Your bag, as you left it", fontSize: FontSize.Title, fontWeight: FontWeight.Semibold);
+          Text("At today's prices. Bring it here and carry on where you stopped.", color: Colors.TextMuted);
+        }
+        Stack(gap: 0, role: UiRole.List, label: "What it holds") {
+          foreach (var l in view!.Lines) {
+            Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
+              Stack(gap: 0) {
+                Text((l.Quantity == 1 ? "" : $"{l.Quantity} × ") + (l.Size == "" ? l.Name : $"{l.Name} ({l.Size})"));
+                if (l.Problem != "") { Text(l.Problem, color: Colors.Danger, fontSize: FontSize.Label); }
+              }
+              Text(ShopSettings.Money(l.Amount, shop));
+            }
+          }
+          Row(justify: Justify.Between, gap: 3, py: 3, role: UiRole.ListItem) { Strong("Total"); Strong(ShopSettings.Money(view!.Total, shop)); }
+        }
+        if (problem == "") {
+          Button("Put these in my bag", onPress: BringIt, tone: Tone.Primary, disabled: going || view!.Total == 0);
+        } else {
+          Alert(problem, tone: Tone.Default);
+          Button("Go to my bag", onPress: GoToBag, tone: Tone.Primary);
+        }
+      }
+    }
+  }
+}

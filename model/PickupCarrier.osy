@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A carrier the desk can ask to come for parcels.
+public class PickupCarrier {
+  public string Key = "";
+  public string Name = "";
+}

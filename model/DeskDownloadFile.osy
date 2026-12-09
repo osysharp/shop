@@ -1,0 +1,33 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// A variant's file on the desk: what it sells, and uploading it — privately, never under public/.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskDownloadFile(Variant variant) {
+  string file = variant.DownloadName ?? "";
+  string link = "";
+  string problem = "";
+  action Keep(UploadedFile f) {
+    problem = "";
+    try { Download.SetFile(variant, f, ""); file = f.FileName; link = ""; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Look() { link = Download.FileLink(variant); }
+  render {
+    Stack(gap: 1) {
+      Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+        if (file != "") { Text($"Sold as a file: {file}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+        Upload(accept: "application/pdf,application/zip,audio/*,application/epub+zip", privately: true, onUploaded: Keep) {
+          Text(file == "" ? "Sell as a file…" : "Replace the file…", px: 3, py: 1, borderW: 1, border: Colors.Border, rounded: Radius.Md,
+               color: Colors.Primary, fontSize: FontSize.Label);
+        }
+        if (file != "" && link == "") { Button("Check it", onPress: Look, size: Size.Sm, tone: Tone.Ghost); }
+        if (link != "") { TextLink("Open the file", to: link); }
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+    }
+  }
+}

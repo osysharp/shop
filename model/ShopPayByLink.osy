@@ -1,0 +1,77 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// The page a payment link opens: the order and what it costs, and the button that pays it through the shop's
+/// provider — or, if it was paid or called off while the page was open, a sentence that says so. A store puts it on
+/// its page at `ShopSetup.PayLinkPath` + `/{pay}`: `[Route("/pay/{pay}")] component P(Pay pay) { … ShopPayByLink(pay) … }`
+/// — a link that does not check out never reaches it (the app's `InvalidLinkSurface` is shown instead).
+[Composable]
+[AllowAnonymous]
+public component ShopPayByLink(Pay pay) {
+  live var shop = ShopSettings.FirstOrDefault();
+  PayLinkView? view = null;
+  string problem = "";
+  bool going = false;
+  on mount { view = PayLink.Open(pay); }
+  action PayNow() {
+    problem = "";
+    going = true;
+    try { Navigation.Open(PayLink.Checkout(pay), sameTab: true); }
+    catch (Exception ex) {
+      problem = ex.Message;
+      going = false;
+      // Paid or called off meanwhile, the link is taken back and this asks nothing more of it.
+      try { view = PayLink.Open(pay); } catch (Exception gone) { view = null; }
+    }
+  }
+  render {
+    if (view == null && problem != "") { Alert(problem, tone: Tone.Danger); }
+    if (view != null) {
+      Stack(gap: 5, w: "100%", label: "Payment") {
+        Stack(gap: 1) {
+          Text($"Order {view!.Reference}", color: Colors.TextMuted, fontSize: FontSize.Label);
+          Text(view!.State == "open" ? $"Pay {ShopSettings.MoneyIn(view!.ToPay, view!.Currency, shop)}" : view!.State == "paid" ? "Paid — thank you" : "This order can no longer be paid", fontSize: FontSize.Title, fontWeight: FontWeight.Semibold);
+        }
+        Stack(gap: 0, role: UiRole.List, label: "What it holds") {
+          foreach (var l in view!.Lines) {
+            Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
+              Text($"{l.Quantity} × {l.Name}");
+              Text(ShopSettings.MoneyIn(l.Amount, view!.Currency, shop));
+            }
+          }
+          if (view!.Discount > 0) {
+            Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
+              Text("Off"); Text($"−{ShopSettings.MoneyIn(view!.Discount, view!.Currency, shop)}");
+            }
+          }
+          Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
+            Text(view!.DeliveryLabel); Text(view!.Delivery == 0 ? "—" : ShopSettings.MoneyIn(view!.Delivery, view!.Currency, shop));
+          }
+          // Already paid another way — store credit, or the goods sent back for an exchange — comes off what is asked.
+          if (view!.PaidAlready > 0) {
+            Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
+              Text(view!.ExchangeFor != "" ? "What you sent back" : "Store credit"); Text($"−{ShopSettings.MoneyIn(view!.PaidAlready, view!.Currency, shop)}");
+            }
+          }
+          Row(justify: Justify.Between, gap: 3, py: 3, role: UiRole.ListItem) {
+            Strong(view!.PaidAlready > 0 ? "To pay" : "Total"); Strong(ShopSettings.MoneyIn(view!.ToPay, view!.Currency, shop));
+          }
+          if (view!.Vat > 0) { Text($"Of which VAT {ShopSettings.MoneyIn(view!.Vat, view!.Currency, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+        }
+        if (view!.State == "open" && view!.LeavesTheShop) {
+          Stack(gap: 2) {
+            Button($"Pay {ShopSettings.MoneyIn(view!.ToPay, view!.Currency, shop)} — {view!.PaymentLabel}", onPress: PayNow, tone: Tone.Primary, disabled: going);
+            Text($"You pay on {view!.PaymentLabel}'s own page, and come back here when it is done.", color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+        }
+        if (view!.State == "open" && !view!.LeavesTheShop) {
+          Alert(view!.Instructions == "" ? "Pay as the shop told you — they will confirm when it arrives." : view!.Instructions, tone: Tone.Default);
+        }
+        if (view!.State == "paid") { Text($"The order is {view!.StatusText.ToLower()}. We mail you as it moves on.", color: Colors.TextMuted); }
+        if (view!.State == "closed") { Text($"It is {view!.StatusText.ToLower()}. Write to the shop if you still want it.", color: Colors.TextMuted); }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

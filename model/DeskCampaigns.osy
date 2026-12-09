@@ -1,0 +1,40 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskCampaigns() {
+  live var campaigns = ShopCampaign.OrderByDescending(c => c.CreatedAt).Take(200).ToList();
+  string newSubject = "";
+
+  action Create() {
+    var id = ShopCampaign.Start(newSubject);
+    newSubject = "";
+    Write(ShopCampaign.Single(c => c.Id == id));
+  }
+  action Write(ShopCampaign c) { Dialog.Open(DeskCampaignEditor(campaign: c), unitOfWork: Root); }
+
+  render {
+    Stack(gap: 3) {
+      Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+        Box(grow: 1, maxW: "28rem") { Field("Subject of a new newsletter", value: newSubject, onEnter: Create); }
+        Button("New newsletter", onPress: Create, tone: Tone.Primary);
+      }
+      if (campaigns.Count == 0) { Text("No newsletters yet.", color: Colors.TextMuted); }
+      foreach (var c in campaigns) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: c.Subject) {
+          Stack(gap: 0, minW: "0") {
+            Text(c.Subject);
+            Text($"{c.State} · started {c.CreatedAt.ToString("d MMM")}", color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          Button("Write", onPress: () => Write(c), size: Size.Sm);
+        }
+      }
+    }
+  }
+}

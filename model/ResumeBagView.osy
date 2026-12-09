@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+/// What a bag link's page shows.
+public class ResumeBagView {
+  public List<ResumeBagLine> Lines = [];
+  /// The visitor is signed in as the bag's owner — the bag is theirs already, on this device too.
+  public bool Yours = false;
+  /// Where the store keeps its bag — where the page goes once the bag is here.
+  public string BagPath = "/bag";
+  /// What what can come along costs today.
+  public decimal Total = 0;
+}

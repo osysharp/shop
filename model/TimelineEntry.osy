@@ -1,0 +1,21 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+// ── the timeline ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// One thing that happened to an order, as the desk lists it.
+public class TimelineEntry {
+  public DateTime At;
+  /// "Paid", "Mailed the customer", "Note" — the line's heading.
+  public string What = "";
+  /// The rest of the line — the reason, the tracking number, the note itself.
+  public string Detail = "";
+  /// Who did it, when anybody did — "anna@shop.example", "the customer".
+  public string Who = "";
+  /// Which kind of line: "status", "mail", "note", "message", "return", "event", "link".
+  public string Kind = "";
+}

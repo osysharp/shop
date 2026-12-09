@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.PdfWriter;
+using Osysharp.Storage;
+
+public entity CreditNoteVat {
+  [Required] CreditNote CreditNote;
+  decimal Percent;
+  decimal Gross;
+  decimal Vat;
+  security {
+    allow read when IsAuthenticated where CreditNote.Invoice.Order.Account == user;
+    allow read when IsShopStaff;
+    allow create, update when IsShopStaff;
+  }
+}

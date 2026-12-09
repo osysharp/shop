@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// A provider as the desk lists it.
+public class ProviderRow {
+  public string Kind = "";
+  public string Key = "";
+  public string Label = "";
+  /// Set up — its keys are there, and it takes the shop's currency. A provider that is not cannot be offered,
+  /// whatever the desk says.
+  public bool Ready = false;
+  /// Why a provider that is set up still cannot be offered — its own words (`CurrencyRefusal`); "" when nothing stops it.
+  public string NotReady = "";
+  public bool Offered = true;
+  public int Rank = 0;
+}

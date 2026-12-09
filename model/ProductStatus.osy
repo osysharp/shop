@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// Where a product is in its life. A DRAFT is the desk's and nobody else's; ARCHIVED is off the shop floor but kept,
+/// because orders name it.
+public enum ProductStatus {
+  [Label("Draft")] Draft,
+  [Label("Listed")] Listed,
+  [Label("Archived")] Archived,
+}

@@ -1,0 +1,38 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+
+/// A link that pays an order waiting for payment — mailed to the customer, or shown to read out or send some other way.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskPayLink(Order order) {
+  string link = "";
+  string problem = "";
+  string done = "";
+  action Send() {
+    problem = "";
+    try { link = PayLink.Send(order, true); done = "Mailed to the customer."; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  action Show() {
+    problem = "";
+    try { link = PayLink.Send(order, false); done = ""; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    if (order.Status == OrderStatus.Reserved) {
+      Stack(gap: 2, label: "Payment link") {
+        SectionLabel("A link to pay it");
+        Text($"The customer pays {order.PaymentLabel ?? order.PaymentMethod} through it. It stops working once the order is paid or called off.",
+             color: Colors.TextMuted, fontSize: FontSize.Label);
+        Row(gap: 2, wrap: Wrapping.Wrap) {
+          Button("Mail them a payment link", onPress: Send, size: Size.Sm, tone: Tone.Primary);
+          Button("Show a link", onPress: Show, size: Size.Sm);
+        }
+        if (link != "") { Text(link, fontSize: FontSize.Label, wordBreak: WordBreak.BreakAll, label: "The link"); }
+        if (done != "") { Alert(done, tone: Tone.Success); }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

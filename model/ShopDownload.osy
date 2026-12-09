@@ -1,0 +1,34 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+
+/// A download link's page: what it is, how many times it still opens, and the button. A store puts it on the route
+/// `ShopSetup.DownloadPath` names: `[Route("/download/{link}")] component P(DownloadLink link)`.
+[Composable]
+[AllowAnonymous]
+public component ShopDownload(DownloadLink link) {
+  DownloadView view = new DownloadView();
+  string problem = "";
+  on mount { view = Download.ViewFor(link); }
+  action Fetch() {
+    problem = "";
+    try { Navigation.Open(Download.Start(link)); view = Download.ViewFor(link); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 4, label: "Your download") {
+      Stack(gap: 1) {
+        Text(view.Product, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.1");
+        Text($"{view.File} · order {view.OrderReference}", color: Colors.TextMuted);
+      }
+      if (view.Problem != "") {
+        Alert(view.Problem, tone: Tone.Warning);
+      } else {
+        Text($"It opens {view.Left} more {(view.Left == 1 ? "time" : "times")}, until {view.Until}.", color: Colors.TextSecondary);
+        Row() { Button($"Download {view.File}", onPress: Fetch, tone: Tone.Primary, size: Size.Lg); }
+      }
+      if (problem != "") { Alert(problem, tone: Tone.Danger); }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+
+/// A campaign, as one reader gets it: the body staff wrote, their `{placeholders}` filled for this reader (and escaped —
+/// a name is text, never markup), inside the shop's own frame, with the link that stops it when there is one.
+[Email]
+internal component ShopCampaignMail(ShopCampaign campaign, string recipientName, string? unsubscribe = null) {
+  subject => campaign.Subject;
+  placeholders {
+    subscriber.name => recipientName;
+    subscriber.firstname => ShopMailText.FirstName(recipientName);
+    shop.name => ShopSettings.TheShop().Name;
+  }
+  render {
+    ShopMailLayout(campaign.Preview ?? campaign.Subject, unsubscribe) {
+      Markdown($"{campaign.Body}", placeholders: true, fontSize: FontSize.Subhead, color: Colors.OnBg, lineHeight: 1.6);
+    }
+  }
+}

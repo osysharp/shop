@@ -23,21 +23,21 @@ void the_packed_parcels_are_sent_in_one_press_and_todays_labels_listed_together(
   runas (Desk) {
     foreach (var reference in new List<string> { first, second, byHand, unpacked }) {
       var order = Order.Single(o => o.Reference == reference);
-      MarkPaid(order, ""); Workflow.Settle(order);
-      if (reference != unpacked) { MarkPacked(order); Workflow.Settle(order); }
+      OrderDesk.MarkPaid(order, ""); Workflow.Settle(order);
+      if (reference != unpacked) { OrderDesk.MarkPacked(order); Workflow.Settle(order); }
     }
   }
   runas (Packer) {
-    Assert.Equal([first, second], ParcelsToLabel().Select(o => o.Reference).ToList());
-    Assert.Empty(TodaysLabels());
-    Assert.Empty(SendParcels());
+    Assert.Equal([first, second], OrderDesk.ParcelsToLabel().Select(o => o.Reference).ToList());
+    Assert.Empty(OrderDesk.TodaysLabels());
+    Assert.Empty(OrderDesk.SendParcels());
     foreach (var reference in new List<string> { first, second }) { Workflow.Settle(Order.Single(o => o.Reference == reference)); }
-    var labels = TodaysLabels();
+    var labels = OrderDesk.TodaysLabels();
     Assert.Equal([first, second], labels.Select(l => l.Reference).ToList());
     Assert.Equal("Maja Berg", labels[0].Name);
     Assert.StartsWith("TRK-" + first + "-", labels[0].Tracking);
     Assert.NotEqual("", labels[1].Link);
-    Assert.Empty(ParcelsToLabel());
+    Assert.Empty(OrderDesk.ParcelsToLabel());
   }
   runas (Desk) {
     Assert.Equal(OrderStatus.Fulfilled, Order.Single(o => o.Reference == first).Status);
@@ -49,7 +49,7 @@ void the_packed_parcels_are_sent_in_one_press_and_todays_labels_listed_together(
 [Test(Floor)]
 void a_customer_cannot_list_or_send_the_days_labels() {
   runas (Maja) {
-    Assert.Throws<Exception>(() => TodaysLabels());
-    Assert.Throws<Exception>(() => SendParcels());
+    Assert.Throws<Exception>(() => OrderDesk.TodaysLabels());
+    Assert.Throws<Exception>(() => OrderDesk.SendParcels());
   }
 }

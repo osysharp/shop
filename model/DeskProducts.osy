@@ -1,0 +1,133 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// The catalogue: every product with where it stands, a search, and the way in to a new one or an existing one.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskProducts() {
+  live var shop = ShopSettings.FirstOrDefault();
+  string search = "";
+  // The search is the database's: the two hundred first by standing and name that match what was typed, and the sizes
+  // of those — every product is in the CSV download, which a server function writes.
+  live var products = Product.Where(p => search == "" || p.Name.ToLower().Contains(search.ToLower()))
+    .OrderBy(p => p.Status).ThenBy(p => p.Name).Take(200).ToList();
+  live var shownIds = products.Select(p => p.Id).ToList();
+  live var allVariants = Variant.Where(v => shownIds.Contains(v.Product.Id)).ToList();
+  live var categories = Category.OrderBy(c => c.Name).Take(500).ToList();
+  Product editing = null;
+  bool creating = false;
+  string newName = "";
+  decimal newPrice = 0;
+  Category newCategory = null;
+  string problem = "";
+  string exportLink = "";
+  bool importing = false;
+  string importPath = "";
+  ProductImport? report = null;
+  string importProblem = "";
+
+  action Edit(Product p) { editing = p; }
+  action Export() { exportLink = ProductSheet.Link(); }
+  action AskImport() { importing = true; importPath = ""; report = null; importProblem = ""; }
+  action CloseImport() { importing = false; }
+  action Uploaded(UploadedFile f) {
+    importPath = f.Path;
+    try { report = ProductSheet.ImportFile(f.Path, false); importProblem = ""; }
+    catch (Exception ex) { report = null; importProblem = ex.Message; }
+  }
+  action ApplyImport() {
+    try { report = ProductSheet.ImportFile(importPath, true); importProblem = ""; }
+    catch (Exception ex) { importProblem = ex.Message; }
+  }
+  action Back() { editing = null; }
+  action AskNew() { creating = true; newName = ""; newPrice = 0; newCategory = null; problem = ""; }
+  action Close() { creating = false; }
+  action Create() {
+    try { editing = Product.Draft(newName, newCategory, newPrice); creating = false; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    if (editing != null) {
+      Stack(gap: 4) {
+        Row() { Button("← All products", onPress: Back, size: Size.Sm); }
+        DeskProductEditor(editing);
+      }
+    }
+    if (editing == null) {
+      Stack(gap: 1) {
+        Row(gap: 2, align: Align.End, pb: 3) {
+          Box(grow: 1) { Field("Search products", value: search); }
+          Button("Export CSV", onPress: Export);
+          Button("Import CSV…", onPress: AskImport);
+          Button("New product…", onPress: AskNew, tone: Tone.Primary);
+        }
+        if (exportLink != "") {
+          Row(gap: 2, pb: 2) { Link(href: exportLink, label: "Download the products as CSV") { Text("Download products.csv — every size, one row each", color: Colors.Primary); } }
+        }
+        foreach (var p in products) {
+          Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: p.Name) {
+            Stack(gap: 0, minW: "0") {
+              Text(p.Name);
+              Text($"{p.Status.Label} · {ShopSettings.Money(p.Price, shop)} · {allVariants.Where(v => v.Product == p).Sum(v => v.Stock)} in stock",
+                   color: Colors.TextMuted, fontSize: FontSize.Label);
+            }
+            Button("Edit", onPress: () => Edit(p), size: Size.Sm);
+          }
+        }
+      }
+    }
+    if (importing) {
+      Dialog("Import products", onDismiss: CloseImport,
+             subtitle: "One row per size. A known SKU updates that size; an empty cell changes nothing; new products arrive as drafts.") {
+        Stack(gap: 4) {
+          Upload(accept: ".csv,text/csv", onUploaded: Uploaded) {
+            Text(importPath == "" ? "Choose a CSV file…" : "Choose another file…", px: 4, py: 2, borderW: 1, border: Colors.Border,
+                 rounded: Radius.Md, color: Colors.Primary);
+          }
+          if (importProblem != "") { Alert(importProblem, tone: Tone.Danger); }
+          if (report != null) {
+            Stack(gap: 1, label: "What the file changes") {
+              Text(report!.Applied ? "Imported." : "Checked — nothing is written yet.", fontWeight: FontWeight.Semibold);
+              Text($"{report!.NewProducts} new products · {report!.NewSizes} new sizes · {report!.Changed} changed · {report!.Unchanged} unchanged",
+                   color: Colors.TextSecondary);
+            }
+            if (report!.Problems.Count > 0) {
+              Alert($"{report!.Problems.Count} lines are refused, so nothing will be imported until they are fixed.", tone: Tone.Danger);
+              Stack(gap: 1, label: "Refused lines") {
+                foreach (var pr in report!.Problems.Take(20).ToList()) {
+                  Text($"Line {pr.Line}: {pr.Message}", fontSize: FontSize.Label);
+                }
+              }
+            }
+          }
+          Row(gap: 3, justify: Justify.End) {
+            Button(report != null && report!.Applied ? "Close" : "Cancel", onPress: CloseImport);
+            if (report != null && !report!.Applied && report!.Problems.Count == 0) {
+              Button("Import", onPress: ApplyImport, tone: Tone.Primary);
+            }
+          }
+        }
+      }
+    }
+    if (creating) {
+      Dialog("New product", onDismiss: Close, subtitle: "It starts as a draft — nobody sees it until you list it.") {
+        Stack(gap: 4) {
+          Field("Name", value: newName);
+          Dropdown("Category", value: newCategory, options: categories, placeholder: "None") { c => Text(c.Name); }
+          DecimalField("Price", value: newPrice);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 3, justify: Justify.End) {
+            Button("Cancel", onPress: Close);
+            Button("Create", onPress: Create, tone: Tone.Primary);
+          }
+        }
+      }
+    }
+  }
+}

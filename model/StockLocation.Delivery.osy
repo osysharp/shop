@@ -29,7 +29,7 @@ partial entity StockLocation {
     var free = bag != null && AdjustmentsFor(BasketOf(bag, country)).Any(a => a.FreeDelivery);
     // In a SOLD currency the carriers still quote the shop's own money — asked with no subtotal, so each quotes its
     // price and not its own free-from — and the currency's own table prices it: the desk's price for the option, else
-    // its own converted and rounded; free from the currency's threshold (Currencies.osy).
+    // its own converted and rounded; free from the currency's threshold (IExchangeRates.osy).
     var sale = bag == null ? null : ExchangeRate.SaleRate(bag.Currency);
     var sold = sale == null ? null : sale.DeliveryPrices.ToList();
     if (sale != null) {
@@ -46,7 +46,7 @@ partial entity StockLocation {
     List<DeliveryChoice> all = [];
     List<int> ranks = [];
     var i = 0;
-    // With locations (Locations.osy): a collection is offered at each counter that serves one, and a parcel only while
+    // With locations (StockLocation.osy): a collection is offered at each counter that serves one, and a parcel only while
     // some location ships. A shop without locations offers what its providers quote, as before.
     var locations = StockLocation.Where(l => l.Active).OrderBy(l => l.Rank).ToList();
     var counters = locations.Where(l => l.Collects).ToList();

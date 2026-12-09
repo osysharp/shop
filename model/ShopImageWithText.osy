@@ -1,0 +1,29 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.Storage;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+using Osysharp.Shop.Looks;
+
+/// A photograph beside a heading and a few paragraphs — a story, a way of working, a new arrival.
+public component ShopImageWithText(Picture photo, string title, Markdown words = "", PhotoSide side = PhotoSide.Left, Color ground = Colors.Bg) : PictureWithWords {
+  render {
+    var wide = Layout.AtLeast(Laptop);
+    Box(display: Display.Grid, cols: wide ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr)", bg: ground, color: Colors.On(ground, Colors.OnBg),
+        label: "Picture with words: " + title) {
+      if (!wide || side == PhotoSide.Left) {
+        Image(picture: photo, alt: title, w: "100%", h: "100%", minH: wide ? "64vh" : "0", aspectRatio: wide ? "auto" : "4 / 3",
+              objectFit: ObjectFit.Cover);
+      }
+      Stack(gap: 4, px: wide ? 12 : 5, py: wide ? 12 : 8, justify: Justify.Center, maxW: "640px") {
+        Text(title, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.05");
+        if (words != "") { Markdown(words, fontSize: FontSize.Subhead, lineHeight: "1.6"); }
+      }
+      if (wide && side == PhotoSide.Right) {
+        Image(picture: photo, alt: title, w: "100%", h: "100%", minH: "64vh", objectFit: ObjectFit.Cover);
+      }
+    }
+  }
+}

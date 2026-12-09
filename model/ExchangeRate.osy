@@ -1,0 +1,220 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A currency the shop shows prices in besides its own, with its latest rate. One row per offered currency, written
+/// by the rate job alone; read by every page.
+public entity ExchangeRate {
+  /// ISO 4217: "EUR", "NOK".
+  [Required, Unique, MaxLength(3)] string Currency;
+  /// How many of `Currency` ONE unit of the shop's own currency buys. Zero until the first rate arrives.
+  [Precision(18, 8)] decimal PerUnit = 0;
+  /// The day the rate is for, as its source dates it.
+  DateTime? RateDate;
+  /// Past this the rate is stale and converts nothing — `RateDate` plus the shop's `RatesStaleAfterDays`.
+  DateTime? UsableUntil;
+  [MaxLength(80)] string Source = "";
+  DateTime? FetchedAt;
+  /// How a price in it is written: its sign, which side of the number the sign goes, and how many decimals an
+  /// estimate keeps (`CurrencyLook`).
+  [Required, MaxLength(6)] string Symbol;
+  bool SymbolAfter = false;
+  int Decimals = 2;
+  /// SOLD in this currency: prices are real, and the order is placed and charged in it. False: SHOWN, an estimate.
+  bool Sold = false;
+  /// How a converted price is made one the shop would set, for a variant with no price of its own in the currency.
+  PriceRounding Rounding = PriceRounding.To95;
+  /// Sold: delivery is free from this much of the goods, in this currency. Zero: from the shop's own threshold,
+  /// converted and rounded — or never, when the shop has none.
+  decimal FreeDeliveryFrom = 0;
+  [ForeignKey(Rate)] SoldDeliveryPrice[] DeliveryPrices;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// Whether a rate may be used: it has arrived, and is not past `UsableUntil`.
+  public static bool Usable(ExchangeRate? rate) {
+    return rate != null && rate.PerUnit > 0 && rate.UsableUntil != null && rate.UsableUntil.Value > DateTime.UtcNow;
+  }
+
+  /// `amount` of the shop's money in the visitor's, rounded and written as that currency is: "€15.20", "$16.40",
+  /// "158 NOK". "" when the rate cannot be used — none yet, or stale — and the caller shows the shop's own price.
+  public static string InTheirMoney(decimal amount, ExchangeRate? rate) {
+    if (!Usable(rate)) { return ""; }
+    var value = Math.Round(amount * rate!.PerUnit, rate.Decimals, MidpointRounding.AwayFromZero);
+    var number = rate.Decimals == 0 ? $"{value:N0}" : $"{value:N2}";
+    return rate.SymbolAfter ? $"{number} {rate.Symbol}" : $"{rate.Symbol}{number}";
+  }
+
+  // ── selling in another currency ────────────────────────────────────────────────────────────────────────────────
+
+  /// A currency with no minor unit — the yen, the won, the Icelandic krona. Every provider here counts money in
+  /// hundredths (`ShopPayments.MinorUnits`), so the shop does not SELL in one; it may still show it.
+  internal static bool ZeroDecimalCurrency(string code) {
+    var c = code.Trim().ToUpper();
+    return c == "JPY" || c == "KRW" || c == "ISK" || c == "CLP" || c == "VND" || c == "PYG" || c == "UGX" || c == "XAF" || c == "XOF";
+  }
+
+  /// The rate a sale in `currency` is made at — its row, when the shop SELLS in it and the rate is fresh; else null,
+  /// and the sale is in the shop's own currency. A stale rate sells nothing, as it shows nothing.
+  public static ExchangeRate? SaleRate(string? currency) {
+    if (currency == null || currency == "") { return null; }
+    var code = currency;
+    var rate = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    return rate != null && rate.Sold && Usable(rate) ? rate : null;
+  }
+
+  /// `amount` made a price a shop would write, by `rule` — the nearest such price, never nothing.
+  public static decimal NicePrice(decimal amount, PriceRounding rule) {
+    if (amount <= 0) { return 0m; }
+    decimal nice;
+    if (rule == PriceRounding.Whole) { nice = Math.Round(amount, 0, MidpointRounding.AwayFromZero); }
+    else if (rule == PriceRounding.ToFive) { nice = Math.Round(amount / 5m, 0, MidpointRounding.AwayFromZero) * 5m; }
+    else if (rule == PriceRounding.ToTen) { nice = Math.Round(amount / 10m, 0, MidpointRounding.AwayFromZero) * 10m; }
+    else if (rule == PriceRounding.To95 || rule == PriceRounding.To90) {
+      var ending = rule == PriceRounding.To95 ? 0.95m : 0.90m;
+      // The two candidates either side: …, 13.95, 14.95, … — whichever is nearer (the higher on a tie).
+      var below = Math.Floor(amount) + ending;
+      if (below > amount) { below = below - 1m; }
+      var above = below + 1m;
+      nice = amount - below < above - amount ? below : above;
+    }
+    else { nice = Math.Round(amount, 2, MidpointRounding.AwayFromZero); }
+    // A price never rounds away to nothing: the smallest price the rule allows instead.
+    if (nice <= 0) {
+      nice = rule == PriceRounding.ToFive ? 5m : rule == PriceRounding.ToTen ? 10m : rule == PriceRounding.Whole ? 1m
+           : rule == PriceRounding.To95 ? 0.95m : rule == PriceRounding.To90 ? 0.90m : 0.01m;
+    }
+    return nice;
+  }
+
+  /// A variant's price as a page reads it while it renders — from the prices loaded WITH the variant, so no trip to
+  /// the server: its own in `rate`'s currency, else converted and rounded. The shop's own price with no sold rate.
+  public static decimal SoldPriceFrom(VariantPrice[] prices, decimal own, ExchangeRate? rate) {
+    if (rate == null || !rate.Sold) { return own; }
+    var code = rate.Currency;
+    var listed = prices.FirstOrDefault(p => p.Currency == code);
+    return listed != null ? listed.Price : NicePrice(own * rate.PerUnit, rate.Rounding);
+  }
+
+  /// An amount of the shop's money in the currency of `rate`, to the cent — a THRESHOLD (a minimum spend, a gift card's
+  /// bounds), not a price: nothing is rounded to look nice.
+  internal static decimal Converted(decimal amount, ExchangeRate? rate) {
+    return rate == null ? amount : Math.Round(amount * rate.PerUnit, 2, MidpointRounding.AwayFromZero);
+  }
+
+  /// The currency an order is in — its own, or the shop's for one placed in it.
+  public static string OrderCurrency(Order order) {
+    return order.Currency == null || order.Currency == "" ? ShopSettings.TheShop().Currency : order.Currency!;
+  }
+
+  /// The currency the bag is bought in: its own sold currency while that is sold and its rate fresh, else the shop's.
+  public static string BagCurrency(Bag bag) {
+    var rate = SaleRate(bag.Currency);
+    return rate == null ? ShopSettings.TheShop().Currency : rate.Currency;
+  }
+
+  /// Moves a bag to `currency` (null: the shop's own). What it holds is priced in it from now on — each line's price
+  /// "when added" is its price in the new currency, since the customer changed the currency, not the shop its prices;
+  /// and a gift card of the buyer's own amount is converted at the day's rate, to whole units ("€50", "575 kr").
+  internal static void SwitchBagCurrency(Bag bag, string? currency) {
+    var from = bag.Currency == null || bag.Currency == "" ? null : bag.Currency;
+    var to = currency == null || currency == "" || currency == ShopSettings.TheShop().Currency ? null : currency;
+    if ((from ?? "") == (to ?? "")) { return; }
+    var fromCode = from ?? "";
+    var toCode = to ?? "";
+    var fromRate = from == null ? null : ExchangeRate.FirstOrDefault(r => r.Currency == fromCode);
+    var toRate = to == null ? null : ExchangeRate.FirstOrDefault(r => r.Currency == toCode);
+    foreach (var l in bag.Lines.ToList()) {
+      var gift = l.Gift.FirstOrDefault();
+      if (gift != null && l.Variant.AnyAmount) {
+        var own = fromRate == null || fromRate.PerUnit <= 0 ? gift.Amount : gift.Amount / fromRate.PerUnit;
+        gift.Amount = Math.Round(toRate == null ? own : own * toRate.PerUnit, 0, MidpointRounding.AwayFromZero);
+      }
+    }
+    bag.Currency = to;
+    // An add-on that agreed a price in the old currency (a subscription) agrees it again in the new one — as the shop.
+    foreach (var addOn in ShopExtensions.Installed()) { addOn.BagCurrencyChanged(bag); }
+    foreach (var l in bag.Lines.ToList()) { l.PriceWhenAdded = l.UnitPrice(); }
+  }
+
+  /// Why the shop may not sell in `code` — "" when it may.
+  internal static string SellRefusal(string code) {
+    if (ZeroDecimalCurrency(code)) {
+      return $"{code} has no minor unit, and the payment providers count money in hundredths — it can be shown, not sold.";
+    }
+    return "";
+  }
+
+  /// Sells in `currency` (true), or only shows it again (false). Selling needs its rate — start the rates first.
+  [Authorize(IsShopStaff)]
+  public static void SellInCurrency(string currency, bool sold) {
+    var code = currency.Trim().ToUpper();
+    var rate = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    if (rate == null) { throw new Exception($"The shop has no rate for {code} yet — start the rates, then sell in it."); }
+    if (sold && SellRefusal(code) != "") { throw new Exception(SellRefusal(code)); }
+    var wasSold = rate.Sold;
+    rate.Sold = sold;
+    // Only showing it again: every bag bought in it goes back to the shop's own currency, and what an add-on agreed in
+    // it moves too (a subscription, to the shop's currency at today's rate — with notice).
+    if (!sold) { foreach (var bag in Bag.Where(b => b.Currency == code).ToList()) { SwitchBagCurrency(bag, null); } }
+    if (wasSold && !sold) { rate.StopSelling(); }
+    UnitOfWork.Commit();
+  }
+
+  /// The shop no longer sells in `rate`'s currency — ONLY an explicit stop: "Only show it", stopping the rates, or the
+  /// app no longer offering it. A rate that has merely gone stale stops nothing here: it sells nothing while stale, and
+  /// what waits on it (a renewal) waits for a fresh one. Each add-on is told while the rate still
+  /// stands, so what it converts is converted at that day's rate.
+  internal void StopSelling() {
+    foreach (var addOn in ShopExtensions.Installed()) { addOn.CurrencyNoLongerSold(this); }
+  }
+
+  /// How prices without one of their own are rounded in `currency`, and from what delivery is free in it.
+  [Authorize(IsShopStaff)]
+  public static void SetCurrencySale(string currency, PriceRounding rounding, decimal freeDeliveryFrom) {
+    var code = currency.Trim().ToUpper();
+    var rate = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    if (rate == null) { throw new Exception($"The shop has no rate for {code}."); }
+    if (freeDeliveryFrom < 0) { throw new Exception("Free delivery from below nothing means nothing."); }
+    rate.Rounding = rounding;
+    rate.FreeDeliveryFrom = Math.Round(freeDeliveryFrom, 2, MidpointRounding.AwayFromZero);
+    UnitOfWork.Commit();
+  }
+
+  /// The sold currencies with what the desk needs to run them.
+  [Server, Authorize(IsShopStaff)]
+  public static List<SoldOnTheDesk> SoldCurrenciesOnTheDesk() {
+    var shop = ShopSettings.TheShop();
+    var setup = App.Setting<ShopSetup>();
+    List<SoldOnTheDesk> all = [];
+    foreach (var r in ExchangeRate.Where(x => x.Sold).OrderBy(x => x.Currency).ToList()) {
+      var view = new SoldOnTheDesk { Currency = r.Currency, Rounding = r.Rounding, FreeDeliveryFrom = r.FreeDeliveryFrom,
+                                     FreeDeliveryConverted = shop.FreeDeliveryFrom > 0 ? NicePrice(shop.FreeDeliveryFrom * r.PerUnit, r.Rounding) : 0m };
+      var set = r.DeliveryPrices.ToList();
+      var request = new DeliveryQuoteRequest { Currency = shop.Currency, Subtotal = 0, Items = 1, WeightGrams = 1000 };
+      foreach (var d in setup.Delivery.Where(x => x.IsReady())) {
+        ShopSettings.FillFromTheDesk(d, shop);
+        foreach (var o in d.Quote(request)) {
+          var id = o.Id == d.Key ? d.Key : d.Key + "/" + o.Id;
+          var row = set.FirstOrDefault(s => s.Delivery == id);
+          view.Delivery.Add(new SoldDeliveryLine { Id = id, Label = o.Label, Set = row == null ? "" : $"{row.Price:0.00}",
+                                                   Converted = NicePrice(o.Price / 100m * r.PerUnit, r.Rounding) });
+        }
+      }
+      foreach (var p in setup.Payments.Where(x => x.IsReady())) {
+        var no = p.CurrencyRefusal(r.Currency, "", shop.Currency);
+        if (no != "") { view.NotOffered.Add($"{p.Label}: {no}"); }
+      }
+      all.Add(view);
+    }
+    return all;
+  }
+
+  /// The currencies the shop sells in besides its own — one price column each, such as "Price EUR".
+  internal static List<string> SoldCurrencyCodes() {
+    return ExchangeRate.Where(r => r.Sold).OrderBy(r => r.Currency).Select(r => r.Currency).ToList();
+  }
+}

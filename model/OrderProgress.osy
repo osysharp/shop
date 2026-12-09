@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// How far a paid order has come: paid, picked, packed, sent, delivered — each step done shows when. A collection
+/// reads "ready" and "collected".
+[Composable]
+internal component OrderProgress(Order order) {
+  render {
+    // A step staff skipped is still behind the order once a later one is done — it shows done, without a date.
+    Row(gap: 2, wrap: Wrapping.Wrap, align: Align.Center, label: "Progress") {
+      ProgressStep("Paid", order.PaidAt, true);
+      ProgressStep("Picked", order.PickingAt, order.PickingAt != null || order.PackedAt != null || order.FulfilledAt != null);
+      ProgressStep(order.Fulfilment == Fulfilment.Collect ? "Ready" : "Packed", order.PackedAt,
+                   order.PackedAt != null || order.FulfilledAt != null);
+      if (order.Fulfilment == Fulfilment.Deliver) { ProgressStep("Sent", order.FulfilledAt, order.FulfilledAt != null); }
+      ProgressStep(order.Fulfilment == Fulfilment.Collect ? "Collected" : "Delivered", order.DeliveredAt, order.DeliveredAt != null);
+    }
+  }
+}

@@ -1,0 +1,26 @@
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+
+/// The files an order bought, each with its own link — sent when it is paid.
+[Email]
+internal component ShopDownloadsMail(Order order, List<DownloadMailLine> links) {
+  language => order.Language;
+  subject => $"Your downloads — order {order.Reference} — {ShopSettings.TheShop().Name}";
+  render {
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"Your downloads from order {order.Reference} are ready") {
+      EmailHeading("Your downloads are ready");
+      EmailText($"Thank you — order {order.Reference} is paid. Here is what you bought to download.");
+      foreach (var l in links) {
+        EmailTable() { EmailRow(l.Name, l.File); }
+        EmailButton($"Download {l.File}", l.Link);
+      }
+      ShopOrderButton(order, "See your order");
+      EmailNote($"Each link works {shop.DownloadLimit} times, for {shop.DownloadDays} days. Signed in, you find them under your account too.");
+      if (order.DigitalConsentAt != null) {
+        EmailNote($"You asked to have them at once: “{Download.ConsentWords()}” ({order.DigitalConsentAt!.Value.ToString("d MMMM yyyy HH:mm")} UTC).");
+      }
+    }
+  }
+}

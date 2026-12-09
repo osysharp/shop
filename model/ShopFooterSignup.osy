@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Blocks;
+using Osysharp.MailingLists;
+using Osysharp.Site.Looks;
+
+/// The newsletter's sign-up, small enough for the footer — with the words the reader agrees to, exactly what is kept.
+public component ShopFooterSignup(string heading = "The newsletter", string words = "What is new, once in a while.", string button = "Sign up") : FooterSignUp {
+  string list = "";
+  string consent = "";
+  on mount { list = ShopBlocks.NewsletterListKey(); consent = ShopCheckout.NewsletterWords(); }
+  render {
+    if (list != "" && consent != "") {
+      Stack(gap: 2, label: "Newsletter sign-up") {
+        Text(heading, fontWeight: FontWeight.Semibold);
+        Text(words, color: Colors.TextMuted);
+        ListSignupForm(list, consent, source: "footer", button: button);
+      }
+    }
+  }
+}

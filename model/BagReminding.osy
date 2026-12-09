@@ -1,0 +1,30 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+public workflow BagReminding {
+  Tracks    = BagReminder.State;
+  Autostart = true;
+  Initial   = Waiting;
+
+  /// The bag was ordered or emptied first — nothing to remind about.
+  event Settle();
+
+  state Waiting {
+    subscribe Settle() as Settled {
+      Finished {
+        Within = TimeSpan.FromHours(this.Item.Hours);
+        Unfinished {
+          if (this.Item.Remind()) { goto Sent; }
+          goto Skipped;
+        }
+      }
+    }
+    on Settled() { goto Skipped; }
+  }
+
+  terminal success Sent { }
+  terminal cancel Skipped { }
+}

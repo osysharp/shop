@@ -1,0 +1,47 @@
+// VAT by destination — the EU's One-Stop Shop (OSS). A shop registered for it charges a consumer in another EU country
+// that country's VAT; prices stay what the page shows (VAT included), and the VAT inside them is the destination's.
+//
+// ⚑ THE RATES ARE DATA, NOT CODE. Countries change them (Estonia, Romania, Finland and Slovakia did in 2025–26, and two
+//   published tables disagreed on four of them the day this was written), so each is a row staff can check and edit.
+//   `VatCountry.SeedEu` fills the 27 from the Tax Foundation's table as of January 2026 — verify before relying on it.
+//   A product's class maps to the destination's rates as: Reduced → its HIGHER reduced rate, Lower → its lowest.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+public entity VatCountry {
+  /// ISO 3166 alpha-2 — "DE", "FR".
+  [Required, Unique, MaxLength(2)] string Country;
+  decimal Standard;
+  /// The country's higher reduced rate (a Reduced product), and its lowest (a Lower product). The standard rate where
+  /// it has none.
+  decimal Reduced;
+  decimal Lower;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// Fills the EU's 27 destination rates — the Tax Foundation's table as of January 2026 — adding only countries not
+  /// there yet, so a rate staff corrected is kept. Check them against your tax authority's before relying on them.
+  [Server, Authorize(IsShopStaff)]
+  public static int SeedEu() {
+    var rates = new List<string> {
+      "AT 20 13 10", "BE 21 12 6", "BG 20 9 9", "HR 25 13 5", "CY 19 9 5", "CZ 21 12 12", "DK 25 25 25", "EE 24 13 9",
+      "FI 25.5 13.5 10", "FR 20 10 5.5", "DE 19 7 7", "GR 24 13 6", "HU 27 18 5", "IE 23 13.5 9", "IT 22 10 5",
+      "LV 21 12 5", "LT 21 9 5", "LU 17 8 3", "MT 18 7 5", "NL 21 9 9", "PL 23 8 5", "PT 23 13 6", "RO 21 11 11",
+      "SK 23 19 5", "SI 22 9.5 5", "ES 21 10 4", "SE 25 12 6",
+    };
+    var added = 0;
+    foreach (var line in rates) {
+      var parts = line.Split(' ');
+      var code = parts[0];
+      if (VatCountry.Any(v => v.Country == code)) { continue; }
+      new VatCountry { Country = code, Standard = decimal.Parse(parts[1]), Reduced = decimal.Parse(parts[2]), Lower = decimal.Parse(parts[3]) };
+      added = added + 1;
+    }
+    UnitOfWork.Commit();
+    return added;
+  }
+}

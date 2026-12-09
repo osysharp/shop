@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+/// A line of the order that may go back, and how many of it are left to send.
+public class ReturnableLine {
+  public Guid LineId;
+  public string Name = "";
+  public int Left = 0;
+}

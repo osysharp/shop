@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Ui;
+
+/// The checkbox a checkout places above its order button: the terms, linked, and accepted for this bag.
+[Composable]
+[AllowAnonymous]
+public component CheckoutTerms() {
+  bool accepted = false;
+  // The box has already written `accepted` when this runs (a two-way binding) — flipping it here too put it back.
+  action Toggle() { ShopCheckout.AcceptTerms(accepted); }
+  render {
+    Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+      Checkbox("I have read and accept the terms of purchase", value: accepted, onToggle: Toggle);
+      TextLink("Read them", to: "/terms");
+    }
+  }
+}

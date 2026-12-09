@@ -1,0 +1,51 @@
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+using Osysharp.EmailTemplates;
+using Osysharp.Workflow;
+
+/// One wait on a signed-in customer's bag: when it ends, the bag is looked at again and — if it still holds things,
+/// nothing was ordered, it was not reminded before and its owner is a confirmed reader of the reminder list — ONE mail
+/// goes out. Armed by the bag's own functions; nobody writes the outcome but its workflow.
+public entity BagReminder {
+  [Required] Bag Bag;
+  /// How long it waits — the shop's `BagReminderHours` when it was armed.
+  int Hours;
+  BagReminderState State;                            // no default — BagReminding owns it
+  DateTime? SentAt;
+  security {
+    allow read, create when IsAnonymous || IsAuthenticated where Bag.Owner == user;
+    allow read, create when IsShopStaff;
+  }
+
+  /// The reminder's wait ended: sends the one mail when the bag still deserves it, and answers whether it did. A bag
+  /// touched since the wait began waits again, from its last change.
+  internal bool Remind() {
+    var setup = App.Setting<ShopSetup>();
+    var bag = this.Bag;
+    var owner = bag.Owner;
+    if (owner == null || bag.RemindedAt != null || bag.Lines.Count() == 0 || setup.BagReminderList == "") { return false; }
+    // Never after they ordered — anything placed since the bag last changed means it was bought, or given up on.
+    var touched = bag.LastTouched();
+    if (Order.Any(o => o.Account == owner && o.PlacedAt >= touched)) { return false; }
+    if (touched > DateTime.UtcNow.AddHours(-this.Hours)) {
+      new BagReminder { Bag = bag, Hours = Math.Max(1, (int)Math.Ceiling((touched.AddHours(this.Hours) - DateTime.UtcNow).TotalHours)) };
+      return false;
+    }
+    // Only a confirmed reader of the reminder list — the consent is theirs, given in their own words.
+    var choice = ListSubscriber.ChoicesFor(owner.Email).FirstOrDefault(c => c.Key == setup.BagReminderList);
+    if (choice == null || !choice.On || choice.Waiting || choice.Stopped) { return false; }
+    var reader = ListSubscriber.Single(s => s.Email == ListSubscriber.NormalAddress(owner.Email));
+    // ONE reader link (a platform grant), in the footer and in the one-click header alike.
+    var link = $"{ListReaderLink.For(reader)}";
+    var lists = App.Setting<MailingListSetup>();
+    // …and a link that opens THIS bag on whatever device the mail is read on — the bag is the account's, and the phone
+    // the mail is read on is rarely signed in.
+    var resume = ShopSettings.Link($"{setup.ResumeBagPath}/{ResumeBag.For(bag)}");
+    ShopMail.Send(owner.Email, setup.Mails.BagReminder(bag, ListSubscriber.LinkUrl(lists.PreferencesPath, link), resume),
+         ListSubscriber.LinkUrl(lists.OneClickPath, link, setup.BagReminderList), $"bag-{bag.Id}-{touched.Ticks}");
+    bag.RemindedAt = DateTime.UtcNow;
+    this.SentAt = DateTime.UtcNow;
+    return true;
+  }
+}

@@ -5,24 +5,6 @@ namespace Osysharp.Shop;
 using Osysharp.Identity;
 using Osysharp.Workflow;
 
-public enum GiftCardChangeKind {
-  /// A new card, from the shop — a goodwill gesture, a prize.
-  [Label("Issued")] Issue,
-  [Label("Adjusted")] Adjust,
-  [Label("Voided")] Void,
-  /// A new code for a card whose mail was lost — the old code stops working, the balance moves with it.
-  [Label("New code")] Replace,
-  [Label("Sent now")] SendNow,
-  /// Its currency is no longer sold: a new card in the shop's own, at the rate it was sold at; this one voided.
-  [Label("Reissued")] Reissue,
-}
-
-// ⚠ Appended, never inserted: an enum is stored by position.
-public enum GiftCardChangeStatus {
-  [Label("Asked")] Asked,
-  [Label("Done")] Done,
-}
-
 /// Staff change something about a gift card — or issue one. The row is the request and the record of who asked and
 /// why; its workflow makes the change, as the shop. The desk's alone.
 public entity GiftCardChange {
@@ -94,18 +76,4 @@ public entity GiftCardChange {
     card.Post(-left, GiftCardEntryKind.Reissued, null, null, null, by);
     this.Amount = amount;
   }
-}
-
-public workflow GiftCardChanging {
-  Tracks    = GiftCardChange.Status;
-  Autostart = true;
-  Initial   = Asked;
-
-  state Asked {
-    enter {
-      this.Item.Apply();
-      goto Done;
-    }
-  }
-  terminal success Done { }
 }

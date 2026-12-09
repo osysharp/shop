@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+public class BasketItem {
+  public Variant? Variant;
+  public int Quantity = 1;
+  /// One unit's price.
+  public decimal Price = 0;
+}

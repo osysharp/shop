@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// A currency the shop sells in, as the desk lists it: its rule, its threshold, what each delivery costs in it, and
+/// the ways to pay that cannot take it — with why.
+public class SoldOnTheDesk {
+  public string Currency = "";
+  public PriceRounding Rounding = PriceRounding.To95;
+  public decimal FreeDeliveryFrom = 0;
+  /// The shop's own threshold converted and rounded — what applies while `FreeDeliveryFrom` is zero.
+  public decimal FreeDeliveryConverted = 0;
+  public List<SoldDeliveryLine> Delivery = [];
+  public List<string> NotOffered = [];
+}

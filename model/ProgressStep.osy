@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+[Composable]
+internal component ProgressStep(string name, DateTime? at, bool done) {
+  render {
+    Badge(at == null ? name : $"{name} · {at.Value.ToString("d MMM")}", tone: done ? Tone.Success : Tone.Default);
+  }
+}

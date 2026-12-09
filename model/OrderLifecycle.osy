@@ -65,7 +65,7 @@ public workflow OrderLifecycle {
 
   /// The parcel goes to another address — staff, or the customer from their account, before it goes out. Written HERE,
   /// as the shop, so a customer needs no write on the order's contact; a sent order no longer listens (see
-  /// `ChangeOrderAddress`). `who` is how the timeline names whoever asked.
+  /// `OrderContact.Readdress`). `who` is how the timeline names whoever asked.
   event ChangeAddress(string street, string postCode, string city, string country, string who);
 
   /// A counter sale's receipt mailed to `email` after the sale — the customer asked for it at the counter. Written HERE,
@@ -92,7 +92,7 @@ public workflow OrderLifecycle {
     enter {
       // A counter sale for a customer who proved themselves with the code mailed to them (Counter.osy): their account,
       // set HERE, as the shop — never by the clerk — before it is priced, so their price list and credit are theirs.
-      if (this.Item.AtCounter) { AttachCounterCustomer(this.Item); }
+      if (this.Item.AtCounter) { CounterCustomer.Attach(this.Item); }
       // Priced by the shop before anything is held: a customer's order whose rows are not the shop's price for its bag
       // holds nothing and asks no payment (`Order.PriceProblem`).
       var mispriced = this.Item.PriceProblem();
@@ -108,7 +108,7 @@ public workflow OrderLifecycle {
         this.Item.Problem = string.Join("; ", gone.Select(l => l.GoneSentence()));
         goto Unavailable;
       }
-      // Where it is picked from (Locations.osy): the counter it is collected at, or the first shipping location that
+      // Where it is picked from (StockLocation.osy): the counter it is collected at, or the first shipping location that
       // holds it all — decided here, as the shop, never taken from the order's row.
       var from = StockLocation.FulfilmentOf(this.Item);
       if (from.Problem != "") {
@@ -148,7 +148,7 @@ public workflow OrderLifecycle {
       }
       Raise(new OrderPlaced { Order = this.Item });
       ShopPurchaseReport.ForgetStale();
-      // A wholesale account paying by invoice (Wholesale.osy): the goods are sold on its terms and go out now.
+      // A wholesale account paying by invoice (PriceList.osy): the goods are sold on its terms and go out now.
       var terms = App.Setting<ShopSetup>().OnlyForWholesale.Contains(this.Item.PaymentMethod) ? ProviderChoice.InvoiceDaysFor(this.Item.Account) : 0;
       if (terms > 0) {
         OrderPaid.GiveTerms(this.Item, terms);
@@ -171,7 +171,7 @@ public workflow OrderLifecycle {
     subscribe Void() as VoidReserved;
     subscribe ChangeAddress() as MovedReserved;
     on MovedReserved(string street, string postCode, string city, string country, string who) {
-      MoveOrder(this.Item, street, postCode, city, country, who);
+      OrderContact.Move(this.Item, street, postCode, city, country, who);
     }
     on Payment(string reference, string how, string paymentRef, string savedMethod, string savedLabel) {
       this.Item.TakePayment(how, paymentRef, savedMethod, savedLabel);
@@ -189,7 +189,7 @@ public workflow OrderLifecycle {
     enter {
       // Sold at the counter: the customer is standing there, so paid is handed over.
       if (this.Item.AtCounter) {
-        HandOverAtCounter(this.Item);
+        Counter.HandOver(this.Item);
         goto Delivered;
       }
       if (this.Item.Fulfilment == Fulfilment.Digital) {
@@ -206,7 +206,7 @@ public workflow OrderLifecycle {
     subscribe Void() as Void;
     subscribe ChangeAddress() as MovedPaid;
     on MovedPaid(string street, string postCode, string city, string country, string who) {
-      MoveOrder(this.Item, street, postCode, city, country, who);
+      OrderContact.Move(this.Item, street, postCode, city, country, who);
     }
     on PickingStarted() { this.Item.PickingAt = DateTime.UtcNow; goto Picking; }
     on PackedFromPaid() { this.Item.PackedAt = DateTime.UtcNow; goto Packed; }
@@ -232,7 +232,7 @@ public workflow OrderLifecycle {
     subscribe Void() as VoidPicking;
     subscribe ChangeAddress() as MovedPicking;
     on MovedPicking(string street, string postCode, string city, string country, string who) {
-      MoveOrder(this.Item, street, postCode, city, country, who);
+      OrderContact.Move(this.Item, street, postCode, city, country, who);
     }
     on PackedFromPicking() { this.Item.PackedAt = DateTime.UtcNow; goto Packed; }
     on ChargedPicking() { this.Item.CapturedAt = DateTime.UtcNow; }
@@ -262,7 +262,7 @@ public workflow OrderLifecycle {
     subscribe Void() as VoidPacked;
     subscribe ChangeAddress() as MovedPacked;
     on MovedPacked(string street, string postCode, string city, string country, string who) {
-      MoveOrder(this.Item, street, postCode, city, country, who);
+      OrderContact.Move(this.Item, street, postCode, city, country, who);
     }
     on ChargedPacked() { this.Item.CapturedAt = DateTime.UtcNow; }
     on SentPacked(string tracking, string trackingUrl, string labelPath) {
@@ -280,7 +280,7 @@ public workflow OrderLifecycle {
 
   // Not terminal: a sent order can still be refunded — a return.
   state Fulfilled {
-    // It arrives when staff say so (`MarkDelivered`), or when the carrier does: every six hours the parcel's carrier
+    // It arrives when staff say so (`OrderDesk.MarkDelivered`), or when the carrier does: every six hours the parcel's carrier
     // is asked, and a delivered answer raises this run's own Delivered. A month without either stops the asking.
     subscribe Delivered() as Arrived {
       Finished {
@@ -307,7 +307,7 @@ public workflow OrderLifecycle {
   // Arrived — collected at the counter, or delivered. Still refundable: a return.
   state Delivered {
     subscribe SendReceipt() as ReceiptAsked;
-    on ReceiptAsked(string email) { MailCounterReceipt(this.Item, email); }
+    on ReceiptAsked(string email) { Counter.MailReceipt(this.Item, email); }
     subscribe RequestRefund() as ReturnAskedDelivered;
     subscribe Void() as VoidDelivered;
     on ReturnAskedDelivered(string reason) {
@@ -372,13 +372,13 @@ public workflow OrderLifecycle {
   terminal cancel Lapsed {
     enter {
       this.Item.GiveBack(); StoreCredit.GiveBack(this.Item, GiveBackCause.NotPaidInTime); ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.NotPaidInTime, null);
-      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+      PayLink.End(this.Item); Raise(new OrderCancelled { Order = this.Item });
     }
   }
   terminal cancel Cancelled {
     enter {
       this.Item.GiveBack(); StoreCredit.GiveBack(this.Item, GiveBackCause.Cancelled); ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.Cancelled, null);
-      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+      PayLink.End(this.Item); Raise(new OrderCancelled { Order = this.Item });
     }
   }
   terminal cancel Voided {
@@ -387,7 +387,7 @@ public workflow OrderLifecycle {
       GiftCard.VoidSoldBy(this.Item, $"Order {this.Item.Reference} was voided");
       Download.CloseFor(this.Item);
       if (this.Item.PaidAt != null) { BoughtTogether.NoteOrder(this.Item, -1); }
-      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+      PayLink.End(this.Item); Raise(new OrderCancelled { Order = this.Item });
     }
   }
 }

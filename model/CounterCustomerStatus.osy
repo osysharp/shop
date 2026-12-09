@@ -1,0 +1,17 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Shipping;
+using Osysharp.Storage;
+
+// ── the customer, by their code ──────────────────────────────────────────────────────────────────────────────────
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum CounterCustomerStatus {
+  [Label("Asked")] Asked,
+  [Label("Code sent")] CodeSent,
+  [Label("Confirmed")] Confirmed,
+  [Label("Closed")] Closed,
+}

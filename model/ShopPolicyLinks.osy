@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.Blocks;
+
+/// The small print a store puts in its footer or under its checkout: links to its three policies.
+[Composable]
+[AllowAnonymous]
+public component ShopPolicyLinks() {
+  render {
+    Row(gap: 5, wrap: Wrapping.Wrap) {
+      TextLink("Search", to: "/search");
+      TextLink("Terms", to: "/terms");
+      TextLink("Privacy", to: "/privacy");
+      TextLink("Returns", to: "/returns-policy");
+    }
+  }
+}

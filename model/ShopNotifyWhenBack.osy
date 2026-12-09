@@ -1,0 +1,28 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// A sold-out product: leave an address to be told when any of it is back.
+[Composable]
+[AllowAnonymous]
+public component ShopNotifyWhenBack(Product product) {
+  var me = Session.CurrentUser;
+  string email = me == null ? "" : me.Email;
+  string said = "";
+
+  action Ask() { said = StockAlert.NotifyWhenBack(product, email); }
+
+  render {
+    Stack(gap: 2) {
+      if (said == "") {
+        Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "200px") { Field("Tell me when it is back", value: email, type: "email", placeholder: "you@example.com", onEnter: Ask); }
+          Button("Notify me", onPress: Ask);
+        }
+      }
+      if (said != "") { Text(said, color: Colors.TextMuted); }
+    }
+  }
+}

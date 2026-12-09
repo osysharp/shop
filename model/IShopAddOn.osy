@@ -1,0 +1,36 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Seo;
+
+/// An extension of the shop, from its own kit — found by the shop, never listed. Every member but `Key` has a default
+/// that does nothing, so an add-on implements only what it is about.
+/// e.g. `public class DiscountCodes : IShopAddOn { public string Key() { return "discounts"; } public List<Adjustment> Adjust(Basket basket) { … } }`
+public interface IShopAddOn {
+  /// Stable, short, lowercase — "discounts", "loyalty". Stored with every adjustment it makes.
+  string Key();
+  /// What comes off this basket. Empty: nothing.
+  List<Adjustment> Adjust(Basket basket) { return []; }
+  /// Why this basket may not be ordered as it is — the sentence the customer reads — or "" when it may. Asked when the
+  /// order is placed, the first moment a guest's email is known, BEFORE anything is priced: an add-on that would give
+  /// less than the checkout showed refuses here instead, so an order is never placed at a total the customer has not
+  /// seen. A once-per-customer code a guest already used is the case it exists for.
+  string Refuses(Basket basket) { return ""; }
+  /// What customers make of `product` — the average of its reviews and how many — for the product's structured data,
+  /// or null when this add-on has none. The first add-on that answers is the one a search engine reads.
+  SeoRating? Rating(Product product) { return null; }
+  /// The customer asked to be erased: remove what this add-on keeps of them — their words, their name. Inside the
+  /// erasure, before the shop blanks anything: a throw fails the whole erasure, naming this add-on.
+  void CustomerErased(ShopAccount account) { }
+  /// The bag is bought in another currency from now on (`bag.Currency`; null: the shop's own) — an add-on that agreed a
+  /// price on it in the old one agrees it again. Part of the switch the customer made, so it runs as the customer, and
+  /// raises its own workflow for what it may not write itself.
+  void BagCurrencyChanged(Bag bag) { }
+  /// The shop stops SELLING in `rate`'s currency — staff chose "Only show it", stopped the rates, or the app no longer
+  /// offers it. Called while the rate is still there (it may be deleted in the same step), so an add-on holding something
+  /// agreed in that currency (a subscription) can convert it at that day's rate before it goes.
+  void CurrencyNoLongerSold(ExchangeRate rate) { }
+  /// A code typed (or scanned) at a counter for the sale on `bag` (Counter.osy) — a discount code, say. Answers what it
+  /// gives when it is this add-on's and it took it ("10 % off the coffee"), "" when the code is not this add-on's, and
+  /// throws the sentence to show when it is this add-on's and cannot be used. Runs as the clerk, on the counter's bag.
+  string CounterCode(Bag bag, string code) { return ""; }
+}

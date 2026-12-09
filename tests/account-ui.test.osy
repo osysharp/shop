@@ -102,9 +102,9 @@ void a_refunded_order_offers_its_credit_note() {
   runas (Maja) { reference = Buy("v-ui-cn", "Loafer", "38", 1); }
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
-    RefundOrder(order, "Out of stock after all", true);
+    OrderDesk.Refund(order, "Out of stock after all", true);
     Workflow.Settle(order);
   }
   SignInThroughTheUi("maja@example.test", "maja-pass-1");

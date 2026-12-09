@@ -1,0 +1,50 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Ui;
+using Osysharp.Storage;
+using Osysharp.MarkdownEditor;
+using Osysharp.MailingLists;
+
+/// Everything the shop has mailed, newest first — and what is waiting, when no mail provider is set up.
+[Composable]
+[Authorize(IsShopStaff)]
+public component DeskOutbox() {
+  live var mails = ShopMail.OrderByDescending(m => m.CreatedAt).Take(100).ToList();
+  ShopMail reading = null;
+
+  action Read(ShopMail m) { reading = m; }
+  action Close() { reading = null; }
+
+  render {
+    Stack(gap: 1) {
+      DeskMailPreview();
+      Text("Sent and waiting", fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold, pt: 4);
+      if (mails.Any(m => m.Status == MailStatus.Held)) {
+        Alert("Mail is not being sent: set the ResendApiKey secret and the shop's \"Mail from\" address. Until then it waits here.",
+              tone: Tone.Warning);
+      }
+      if (mails.Count == 0) { Text("Nothing has been mailed yet.", color: Colors.TextMuted); }
+      foreach (var m in mails) {
+        Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: m.Subject) {
+          Stack(gap: 0, minW: "0") {
+            Text(m.Subject);
+            Text($"to {m.To} · {m.CreatedAt.ToString("d MMM, HH:mm")} · {m.Status.Label}", color: Colors.TextMuted, fontSize: FontSize.Label);
+          }
+          Button("Read", onPress: () => Read(m), size: Size.Sm);
+        }
+      }
+    }
+    if (reading != null) {
+      Dialog(reading.Subject, onDismiss: Close, subtitle: $"to {reading.To}") {
+        // The mail as it was sent — the HTML the customer's mail client showed, in a frame of its own; a mail
+        // written as text alone shows its text.
+        if (reading.Html != null) {
+          Frame(reading.Html, title: $"The mail: {reading.Subject}", h: 560);
+        } else {
+          Text(reading.Text, whiteSpace: WhiteSpace.PreWrap);
+        }
+      }
+    }
+  }
+}

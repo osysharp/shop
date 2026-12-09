@@ -1,0 +1,11 @@
+namespace Osysharp.Shop;
+
+/// One product's figures over a period.
+public class ProductFigures {
+  public Product Product;
+  public int Units;
+  public decimal Revenue;
+  public int Views;
+  /// Orders per hundred views, when there were views — the page that is looked at and not bought is the one to fix.
+  public decimal Conversion;
+}

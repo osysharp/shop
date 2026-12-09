@@ -1,0 +1,34 @@
+// The shop's mail, as templates filled from the order. Each is an `[Email]` component: calling it
+// renders the mail — HTML in the store's own theme and its plain-text twin — and `ShopMail.Send(to, …)` puts it in the outbox.
+//
+// ⚑ OVERRIDABLE, NOT FORKED. The shop never calls these by name: it asks `App.Setting<ShopSetup>().Mails` (ShopMails, in MailStatus.osy), whose
+//   methods answer these by default. A store that wants its own confirmation derives from ShopMails, overrides that one
+//   method, and lists it in `app.Shop` — every other mail stays the kit's.
+//
+// ⚑ THE WORDS A CUSTOMER'S RIGHTS DEPEND ON ARE HERE, not in a store's override by accident: the confirmation carries
+//   the right of withdrawal and its model form, which an EU distance sale must hand the customer (legal.test.osy).
+//
+// ⭐ STAFF ARRANGE WHAT THE MAIL SAYS AROUND THE ORDER. The confirmation, on its way / collected and
+//    refunded each hold a REGION — the words the shop greets with, and whatever staff place beside them (a picture, a
+//    quote, a button) — arranged at the page desk like a page, per language, drafted and published, in the site's
+//    versions (a Christmas confirmation goes out with the Christmas site). The code writes the default; the layout,
+//    the order's facts and the customer's rights stay code: the order's lines are a block the confirmation must keep
+//    (`require:`), and the right of withdrawal is outside the region altogether.
+
+namespace Osysharp.Shop;
+
+using Osysharp.EmailTemplates;
+using Osysharp.Blocks;
+
+/// The frame every shop mail sits in — the shop's name at the top, and at the bottom where it is and how to reach it,
+/// and, for a mail a reader signed up to (a campaign), the link that stops it.
+[Email]
+public component ShopMailLayout(string preview, string? unsubscribe = null) {
+  render {
+    var shop = ShopSettings.TheShop();
+    EmailLayout(shop.Name, preview: preview, address: shop.CompanyAddress, unsubscribe: unsubscribe,
+                footer: shop.ContactEmail == null ? null : $"Questions? Reply to this mail, or write to {shop.ContactEmail}.") {
+      Slot;
+    }
+  }
+}

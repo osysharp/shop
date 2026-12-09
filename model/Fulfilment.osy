@@ -1,0 +1,15 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+public enum Fulfilment {
+  [Label("Collect")] Collect,
+  [Label("Delivery")] Deliver,
+  /// Nothing ships — a plan, a licence: the order is delivered the moment it is paid.
+  [Label("Nothing to ship")] Digital,
+}

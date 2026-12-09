@@ -1,0 +1,10 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// A customer's store credit: what they hold, and every change to it, newest first.
+public class StoreCreditView {
+  public decimal Balance = 0;
+  public List<StoreCreditLine> Lines = [];
+}

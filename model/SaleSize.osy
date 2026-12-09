@@ -1,0 +1,16 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+
+/// A size with a price of its own, marked down alongside — with its regular price, to go back to.
+public entity SaleSize {
+  [Required] Sale Sale;
+  [Required] Variant Variant;
+  decimal RegularPrice;
+  security {
+    allow read when IsAnonymous || IsAuthenticated where Sale.StartsAt == null || Sale.StartsAt <= DateTime.UtcNow;
+    allow read when IsShopStaff;
+    allow create, update, delete when IsShopStaff;
+  }
+}

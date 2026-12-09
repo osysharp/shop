@@ -1,0 +1,22 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// A line of an order as the shop prices it.
+public class PricedLine {
+  public Variant? Variant = null;
+  public int Quantity = 1;
+  /// One unit, as it is charged — without VAT for a sale that carries none.
+  public decimal Price = 0;
+  public decimal VatPercent = 0;
+  public string ProductName = "";
+  /// The agreed or the variant's label, "" for none.
+  public string Label = "";
+  /// The bag line it was priced from — null for a line the shop wrote.
+  public BagLine? From = null;
+}

@@ -1,0 +1,19 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public workflow StoreCreditGranting {
+  Tracks    = StoreCreditGrant.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  state Asked {
+    enter {
+      this.Item.Account.PostCredit(this.Item.Amount, StoreCreditKind.Grant, this.Item.Reason, null, null, this.Item.By);
+      this.Item.Account.TellAboutCredit(this.Item.Amount, this.Item.Reason);
+      goto Given;
+    }
+  }
+  terminal success Given { }
+}

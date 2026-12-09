@@ -1,0 +1,12 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// How a list of products is ordered on the search and sale pages.
+public enum ProductSort {
+  [Label("Newest")] Newest,
+  [Label("Price, low to high")] PriceLow,
+  [Label("Price, high to low")] PriceHigh,
+  [Label("Name")] Name,
+}

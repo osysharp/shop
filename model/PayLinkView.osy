@@ -1,0 +1,32 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+/// What a payment link's page shows: the order and what it costs, and whether it can still be paid.
+public class PayLinkView {
+  public string Reference = "";
+  /// The currency every amount below is in — the order's (ISO 4217).
+  public string Currency = "";
+  /// "open" — pay it now; "paid"; "closed" — cancelled or lapsed. (A link to an order that is paid or called off is
+  /// taken back, so a page sees the last two only when the order moved on while it was open.)
+  public string State = "open";
+  public string StatusText = "";
+  public decimal Total = 0;
+  public decimal Delivery = 0;
+  public decimal Discount = 0;
+  public decimal Vat = 0;
+  /// Already paid another way — store credit, or goods sent back in exchange — and what is left to pay.
+  public decimal PaidAlready = 0;
+  public decimal ToPay = 0;
+  /// For an exchange's difference: the order whose goods came back for these — "" otherwise.
+  public string ExchangeFor = "";
+  public string DeliveryLabel = "";
+  public string PaymentLabel = "";
+  /// True when paying goes to the provider's page; false for a payment by hand, whose `Instructions` say how.
+  public bool LeavesTheShop = false;
+  public string Instructions = "";
+  public List<PayLinkLine> Lines = [];
+}

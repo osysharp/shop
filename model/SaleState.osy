@@ -1,0 +1,24 @@
+// Clearance. Staff mark a product down by a percentage until a date; its price drops everywhere at once, the regular
+// price shows struck through beside it, and on the end date it goes back by itself.
+//
+// ⚑ THE MARKDOWN WRITES THE PRICE, it does not add a second one. Every page, the bag and the checkout already read
+//   `Price` (and `WasPrice` for the struck-through one), so a sale that lived in another field would have to be taught
+//   to each of them — and the one that was missed would charge the regular price. What the markdown keeps is the
+//   REGULAR price, so ending it is exact.
+//
+// ⭐ A SALE IS DATED CONTENT: it may be SCHEDULED — from one date until another — and whether it is on at a
+//   date is the platform's one rule for dated content, `ShowsAt` (Osysharp.Blocks), the same one a dated block and a
+//   version of the site obey. So a member of staff previewing the site as of a date (`SiteDate()`) sees the sales that
+//   will be on then — the prices, the struck-through ones, the sale shelf — and a customer never sees a sale before it
+//   starts. The markdown still WRITES the price when it starts; a preview only shows what that price will be.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+
+public enum SaleState {
+  [Label("On sale")] Live,
+  [Label("Ended")] Ended,
+  [Label("Scheduled")] Scheduled,
+}

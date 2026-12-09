@@ -1,0 +1,8 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+/// Checks a VAT number against a register. `country` is the two-letter prefix ("DE"; Greece is "EL").
+public interface IVatNumberCheck {
+  VatNumberResult Check(string country, string number);
+}

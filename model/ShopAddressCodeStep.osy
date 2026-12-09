@@ -1,0 +1,40 @@
+namespace Osysharp.Shop;
+
+using Osysharp.Ui;
+using Osysharp.UserAccounts;
+using Osysharp.MailingLists;
+
+/// The step that takes the six-digit code a proof mail carried to `email` — after a sign-up or a sign-in, which hand it
+/// the `password` they just took, so nobody is asked for it twice. Signs in on the right code.
+[Composable]
+internal component ShopAddressCodeStep(string email, string password, string heading, string intro, string then = "/account") {
+  string code = "";
+  string problem = "";
+  string challenge = "";
+
+  action Confirm() {
+    problem = "";
+    try {
+      var step = VerifyEmailCode(email, code, password);
+      if (step.Ticket != "") { Session.SignIn(step.Ticket, then); return; }
+      if (step.Challenge != "") { challenge = step.Challenge; return; }
+      if (step.MustConfirmPassword) { problem = "Type the password you chose for this account."; return; }
+    }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 5, w: "100%", maxW: "420px") {
+      PageHead(heading);
+      if (challenge != "") {
+        SecondFactorCodeStep(challenge, then);
+      } else {
+        Alert(intro);
+        Field("Code", value: code, hint: "Six digits. It works for fifteen minutes.", onEnter: Confirm);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Button("Confirm", onPress: Confirm, tone: Tone.Primary, size: Size.Lg);
+        TextLink("Back to sign in", to: "/login");
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ using Osysharp.Shop.Discounts;
 using Osysharp.Shop;
 
 [TestFixture]
-void Customers() {
+void TwoCustomers() {
   new ShopSettings { Name = "Grounds & Grapes", Currency = "SEK", CurrencySymbol = "kr", SymbolAfter = true, OrderPrefix = "GG-" };
   var beans = new Product { Name = "Beans", Slug = "beans", Price = 200m };
   new Variant { Product = beans, Stock = 50 };
@@ -24,22 +24,22 @@ principal Olle => ShopAccount.Single(s => s.Email == "olle@example.test");
 
 Variant TheBeans() { return Variant.Single(v => v.Product.Name == "Beans"); }
 
-[Test(Customers)]
+[Test(TwoCustomers)]
 void a_code_used_up_is_refused() {
   runas (Staff) { DiscountCode.Issue("ONCE", "Once only", DiscountKind.Amount, 50m, 0m, null, null, 1, null); }
   // Both customers put the one-use code on their bags; Maja orders first.
   runas (new Visitor { Id = "v-olle" }) {
     runas (Olle) {
-      Assert.Equal("", AddToBag(TheBeans(), 1));
+      Assert.Equal("", MyBag.Put(TheBeans(), 1));
       Assert.Equal("Once only", DiscountCode.Apply("once"));
     }
   }
   var reference = "";
   runas (new Visitor { Id = "v-maja" }) {
     runas (Maja) {
-      Assert.Equal("", AddToBag(TheBeans(), 2));
+      Assert.Equal("", MyBag.Put(TheBeans(), 2));
       Assert.Equal("Once only", DiscountCode.Apply("once"));
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
+      reference = Osysharp.Shop.Order.Place("Maja Berg", "maja@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
   }
   runas (Staff) {
@@ -55,12 +55,12 @@ void a_code_used_up_is_refused() {
   // Spent: the code takes nothing off Olle's bag now, and is refused when typed again.
   runas (new Visitor { Id = "v-olle" }) {
     runas (Olle) {
-      Assert.Equal(0m, CheckoutQuote("flat", "SE").Discount);
+      Assert.Equal(0m, ShopCheckout.Quote("flat", "SE").Discount);
       Assert.Contains("used up", Assert.Throws<Exception>(() => DiscountCode.Apply("once")).Message);
     }
   }
   runas (new Visitor { Id = "v-guest" }) {
-    Assert.Equal("", AddToBag(TheBeans(), 1));
+    Assert.Equal("", MyBag.Put(TheBeans(), 1));
     Assert.Contains("used up", Assert.Throws<Exception>(() => DiscountCode.Apply("ONCE")).Message);
   }
 }

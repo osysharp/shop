@@ -80,8 +80,8 @@ public component DeskDiscountCodes() {
                  color: Colors.TextMuted, fontSize: FontSize.Label);
             if (d.ForEmail != null) { Text($"Given to {d.ForEmail} — {d.Reason}", color: Colors.TextMuted, fontSize: FontSize.Label); }
             foreach (var a in amounts.Where(x => x.Discount.Id == d.Id)) {
-              Text(d.Kind == DiscountKind.Amount ? $"In {a.Currency}: {MoneyIn(a.Value, a.Currency, shop)} off" + (a.MinSpend > 0 ? $", from {MoneyIn(a.MinSpend, a.Currency, shop)}" : "")
-                   : $"In {a.Currency}: from {MoneyIn(a.MinSpend, a.Currency, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
+              Text(d.Kind == DiscountKind.Amount ? $"In {a.Currency}: {ShopSettings.MoneyIn(a.Value, a.Currency, shop)} off" + (a.MinSpend > 0 ? $", from {ShopSettings.MoneyIn(a.MinSpend, a.Currency, shop)}" : "")
+                   : $"In {a.Currency}: from {ShopSettings.MoneyIn(a.MinSpend, a.Currency, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
             }
           }
           Row(gap: 2) {

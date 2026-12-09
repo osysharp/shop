@@ -18,13 +18,13 @@ principal Desk => ShopAccount.Single(s => s.Email == "anna@shop.test");
 
 void Beans(string visit, int quantity) {
   runas (new Visitor { Id = visit }) {
-   AddToBag(Variant.Single(v => v.Product.Name == "Beans"), quantity); 
+   MyBag.Put(Variant.Single(v => v.Product.Name == "Beans"), quantity); 
   }
 }
 
 string Order(string visit) {
   runas (new Visitor { Id = visit }) {
-    return PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
+    return Osysharp.Shop.Order.Place("Maja Berg", "maja@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
   }
 }
 
@@ -34,7 +34,7 @@ void a_code_takes_its_share_off_and_is_counted_once_used() {
     runas (Desk) { DiscountCode.Issue("summer10", "Summer sale", DiscountKind.Percent, 10m, 0m, null, null, null, null); }
     Beans("v-1", 2);
     Assert.Equal("Summer sale", DiscountCode.Apply(" Summer10 "));          // case and spaces do not matter
-    var quote = CheckoutQuote("flat", "SE");
+    var quote = ShopCheckout.Quote("flat", "SE");
     Assert.Equal(40m, quote.Discount);
     Assert.Equal(400m - 40m + 49m, quote.Total);
     var reference = Order("v-1");
@@ -67,7 +67,7 @@ void a_limited_code_runs_out_and_a_cancelled_order_gives_its_use_back() {
     runas (Desk) { DiscountCode.Issue("ONCE", "Once only", DiscountKind.FreeDelivery, 0m, 0m, null, null, 1, null); }
     Beans("v-3", 1);
     DiscountCode.Apply("once");
-    Assert.Equal(0m, CheckoutQuote("flat", "SE").Delivery);          // free delivery
+    Assert.Equal(0m, ShopCheckout.Quote("flat", "SE").Delivery);          // free delivery
     var first = Order("v-3");
     Beans("v-4", 1);
     runas (new Visitor { Id = "v-4" }) { Assert.Contains("used up", Assert.Throws<Exception>(() => DiscountCode.Apply("once")).Message); }
@@ -102,9 +102,9 @@ void a_code_once_per_customer_is_refused_to_a_guest_who_used_it_when_the_order_i
     Beans("v-6", 1);
     Assert.Equal("First order", DiscountCode.Apply("first"));                 // a guest is not known until the order
     var refused = Assert.Throws<Exception>(() =>
-      PlaceOrder("Maja Berg", " Maja@Example.test ", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE"));
+      Osysharp.Shop.Order.Place("Maja Berg", " Maja@Example.test ", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE"));
     Assert.Contains("already used the code for First order", refused.Message);
-    var other = PlaceOrder("Ola Berg", "ola@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE");
+    var other = Osysharp.Shop.Order.Place("Ola Berg", "ola@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE");
     runas (Desk) {
       Assert.Equal(2, DiscountCode.Single().Uses);
       Assert.Equal(20m, Order.Single(o => o.Reference == other.Reference).Adjustments.Single().Amount);
@@ -116,7 +116,7 @@ void a_code_once_per_customer_is_refused_to_a_guest_who_used_it_when_the_order_i
 void a_week_long_code_applies_from_the_start_of_its_first_day_to_the_end_of_its_last_in_the_shops_time() {
   // 15 % off, once per customer, 3–9 October — the owner's own example.
   runas (Desk) {
-    TheShop().TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+    ShopSettings.TheShop().TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
     UnitOfWork.Commit();
     var d = DiscountCode.Issue("OCTOBER15", "October week", DiscountKind.Percent, 15m, 0m,
                        new DateOnly(2026, 10, 3), new DateOnly(2026, 10, 9), null, 1);
@@ -151,7 +151,7 @@ void a_code_given_to_one_customer_is_mailed_to_them_and_works_for_them_alone_onc
     Beans("v-gift-1", 1);
     DiscountCode.Apply(code.ToLower());
     var refused = Assert.Throws<Exception>(() =>
-      PlaceOrder("Ola Berg", "ola@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE"));
+      Osysharp.Shop.Order.Place("Ola Berg", "ola@example.test", "", "flat", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE"));
     Assert.Contains("given to someone else", refused.Message);
     var mine = Order("v-gift-1");                                            // Maja places it: 200 − 100 + 49
     runas (Desk) { Assert.Equal(149m, Order.Single(o => o.Reference == mine).Total); }

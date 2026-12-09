@@ -18,7 +18,7 @@ public entity BagCode {
   [SuppressWarning("cost-unbounded-read")]   // one bag's codes — the ones its owner typed in
   [AllowAnonymous]
   public static List<BagCode> OnMyBag() {
-    var bag = BagFor(false);
+    var bag = MyBag.Current(false);
     return bag == null ? [] : bag.Codes.Include(b => b.Discount).ToList();
   }
 

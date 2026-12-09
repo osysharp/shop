@@ -48,7 +48,7 @@ public entity DiscountCode {
   /// Why a code cannot be used on a basket of `subtotal` in `currency` (`perShopUnit` of it to one of the shop's own) —
   /// "" when it can. In the shop's own currency, `DiscountCode.Unusable`.
   public string UnusableIn(decimal subtotal, string currency, decimal perShopUnit) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     if (currency == "" || currency == shop.Currency) { return this.Unusable(subtotal); }
     var dated = this.UnusableAt(decimal.MaxValue, DateTime.UtcNow);
     if (dated != "") { return dated; }
@@ -58,21 +58,21 @@ public entity DiscountCode {
       return $"That code is for orders in {string.Join(" or ", this.Currencies())}.";
     }
     var min = there != null ? there.MinSpend : Math.Round(this.MinSpend * perShopUnit, 2, MidpointRounding.AwayFromZero);
-    if (subtotal < min) { return $"That code is for a spend of {MoneyIn(min, currency, shop)} or more."; }
+    if (subtotal < min) { return $"That code is for a spend of {ShopSettings.MoneyIn(min, currency, shop)} or more."; }
     return "";
   }
 
   /// The currencies an amount-off code has an amount in: the shop's own, and each set for it.
   [SuppressWarning("cost-unbounded-read")]   // one code's amounts — at most one per currency the shop sells in
   private List<string> Currencies() {
-    List<string> all = [TheShop().Currency];
+    List<string> all = [ShopSettings.TheShop().Currency];
     foreach (var a in DiscountCodeAmount.Where(x => x.Discount == this).OrderBy(x => x.Currency).ToList()) { all.Add(a.Currency); }
     return all;
   }
 
   /// What an amount-off code takes off in `currency` — its own amount, or the one set for the currency (0: none).
   internal decimal AmountIn(string currency) {
-    if (currency == "" || currency == TheShop().Currency) { return this.Value; }
+    if (currency == "" || currency == ShopSettings.TheShop().Currency) { return this.Value; }
     var code = currency;
     var there = DiscountCodeAmount.FirstOrDefault(a => a.Discount == this && a.Currency == code);
     return there == null ? 0m : there.Value;
@@ -83,7 +83,7 @@ public entity DiscountCode {
   [Authorize(IsShopStaff)]
   public void SetAmountIn(string currency, decimal value, decimal minSpend) {
     var code = currency.Trim().ToUpper();
-    if (code == TheShop().Currency) { throw new Exception($"{code} is the shop's own currency — change the code itself."); }
+    if (code == ShopSettings.TheShop().Currency) { throw new Exception($"{code} is the shop's own currency — change the code itself."); }
     if (value < 0 || minSpend < 0) { throw new Exception("An amount cannot be below nothing."); }
     var row = DiscountCodeAmount.FirstOrDefault(a => a.Discount == this && a.Currency == code);
     if (value == 0 && minSpend == 0) { if (row != null) { row.Delete(); } }
@@ -100,7 +100,7 @@ public entity DiscountCode {
     if (!this.Active || (this.EndsAt != null && this.EndsAt <= now)) { return "That code has ended."; }
     if (this.StartsAt != null && this.StartsAt > now) { return "That code is not valid yet."; }
     if (this.MaxUses != null && this.Uses >= this.MaxUses) { return "That code has been used up."; }
-    if (subtotal < this.MinSpend) { return $"That code is for a spend of {Money(this.MinSpend, TheShop())} or more."; }
+    if (subtotal < this.MinSpend) { return $"That code is for a spend of {ShopSettings.Money(this.MinSpend, ShopSettings.TheShop())} or more."; }
     return "";
   }
 
@@ -121,7 +121,7 @@ public entity DiscountCode {
   /// What a code gives, as a customer reads it — "15 % off", "100 kr off", "Free delivery".
   public string Gives(ShopSettings shop) {
     if (this.Kind == DiscountKind.Percent) { return $"{this.Value.ToString("0.##")} % off"; }
-    if (this.Kind == DiscountKind.Amount) { return $"{Money(this.Value, shop)} off"; }
+    if (this.Kind == DiscountKind.Amount) { return $"{ShopSettings.Money(this.Value, shop)} off"; }
     return "Free delivery";
   }
 
@@ -141,12 +141,12 @@ public entity DiscountCode {
     var hash = Security.Fingerprint(Normalised(code));
     var d = DiscountCode.FirstOrDefault(c => c.CodeHash == hash);
     if (d == null) { throw new Exception("That code is not one of ours."); }
-    return ApplyOn(BagFor(true)!, d);
+    return ApplyOn(MyBag.Current(true)!, d);
   }
 
   /// Puts code `d` on `bag` — the caller's own at the checkout, or a counter's sale (`CounterCode`). Answers what it gives.
   internal static string ApplyOn(Bag bag, DiscountCode d) {
-    var basket = BasketOf(bag, "");
+    var basket = StockLocation.BasketOf(bag, "");
     var problem = d.UnusableIn(basket.Subtotal, basket.Currency, basket.PerShopUnit);
     if (problem != "") { throw new Exception(problem); }
     if (bag.Owner != null && d.UsedUp(bag.Owner.Email)) { throw new Exception("You have already used that code."); }
@@ -173,7 +173,7 @@ public entity DiscountCode {
     if ((maxUses ?? 0) < 0 || (maxPerCustomer ?? 0) < 0) { throw new Exception("A limit cannot be below zero."); }
     var hash = Security.Fingerprint(normal);
     if (DiscountCode.Any(d => d.CodeHash == hash)) { throw new Exception($"{normal} is already a code."); }
-    var zone = TheShop().TimeZone;
+    var zone = ShopSettings.TheShop().TimeZone;
     var d = new DiscountCode { CodeHash = hash, Code = normal, Label = label.Trim() == "" ? normal : label.Trim(), Kind = kind,
                                Value = value, MinSpend = minSpend,
                                StartsAt = startsOn == null ? null : TimeZoneInfo.ConvertTimeToUtc(startsOn.Value.ToDateTime(TimeOnly.MinValue), zone),
@@ -192,7 +192,7 @@ public entity DiscountCode {
     if (!to.Contains("@")) { throw new Exception("Give it to an email address."); }
     if (days < 1) { throw new Exception("Make it valid for at least a day."); }
     if (reason.Trim() == "") { throw new Exception("Say why — it is kept with the code, for whoever reads it next."); }
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, shop.TimeZone));
     var code = "GIFT-" + Security.RandomHex(4).ToUpper();
     var made = Issue(code, $"A gift from {shop.Name}", kind, value, 0m, today, today.AddDays(days - 1), 1, 1);
@@ -200,7 +200,7 @@ public entity DiscountCode {
     made.ForEmailHash = Security.Fingerprint(to);
     made.Reason = reason.Trim();
     var gives = made.Gives(shop).ToLower();
-    Mail(to, App.Setting<ShopSetup>().Mails.GiftCode(code, gives, today.AddDays(days - 1)));
+    ShopMail.Send(to, App.Setting<ShopSetup>().Mails.GiftCode(code, gives, today.AddDays(days - 1)));
     UnitOfWork.Commit();
     return code;
   }

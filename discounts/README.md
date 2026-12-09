@@ -74,7 +74,7 @@ void a_code_takes_its_share_off_and_is_counted_once_used() {
     runas (Desk) { DiscountCode.Issue("summer10", "Summer sale", DiscountKind.Percent, 10m, 0m, null, null, null, null); }
     Beans("v-1", 2);
     Assert.Equal("Summer sale", DiscountCode.Apply(" Summer10 "));          // case and spaces do not matter
-    var quote = CheckoutQuote("flat", "SE");
+    var quote = ShopCheckout.Quote("flat", "SE");
     Assert.Equal(40m, quote.Discount);
     Assert.Equal(400m - 40m + 49m, quote.Total);
     var reference = Order("v-1");
@@ -100,13 +100,13 @@ void an_amount_off_applies_in_euros_only_once_it_has_a_euro_amount() {
   TwoBagsInEuros("v-eur-amount");
   runas (Desk) { DiscountCode.Issue("TENOFF", "Ten off", DiscountKind.Amount, 100m, 0m, null, null, null, null); }
   runas (new Visitor { Id = "v-eur-amount" }) {
-    Assert.Equal(35.90m, CheckoutQuote("collect", "").Goods);
+    Assert.Equal(35.90m, ShopCheckout.Quote("collect", "").Goods);
     Assert.Equal("That code is for orders in SEK.", Assert.Throws<Exception>(() => DiscountCode.Apply("tenoff")).Message);
   }
   runas (Desk) { DiscountCode.Single().SetAmountIn("EUR", 10m, 0m); }
   runas (new Visitor { Id = "v-eur-amount" }) {
     Assert.Equal("Ten off", DiscountCode.Apply("tenoff"));
-    var quote = CheckoutQuote("collect", "");
+    var quote = ShopCheckout.Quote("collect", "");
     Assert.Equal("EUR", quote.Currency);
     Assert.Equal(10m, quote.Discount);                      // €10 — never 100 converted
     Assert.Equal(25.90m, quote.Total);

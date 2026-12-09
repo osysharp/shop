@@ -24,8 +24,8 @@ component TestStoreShell() : WorkspaceShell {
 [AllowAnonymous]
 component KitTry() {
   CheckoutTotals? totals = null;
-  action Add() { AddToBag(Variant.Single(v => v.Product.Name == "Beans"), 2); Price(); }
-  action Price() { totals = CheckoutQuote("flat", "SE"); }
+  action Add() { MyBag.Put(Variant.Single(v => v.Product.Name == "Beans"), 2); Price(); }
+  action Price() { totals = ShopCheckout.Quote("flat", "SE"); }
   render {
     Stack(gap: 4, p: 6) {
       Button("Add two bags of beans", onPress: Add);

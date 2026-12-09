@@ -10,7 +10,7 @@ using Osysharp.Workflow;
 /// The shop sells single-purpose gift cards from now on (`on`), or multi-purpose ones.
 void SinglePurposeCards(bool on) {
   runas (Desk) {
-    TheShop().GiftCardsAreSinglePurpose = on;
+    ShopSettings.TheShop().GiftCardsAreSinglePurpose = on;
     UnitOfWork.Commit();
   }
 }
@@ -19,8 +19,8 @@ void SinglePurposeCards(bool on) {
 string SellCard(string visit, string email) {
   var reference = "";
   runas (new Visitor { Id = visit }) {
-    AddGiftCardToBag(Variant.Single(v => v.Product.Name == "Gift card"), 0m, "", "", "", "", null);
-    reference = PlaceOrder("Maja Berg", email, "", NothingToShipId(), "banktransfer", "", "", "", "").Reference;
+    GiftCardChoice.PutInBag(Variant.Single(v => v.Product.Name == "Gift card"), 0m, "", "", "", "", null);
+    reference = Order.Place("Maja Berg", email, "", StockLocation.NothingToShipId(), "banktransfer", "", "", "", "").Reference;
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
@@ -36,9 +36,9 @@ string SellCard(string visit, string email) {
 string LampsWithCard(string visit, string code, int count) {
   var reference = "";
   runas (new Visitor { Id = visit }) {
-    AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), count);
-    ApplyGiftCard(code);
-    reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
+    MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), count);
+    BagGiftCard.Apply(code);
+    reference = Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
@@ -161,7 +161,7 @@ void refunding_what_a_single_purpose_card_paid_gives_back_no_vat_for_the_cards_p
     var o = Order.Single(x => x.Reference == lamps);
     Assert.Equal(400m, o.Vat);
     // One lamp turns out not to be there: refunded before it is sent — 1250, of which the card paid 250.
-    var ret = RefundPart(o.Lines.Single(), 1, "Out of stock", false);
+    var ret = ReturnRequest.RefundPart(o.Lines.Single(), 1, "Out of stock", false);
     Workflow.Settle(ret);
     Assert.Equal(250m, ret.GiftCardAmount);
     Assert.Equal(250m, ret.SinglePurposeBack);

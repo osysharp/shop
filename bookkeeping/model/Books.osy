@@ -60,7 +60,7 @@ public static partial class Books {
   [SuppressWarning("cost-unbounded-read")]   // the period the caller asked for — the books must carry every document in it
   [SuppressWarning("cost-rows-counted-in-memory")]   // the period is read once, then split by day: one query, not one per day
   public static List<Verification> Verifications(DateOnly from, DateOnly to) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var a = BookkeepingAccounts.Current();
     var start = from.ToDateTime(TimeOnly.MinValue);
     var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
@@ -160,7 +160,7 @@ public static partial class Books {
     var owedBefore = CardShopMoney(CardOwes(moved, old), old);
     var owedNow = CardShopMoney(CardOwes(e.Amount, card), card);
     var v = new Verification { Date = e.At.Date,
-      Text = $"{shop.Name} — gift card …{old.Last4}, {old.Currency ?? shop.Currency} {Books.Amount(moved)} sold at {RateAsSold(old)}, reissued in {shop.Currency} as …{card.Last4} — the debt moved, no sale" };
+      Text = $"{shop.Name} — gift card …{old.Last4}, {old.Currency ?? shop.Currency} {Books.Amount(moved)} sold at {old.RateAsSold()}, reissued in {shop.Currency} as …{card.Last4} — the debt moved, no sale" };
     v.Postings.Add(new Posting { Account = a.GiftCards, Amount = owedBefore });
     v.Postings.Add(new Posting { Account = a.GiftCards, Amount = -owedNow });
     Balance(v, a);
@@ -175,7 +175,7 @@ public static partial class Books {
   /// Of `amount` on a card, what the shop OWES for it: all of it on a multi-purpose card; on a single-purpose one, the
   /// amount less the VAT its sale already paid.
   private static decimal CardOwes(decimal amount, GiftCard card) {
-    return card.SinglePurpose ? amount - VatIn(amount, card.VatPercent) : amount;
+    return card.SinglePurpose ? amount - ReturnRequest.VatIn(amount, card.VatPercent) : amount;
   }
 
   /// The rate the gift cards an order sold carried — its gift card lines' — or 0.
@@ -230,8 +230,8 @@ public static partial class Books {
     var i = Invoice.Single(x => x.Order == o);
     var paidAt = o.PaidAt!.Value;
     var before = CreditNote.Where(c => c.Invoice == i && c.IssuedAt < paidAt).ToList().Sum(c => c.Total - c.ToGiftCards - c.ToStoreCredit);
-    var owed = InvoiceShopMoney(i.Total - o.GiftCardUsed - o.CreditUsed - before, i);
-    var v = new Verification { Date = paidAt.Date, Text = $"{shop.Name} — invoice {InvoiceCode(i)} paid, {o.Reference}" };
+    var owed = Invoice.ShopMoney(i.Total - o.GiftCardUsed - o.CreditUsed - before, i);
+    var v = new Verification { Date = paidAt.Date, Text = $"{shop.Name} — invoice {i.Code()} paid, {o.Reference}" };
     Post(v.Postings, a.Bank, owed);
     Post(v.Postings, a.Receivables, -owed);
     return v;
@@ -242,16 +242,16 @@ public static partial class Books {
   private static Verification ForeignSale(Invoice i, BookkeepingAccounts a, ShopSettings shop) {
     var o = i.Order;
     var v = new Verification { Date = i.IssuedAt.Date, Text = $"{shop.Name} — sale {o.Reference}, {RateText(i.Total, i, shop)}" };
-    Post(v.Postings, MoneyAccount(o, a, i.IssuedAt), InvoiceShopMoney(i.Total - o.GiftCardUsed - o.CreditUsed, i));
+    Post(v.Postings, MoneyAccount(o, a, i.IssuedAt), Invoice.ShopMoney(i.Total - o.GiftCardUsed - o.CreditUsed, i));
     // Its gift cards are owed at the rate each was sold at — a single-purpose one without the VAT its sale paid.
     foreach (var g in OrderGiftCard.Where(x => x.Order == o).Include(x => x.Card).ToList()) { Post(v.Postings, a.GiftCards, CardShopMoney(CardOwes(g.Amount, g.Card), g.Card)); }
-    Post(v.Postings, a.GiftCards, -InvoiceShopMoney(o.GiftCardsSold - o.GiftCardsSoldVat, i));
+    Post(v.Postings, a.GiftCards, -Invoice.ShopMoney(o.GiftCardsSold - o.GiftCardsSoldVat, i));
     foreach (var r in o.VatRates) {
-      Post(v.Postings, o.ReverseCharge ? a.SalesEuReverseCharge : o.Exported ? a.SalesExport : SalesAccount(r.Percent, a, shop), -(InvoiceShopMoney(r.Gross, i) - InvoiceShopMoney(r.Vat, i)));
-      Post(v.Postings, VatAccount(r.Percent, a, shop), -InvoiceShopMoney(r.Vat, i));
+      Post(v.Postings, o.ReverseCharge ? a.SalesEuReverseCharge : o.Exported ? a.SalesExport : SalesAccount(r.Percent, a, shop), -(Invoice.ShopMoney(r.Gross, i) - Invoice.ShopMoney(r.Vat, i)));
+      Post(v.Postings, VatAccount(r.Percent, a, shop), -Invoice.ShopMoney(r.Vat, i));
     }
-    SinglePurposeSales(v, o.GiftCardsSinglePurpose ? InvoiceShopMoney(o.GiftCardsSold - o.GiftCardsSoldVat, i) : 0m, CardRateOf(o),
-                       InvoiceShopMoney(o.SinglePurposeUsed - o.VoucherVat, i), a, shop, 1m);
+    SinglePurposeSales(v, o.GiftCardsSinglePurpose ? Invoice.ShopMoney(o.GiftCardsSold - o.GiftCardsSoldVat, i) : 0m, CardRateOf(o),
+                       Invoice.ShopMoney(o.SinglePurposeUsed - o.VoucherVat, i), a, shop, 1m);
     Balance(v, a);
     return v;
   }
@@ -260,16 +260,16 @@ public static partial class Books {
   private static Verification ForeignCredit(CreditNote c, BookkeepingAccounts a, ShopSettings shop) {
     var i = c.Invoice;
     var o = i.Order;
-    var v = new Verification { Date = c.IssuedAt.Date, Text = $"{shop.Name} — credit note {CreditNoteCode(c)} on {o.Reference}, {RateText(c.Total, i, shop)}" };
-    Post(v.Postings, MoneyAccount(o, a, c.IssuedAt), -InvoiceShopMoney(c.Total - c.ToGiftCards - c.ToStoreCredit, i));
-    Post(v.Postings, a.GiftCards, -InvoiceShopMoney(c.ToGiftCards - c.VoucherVat, i));
-    Post(v.Postings, a.GiftCards, InvoiceShopMoney(c.GiftCardsSold - c.GiftCardsSoldVat, i));
+    var v = new Verification { Date = c.IssuedAt.Date, Text = $"{shop.Name} — credit note {c.Code()} on {o.Reference}, {RateText(c.Total, i, shop)}" };
+    Post(v.Postings, MoneyAccount(o, a, c.IssuedAt), -Invoice.ShopMoney(c.Total - c.ToGiftCards - c.ToStoreCredit, i));
+    Post(v.Postings, a.GiftCards, -Invoice.ShopMoney(c.ToGiftCards - c.VoucherVat, i));
+    Post(v.Postings, a.GiftCards, Invoice.ShopMoney(c.GiftCardsSold - c.GiftCardsSoldVat, i));
     foreach (var r in c.VatRates) {
-      Post(v.Postings, o.ReverseCharge ? a.SalesEuReverseCharge : o.Exported ? a.SalesExport : SalesAccount(r.Percent, a, shop), InvoiceShopMoney(r.Gross, i) - InvoiceShopMoney(r.Vat, i));
-      Post(v.Postings, VatAccount(r.Percent, a, shop), InvoiceShopMoney(r.Vat, i));
+      Post(v.Postings, o.ReverseCharge ? a.SalesEuReverseCharge : o.Exported ? a.SalesExport : SalesAccount(r.Percent, a, shop), Invoice.ShopMoney(r.Gross, i) - Invoice.ShopMoney(r.Vat, i));
+      Post(v.Postings, VatAccount(r.Percent, a, shop), Invoice.ShopMoney(r.Vat, i));
     }
-    SinglePurposeSales(v, c.GiftCardsSinglePurpose ? InvoiceShopMoney(c.GiftCardsSold - c.GiftCardsSoldVat, i) : 0m, CardRateOf(o),
-                       InvoiceShopMoney(c.SinglePurposeBack - c.VoucherVat, i), a, shop, -1m);
+    SinglePurposeSales(v, c.GiftCardsSinglePurpose ? Invoice.ShopMoney(c.GiftCardsSold - c.GiftCardsSoldVat, i) : 0m, CardRateOf(o),
+                       Invoice.ShopMoney(c.SinglePurposeBack - c.VoucherVat, i), a, shop, -1m);
     Balance(v, a);
     return v;
   }
@@ -285,8 +285,8 @@ public static partial class Books {
       // In the shop's own currency — a sale in another at its invoice's rate — as the VAT return is filed.
       foreach (var r in i.Order.VatRates) {
         var line = VatLineFor(lines, r.Country ?? "", r.Percent);
-        line.Sales = line.Sales + InvoiceShopMoney(r.Gross, i);
-        line.Vat = line.Vat + InvoiceShopMoney(r.Vat, i);
+        line.Sales = line.Sales + Invoice.ShopMoney(r.Gross, i);
+        line.Vat = line.Vat + Invoice.ShopMoney(r.Vat, i);
       }
     }
     foreach (var c in CreditNote.Where(x => x.IssuedAt >= start && x.IssuedAt < end).Include(x => x.VatRates).Include(x => x.Invoice.Order.VatRates).ToList()) {
@@ -295,8 +295,8 @@ public static partial class Books {
       foreach (var r in c.VatRates) {
         var country = byRate.FirstOrDefault(x => x.Percent == r.Percent)?.Country ?? "";
         var line = VatLineFor(lines, country, r.Percent);
-        line.Credited = line.Credited + InvoiceShopMoney(r.Gross, c.Invoice);
-        line.Vat = line.Vat - InvoiceShopMoney(r.Vat, c.Invoice);
+        line.Credited = line.Credited + Invoice.ShopMoney(r.Gross, c.Invoice);
+        line.Vat = line.Vat - Invoice.ShopMoney(r.Vat, c.Invoice);
       }
     }
     foreach (var l in lines) { l.Gross = l.Sales - l.Credited; }
@@ -341,7 +341,7 @@ public static partial class Books {
       foreach (var p in payouts) {
         var view = new PayoutView { Provider = provider.Label, Id = p.Id, PaidAt = p.PaidAt, Currency = p.Currency,
                                     Net = p.Net / 100m, Fees = p.Fees / 100m };
-        var shop = TheShop();
+        var shop = ShopSettings.TheShop();
         // A payout in another currency reaches the bank at the ECB's rate of its day — the one the shop kept.
         var perShop = 1m;
         if (p.Currency != "" && p.Currency != shop.Currency) {

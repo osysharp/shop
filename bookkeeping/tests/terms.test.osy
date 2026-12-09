@@ -17,13 +17,13 @@ void an_invoice_on_terms_is_owed_until_it_is_paid() {
   }
   runas (Desk) {
     var cafe = ShopAccount.Single(a => a.Email == "cafe@example.test");
-    MakeWholesale(cafe, SavePriceList(null, "Cafés", 20m, 0m, 30), "SE556677889901", true);
+    WholesaleAccount.Grant(cafe, PriceList.Save(null, "Cafés", 20m, 0m, 30), "SE556677889901", true);
   }
   var reference = "";
   runas (Cafe) {
     runas (new Visitor { Id = "v-cafe" }) {
-      AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), 1);
-      reference = PlaceOrder("Café Linné", "cafe@example.test", "", "collect", "invoice", "", "", "", "").Reference;
+      MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), 1);
+      reference = Order.Place("Café Linné", "cafe@example.test", "", "collect", "invoice", "", "", "", "").Reference;
     }
   }
   runas (Desk) {
@@ -34,7 +34,7 @@ void an_invoice_on_terms_is_owed_until_it_is_paid() {
     Assert.Equal(0m, sold.Postings.Sum(p => p.Amount));
     Assert.Equal(1000m, sold.Postings.Single(p => p.Account == "1510").Amount); // owed, not in the bank
     Assert.False(sold.Postings.Any(p => p.Account == "1930"));
-    MarkInvoicePaid(o, "Bank transfer");
+    WholesaleAccount.MarkInvoicePaid(o, "Bank transfer");
     var days = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     Assert.Equal(2, days.Count);
     var paid = days.Single(d => d.Text.Contains("paid"));

@@ -22,17 +22,17 @@ DateOnly Today() { return DateOnly.FromDateTime(DateTime.UtcNow); }
 principal Desk => ShopAccount.Single(s => s.Email == "anna@shop.test");
 
 /// Buys `product` (collected, by bank transfer) and has staff mark it paid — answers the order's reference.
-string Sold(string visit, string product) {
+string SellOne(string visit, string product) {
   runas (new Visitor { Id = visit }) {
-    AddToBag(Variant.Single(v => v.Product.Name == product), 1);
-    return PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
+    MyBag.Put(Variant.Single(v => v.Product.Name == product), 1);
+    return Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
   }
 }
 
 [Test(Books)]
 void a_days_sales_are_one_balanced_verification_per_rate() {
-  var lamp = Sold("v-1", "Lamp");
-  var book = Sold("v-2", "Book");
+  var lamp = SellOne("v-1", "Lamp");
+  var book = SellOne("v-2", "Book");
   runas (Desk) {
     foreach (var r in new List<string> { lamp, book }) {
       var o = Order.Single(x => x.Reference == r);
@@ -51,7 +51,7 @@ void a_days_sales_are_one_balanced_verification_per_rate() {
 
 [Test(Books)]
 void a_refund_is_booked_back_and_the_vat_report_nets_it() {
-  var lamp = Sold("v-3", "Lamp");
+  var lamp = SellOne("v-3", "Lamp");
   runas (Desk) {
     var o = Order.Single(x => x.Reference == lamp);
     MarkPaid(o, "");
@@ -69,7 +69,7 @@ void a_refund_is_booked_back_and_the_vat_report_nets_it() {
 
 [Test(Books)]
 void the_sie_file_names_the_company_and_carries_the_verification() {
-  var lamp = Sold("v-4", "Lamp");
+  var lamp = SellOne("v-4", "Lamp");
   runas (Desk) {
     var o = Order.Single(x => x.Reference == lamp);
     MarkPaid(o, "");
@@ -96,9 +96,9 @@ void the_sie_file_names_the_company_and_carries_the_verification() {
 [Test(Books)]
 void a_payout_is_matched_to_its_orders_and_booked_with_its_fees() {
   runas (new Visitor { Id = "v-card" }) {
-    AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "card", "", "", "", "").Reference;
-    Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "card-tok").Paid);
+    MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "collect", "card", "", "", "", "").Reference;
+    Assert.True(ShopPayments.Check(OrderLink.From(LinkedOrder.ForReference(reference)), "card-tok").Paid);
     runas (Desk) {
       Workflow.Settle(Order.Single(o => o.Reference == reference));
       var payout = Osysharp.Shop.Bookkeeping.Books.Reconciliation(Today(), Today()).Single();
@@ -118,9 +118,9 @@ void a_payout_is_matched_to_its_orders_and_booked_with_its_fees() {
 [Test(Books)]
 void a_sale_to_a_business_abroad_is_booked_as_an_eu_sale_without_vat() {
   runas (new Visitor { Id = "v-b2b" }) {
-    AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    SetBuyerVatNumber("DE123456789");
-    var reference = PlaceOrder("Klaus Muster", "klaus@muster.test", "", "flat", "banktransfer",
+    MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    ShopVat.SetBuyerNumber("DE123456789");
+    var reference = Order.Place("Klaus Muster", "klaus@muster.test", "", "flat", "banktransfer",
                                "Hauptstraße 1", "10115", "Berlin", "DE").Reference;
     runas (Desk) {
       var o = Order.Single(x => x.Reference == reference);
@@ -137,8 +137,8 @@ void a_sale_to_a_business_abroad_is_booked_as_an_eu_sale_without_vat() {
 [Test(Books)]
 void an_export_is_booked_as_a_sale_outside_the_eu_without_vat() {
   runas (new Visitor { Id = "v-export" }) {
-    AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    var reference = PlaceOrder("Ola Nordmann", "ola@example.test", "", "flat", "banktransfer",
+    MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    var reference = Order.Place("Ola Nordmann", "ola@example.test", "", "flat", "banktransfer",
                                "Karl Johans gate 1", "0154", "Oslo", "NO").Reference;
     runas (Desk) {
       var o = Order.Single(x => x.Reference == reference);

@@ -81,8 +81,8 @@ using Osysharp.Workflow;
 
 [Test(Books)]
 void a_days_sales_are_one_balanced_verification_per_rate() {
-  var lamp = Sold("v-1", "Lamp");
-  var book = Sold("v-2", "Book");
+  var lamp = SellOne("v-1", "Lamp");
+  var book = SellOne("v-2", "Book");
   runas (Desk) {
     foreach (var r in new List<string> { lamp, book }) {
       var o = Order.Single(x => x.Reference == r);

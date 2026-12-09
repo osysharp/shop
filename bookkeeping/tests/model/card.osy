@@ -34,8 +34,8 @@ public class TestCard : IPaymentProvider {
     var payout = new Payout { Id = "po_1", PaidAt = DateTime.UtcNow, Currency = "SEK", Fees = 250 };
     foreach (var o in Order.Where(o => o.PaymentMethod == "card" && o.PaymentRef != null).ToList()) {
       // A sale in euros is converted into the payout's kronor at 11.20, as Stripe converts one — and says the rate.
-      if (o.Currency == "EUR") { payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = Minor(o.Total * 11.20m), SettledRate = 11.20m }); }
-      else { payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = Minor(o.Total) }); }
+      if (o.Currency == "EUR") { payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = ShopPayments.MinorUnits(o.Total * 11.20m), SettledRate = 11.20m }); }
+      else { payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = ShopPayments.MinorUnits(o.Total) }); }
     }
     payout.Lines.Add(new PayoutLine { ProviderRef = "p-stranger", Kind = "sale", Amount = 1000 });
     payout.Net = payout.Lines.Sum(l => l.Amount) - payout.Fees;
@@ -74,7 +74,7 @@ public class TestEuroCard : IPaymentProvider {
   public List<Payout> Payouts(DateTime from, DateTime to) {
     var payout = new Payout { Id = "po_eur", PaidAt = DateTime.UtcNow.AddDays(1), Currency = "EUR", Fees = 100 };
     foreach (var o in Order.Where(o => o.PaymentMethod == "eurocard" && o.PaymentRef != null).ToList()) {
-      payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = Minor(o.Total) });
+      payout.Lines.Add(new PayoutLine { ProviderRef = o.PaymentRef!, Kind = "sale", Amount = ShopPayments.MinorUnits(o.Total) });
     }
     if (payout.Lines.Count == 0) { return []; }
     payout.Net = payout.Lines.Sum(l => l.Amount) - payout.Fees;

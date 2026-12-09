@@ -9,7 +9,7 @@ public static partial class Books {
   /// The period's books as an SIE 4 file (type 4: verifications), for import into Fortnox, Visma, Björn Lundén…
   [Authorize(IsShopStaff)]
   public static string SieText(DateOnly from, DateOnly to) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var a = BookkeepingAccounts.Current();
     // The sales of each day, then each payout — the second clears what the first put on the provider's account.
     var days = Verifications(from, to);
@@ -73,30 +73,30 @@ public static partial class Books {
     // amounts per rate are already what was charged, after it.
     // The amounts are in the shop's own currency — a sale in another at its invoice's rate — so a column sums; the last
     // three say what the document was in, how much, and at what rate (1 in the shop's own).
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var rows = new List<string> { "date,document,number,order,paid_with,vat_percent,gross,net,vat,adjustments,currency,gross_in_currency,rate" };
     foreach (var i in Invoice.Where(x => x.IssuedAt >= start && x.IssuedAt < end).Include(x => x.Order.VatRates).Include(x => x.Order.Adjustments).OrderBy(x => x.Number).ToList()) {
       var off = string.Join("; ", i.Order.Adjustments.ToList().Where(a => a.Amount > 0).Select(a => $"{a.Label} -{Amount(a.Amount)}"));
       var cur = i.Order.Currency ?? shop.Currency;
       var rate = RateOf(i);
       foreach (var r in i.Order.VatRates) {
-        var gross = InvoiceShopMoney(r.Gross, i);
-        var vat = InvoiceShopMoney(r.Vat, i);
-        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", InvoiceCode(i), i.Order.Reference,
+        var gross = Invoice.ShopMoney(r.Gross, i);
+        var vat = Invoice.ShopMoney(r.Vat, i);
+        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", i.Code(), i.Order.Reference,
           Csv(i.Order.PaymentLabel ?? i.Order.PaymentMethod), Amount(r.Percent), Amount(gross), Amount(gross - vat), Amount(vat), Csv(off),
           cur, Amount(r.Gross), rate }));
       }
       // A gift card sold is a voucher: no VAT rate, so its own row — owed, not earned. A single-purpose card's sale is in
       // the VAT rows above (its VAT is due now), and what one paid for is its own row, with no VAT: declared already.
       if (i.Order.SinglePurposeUsed > 0) {
-        var paid = InvoiceShopMoney(i.Order.SinglePurposeUsed, i);
-        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", InvoiceCode(i), i.Order.Reference,
-          Csv(i.Order.PaymentLabel ?? i.Order.PaymentMethod), "voucher-paid", Amount(paid), Amount(paid - InvoiceShopMoney(i.Order.VoucherVat, i)), "0.00",
+        var paid = Invoice.ShopMoney(i.Order.SinglePurposeUsed, i);
+        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", i.Code(), i.Order.Reference,
+          Csv(i.Order.PaymentLabel ?? i.Order.PaymentMethod), "voucher-paid", Amount(paid), Amount(paid - Invoice.ShopMoney(i.Order.VoucherVat, i)), "0.00",
           "paid with a single-purpose gift card, VAT declared when it was sold", cur, Amount(i.Order.SinglePurposeUsed), rate }));
       }
       if (i.Order.GiftCardsSold > 0 && !i.Order.GiftCardsSinglePurpose) {
-        var sold = InvoiceShopMoney(i.Order.GiftCardsSold, i);
-        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", InvoiceCode(i), i.Order.Reference,
+        var sold = Invoice.ShopMoney(i.Order.GiftCardsSold, i);
+        rows.Add(string.Join(",", new List<string> { i.IssuedAt.ToString("yyyy-MM-dd"), "invoice", i.Code(), i.Order.Reference,
           Csv(i.Order.PaymentLabel ?? i.Order.PaymentMethod), "voucher", Amount(sold), Amount(sold), "0.00", "gift card, no VAT",
           cur, Amount(i.Order.GiftCardsSold), rate }));
       }
@@ -105,9 +105,9 @@ public static partial class Books {
       var cur = c.Invoice.Order.Currency ?? shop.Currency;
       var rate = RateOf(c.Invoice);
       foreach (var r in c.VatRates) {
-        var gross = InvoiceShopMoney(r.Gross, c.Invoice);
-        var vat = InvoiceShopMoney(r.Vat, c.Invoice);
-        rows.Add(string.Join(",", new List<string> { c.IssuedAt.ToString("yyyy-MM-dd"), "credit note", CreditNoteCode(c), c.Invoice.Order.Reference,
+        var gross = Invoice.ShopMoney(r.Gross, c.Invoice);
+        var vat = Invoice.ShopMoney(r.Vat, c.Invoice);
+        rows.Add(string.Join(",", new List<string> { c.IssuedAt.ToString("yyyy-MM-dd"), "credit note", c.Code(), c.Invoice.Order.Reference,
           Csv(c.Invoice.Order.PaymentLabel ?? c.Invoice.Order.PaymentMethod), Amount(r.Percent), Amount(-gross), Amount(-(gross - vat)), Amount(-vat), "",
           cur, Amount(-r.Gross), rate }));
       }

@@ -17,20 +17,20 @@ void SellingInEuros() {
     new ExchangeRateDay { Currency = "EUR", Date = DateOnly.FromDateTime(today), PerUnit = 0.08833532m, Source = "European Central Bank" };
     new ExchangeRateDay { Currency = "EUR", Date = DateOnly.FromDateTime(today.AddDays(1)), PerUnit = 0.089m, Source = "European Central Bank" };
     UnitOfWork.Commit();
-    SetVariantPrice(Variant.Single(v => v.Product.Name == "Lamp"), "EUR", "110");
+    Variant.Single(v => v.Product.Name == "Lamp").SetPrice("EUR", "110");
   }
 }
 
 /// A lamp bought in euros by `payment` and paid — answers the order's reference.
 string SoldInEuros(string visit, string payment) {
   runas (new Visitor { Id = visit }) {
-    ShowPricesIn("EUR");
-    AddToBag(Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    var reference = PlaceOrder("Klaus Muster", "klaus@muster.test", "", "collect", payment, "", "", "", "").Reference;
+    VisitCurrency.ShowPricesIn("EUR");
+    MyBag.Put(Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    var reference = Order.Place("Klaus Muster", "klaus@muster.test", "", "collect", payment, "", "", "", "").Reference;
     // The browser comes back from the provider through the order's own link, never its reference.
     OrderLink? link = null;
     runas (Desk) { link = OrderLink.For(Order.Single(o => o.Reference == reference)); }
-    Assert.True(CheckPayment(link!, payment + "-tok").Paid);
+    Assert.True(ShopPayments.Check(link!, payment + "-tok").Paid);
     runas (Desk) { Workflow.Settle(Order.Single(o => o.Reference == reference)); }
     return reference;
   }
@@ -133,12 +133,12 @@ void a_card_reissued_in_kronor_moves_what_is_owed_and_books_no_sale() {
   CardShelf();
   var reference = "";
   runas (new Visitor { Id = "v-eur-card" }) {
-    ShowPricesIn("EUR");
-    Assert.Equal("", AddGiftCardToBag(Variant.Single(v => v.Product.Name == "Gift card"), 0m, "Klaus", "Anna", "anna@example.test", "", null));
-    reference = PlaceOrder("Klaus Muster", "klaus@muster.test", "", NothingToShipId(), "card", "", "", "", "").Reference;
+    VisitCurrency.ShowPricesIn("EUR");
+    Assert.Equal("", GiftCardChoice.PutInBag(Variant.Single(v => v.Product.Name == "Gift card"), 0m, "Klaus", "Anna", "anna@example.test", "", null));
+    reference = Order.Place("Klaus Muster", "klaus@muster.test", "", StockLocation.NothingToShipId(), "card", "", "", "", "").Reference;
     OrderLink? link = null;
     runas (Desk) { link = OrderLink.For(Order.Single(o => o.Reference == reference)); }
-    Assert.True(CheckPayment(link!, "card-tok").Paid);
+    Assert.True(ShopPayments.Check(link!, "card-tok").Paid);
   }
   runas (Desk) {
     Workflow.Settle(Order.Single(o => o.Reference == reference));
@@ -146,8 +146,8 @@ void a_card_reissued_in_kronor_moves_what_is_owed_and_books_no_sale() {
     Workflow.Settle(card);
     Assert.Equal("EUR", card.Currency);
     Assert.Equal(43.95m, card.Amount);                                           // 500 kr at 0.08833532, to .95
-    SellInCurrency("EUR", false);
-    var again = ReissueGiftCard(card, "");
+    ExchangeRate.SellInCurrency("EUR", false);
+    var again = card.Reissue("");
     Workflow.Settle(card);
     Workflow.Settle(again);
     Assert.Equal(497.54m, again.Amount);                                         // €43.95 / 0.08833532

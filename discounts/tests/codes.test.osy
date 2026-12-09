@@ -73,7 +73,7 @@ void a_limited_code_runs_out_and_a_cancelled_order_gives_its_use_back() {
     runas (new Visitor { Id = "v-4" }) { Assert.Contains("used up", Assert.Throws<Exception>(() => DiscountCode.Apply("once")).Message); }
     runas (Desk) {
       var o = Order.Single(x => x.Reference == first);
-      CancelOrder(o, "changed her mind");
+      OrderDesk.Cancel(o, "changed her mind");
       Workflow.Settle(o);
       Assert.Equal(0, DiscountCode.Single().Uses);
     }

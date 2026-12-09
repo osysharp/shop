@@ -144,7 +144,7 @@ public entity DiscountCode {
     return ApplyOn(MyBag.Current(true)!, d);
   }
 
-  /// Puts code `d` on `bag` — the caller's own at the checkout, or a counter's sale (`CounterCode`). Answers what it gives.
+  /// Puts code `d` on `bag` — the caller's own at the checkout, or a counter's sale (`Counter.UseCode`). Answers what it gives.
   internal static string ApplyOn(Bag bag, DiscountCode d) {
     var basket = StockLocation.BasketOf(bag, "");
     var problem = d.UnusableIn(basket.Subtotal, basket.Currency, basket.PerShopUnit);

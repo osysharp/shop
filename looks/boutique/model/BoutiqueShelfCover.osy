@@ -5,5 +5,5 @@ using Osysharp.Shop;
 /// The photograph the boutique puts on a shelf's tile: the dress, the sneaker, the tote.
 internal string BoutiqueShelfCover(string shelf, List<Product> pieces) {
   var slug = shelf == "clothing" ? "jersey-pencil-midi-dress" : shelf == "shoes" ? "metallic-leather-sneaker" : "croc-embossed-leather-tote";
-  return CoverPhoto(pieces.Where(p => p.Slug == slug).SelectMany(p => p.Images).ToArray());
+  return ProductImage.CoverPhoto(pieces.Where(p => p.Slug == slug).SelectMany(p => p.Images).ToArray());
 }

@@ -61,7 +61,7 @@ using Osysharp.Shop;
 [Test(Window)]
 void the_looks_check_out_opens_the_stores_checkout_page() {
   runas (new Visitor { Id = "v-boutique" }) {
-    Assert.Equal("", AddToBag(Variant.Single(), 1));
+    Assert.Equal("", MyBag.Put(Variant.Single(), 1));
     Ui.Visit("/");
     Ui.Click("Bag, 1 item(s)");                       // the shell's bag button: its words, and how many
     Ui.Click("Check out");

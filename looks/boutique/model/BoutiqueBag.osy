@@ -12,7 +12,7 @@ internal component BoutiqueBag() {
   live var bag = Bag.Include(b => b.Lines.Variant.Product.Images).SingleOrDefault(b => b.VisitId == visitId);
   live var shop = ShopSettings.FirstOrDefault();
 
-  action Remove(BagLine line) { RemoveFromBag(line); }
+  action Remove(BagLine line) { line.PutBack(); }
   action Pay() { Navigation.Go("/checkout"); }
 
   render {
@@ -27,15 +27,15 @@ internal component BoutiqueBag() {
             Stack(gap: 1, grow: 1, minW: "0") {
               Text(line.Variant.Product.Name, fontWeight: FontWeight.Semibold);
               ShopLineNote(line);
-              Text($"{LookSizeName(line.Variant)} · {line.Quantity} ×", fontSize: FontSize.Label, color: Colors.TextMuted);
-              Text(LookPrice((line.Variant.Price ?? line.Variant.Product.Price) * line.Quantity, shop));
+              Text($"{line.Variant.LookSizeName()} · {line.Quantity} ×", fontSize: FontSize.Label, color: Colors.TextMuted);
+              Text(ShopSettings.LookPrice((line.Variant.Price ?? line.Variant.Product.Price) * line.Quantity, shop));
             }
             IconButton("Remove " + line.Variant.Product.Name, () => Remove(line)) { Icon(Icons.Close); }
           }
         }
         Row(justify: Justify.Between, align: Align.Baseline, pt: 3, borderTW: 1, border: Colors.Border) {
           Text("Subtotal", color: Colors.TextMuted);
-          Text(LookPrice(bag.Lines.Sum(l => (l.Variant.Price ?? l.Variant.Product.Price) * l.Quantity), shop), fontFamily: Font.Display,
+          Text(ShopSettings.LookPrice(bag.Lines.Sum(l => (l.Variant.Price ?? l.Variant.Product.Price) * l.Quantity), shop), fontFamily: Font.Display,
                fontSize: FontSize.Title);
         }
         Button("Check out", onPress: Pay, tone: Tone.Primary, size: Size.Lg);

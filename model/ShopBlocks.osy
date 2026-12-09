@@ -1,0 +1,21 @@
+// What the store's blocks and frame read: where a link goes, the product page's path, the newsletter's list.
+namespace Osysharp.Shop;
+
+public static class ShopBlocks {
+  /// Where the store's product pages live — `ShopSetup.ProductPath` (`/p/{slug}`), for a block that links to them.
+  [Server, AllowAnonymous]
+  public static string ProductPath() {
+    return App.Setting<ShopSetup>().ProductPath;
+  }
+
+  /// The shop's newsletter list's key, or "" when it has none.
+  [Server, AllowAnonymous]
+  public static string NewsletterListKey() {
+    return App.Setting<ShopSetup>().NewsletterList;
+  }
+
+  /// An address outside the shop — http or https.
+  internal static bool IsOutside(string address) {
+    return address.StartsWith("https://") || address.StartsWith("http://");
+  }
+}

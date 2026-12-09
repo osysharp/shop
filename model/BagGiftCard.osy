@@ -1,0 +1,99 @@
+// A gift card put on a bag to pay with.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// A card on a bag, to pay with at the checkout — put there by the shop when the shopper's code checked out.
+public entity BagGiftCard {
+  [Required] Bag Bag;
+  [Required] GiftCard Card;
+  [Required, MaxLength(4)] string Last4;
+  /// What was on it when it was checked. The order's workflow takes it from the card's balance as it stands then.
+  decimal Available;
+  /// The card's currency — null: the shop's own. It pays only for a bag bought in it.
+  [MaxLength(3)] string? Currency;
+  DateTime ExpiresAt;
+  /// The card is a single-purpose voucher, its VAT (at `VatPercent`) paid when it was sold — what it pays for then
+  /// carries no second VAT. Copied from the card by the shop, like `Available`.
+  bool SinglePurpose = false;
+  decimal VatPercent = 0;
+  security {
+    allow read, delete when IsAnonymous || IsAuthenticated
+      where Bag.Owner == null && Bag.VisitId == Visitor.Id
+         || Bag.Owner == user;
+    allow read, delete when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
+    allow read, delete when IsShopStaff;
+    deny read Card when !IsShopStaff;
+  }
+
+  /// Puts a gift card on the caller's bag, to pay with at the checkout. Answers what it holds — "Gift card …7K2Q, 350 kr
+  /// to spend" — or throws the sentence to show.
+  [AllowAnonymous]
+  public static string Apply(string code) {
+    var bag = MyBag.Current(true)!;
+    var check = GiftCardCheck.Ask(code, bag);
+    var problem = check.Problem ?? "";
+    var ending = check.Last4 ?? "";
+    var balance = check.Balance;
+    var currency = check.Currency;
+    check.Delete();
+    UnitOfWork.Commit();
+    if (problem != "") { throw new Exception(problem); }
+    return $"Gift card ending {ending}, {ShopSettings.MoneyIn(balance, currency, ShopSettings.TheShop())} to spend";
+  }
+
+  /// The gift cards on the caller's bag, the one that expires first first — those still valid.
+  [Server, AllowAnonymous]
+  public static List<BagGiftCard> Mine() {
+    var bag = MyBag.Current(false);
+    if (bag == null) { return []; }
+    var now = DateTime.UtcNow;
+    return BagGiftCard.Where(b => b.Bag == bag && b.ExpiresAt > now).OrderBy(b => b.ExpiresAt).ToList();
+  }
+
+  /// Takes a gift card off the bag.
+  [AllowAnonymous]
+  public void Withdraw() {
+    this.Delete();
+    UnitOfWork.Commit();
+  }
+
+  /// How the gift cards on `bag` pay for `payable` — the one that expires first first, never more than they hold.
+  internal static List<GiftCardUse> Uses(Osysharp.Shop.Bag bag, decimal payable) {
+    List<GiftCardUse> uses = [];
+    var left = Math.Max(payable, 0m);
+    var now = DateTime.UtcNow;
+    var own = ShopSettings.TheShop().Currency;
+    var bagIn = ExchangeRate.BagCurrency(bag);
+    foreach (var b in BagGiftCard.Where(x => x.Bag == bag && x.ExpiresAt > now).OrderBy(x => x.ExpiresAt).ToList()) {
+      if (left <= 0) { break; }
+      // A card put on the bag before its currency changed pays nothing until the bag is back in the card's.
+      if ((b.Currency ?? own) != bagIn) { continue; }
+      var take = Math.Min(b.Available, left);
+      if (take <= 0) { continue; }
+      uses.Add(new GiftCardUse { Ending = b.Last4, Amount = take, Left = b.Available - take, SinglePurpose = b.SinglePurpose,
+                                 VatPercent = b.VatPercent });
+      left = left - take;
+    }
+    return uses;
+  }
+
+  /// What the gift cards on `bag` pay of `payable`.
+  internal static decimal Covers(Osysharp.Shop.Bag bag, decimal payable) {
+    return Uses(bag, payable).Sum(u => u.Amount);
+  }
+}
+
+/// One card paying at the checkout: which, how much of it this order takes, and what is left on it after.
+public class GiftCardUse {
+  public string Ending = "";
+  public decimal Amount = 0;
+  public decimal Left = 0;
+  /// A single-purpose card: `Amount` pays for goods whose VAT was paid when the card was sold, at `VatPercent`.
+  public bool SinglePurpose = false;
+  public decimal VatPercent = 0;
+}
+
+// ── a card's life ───────────────────────────────────────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@
 //   by these functions and by the order's workflow, on the server.
 //
 // ⚑ A SAVED BAG GOES STALE, and says so. A bag kept for a week holds things that have sold, run short or changed
-//   price since. `LineProblem` says which, in the customer's words, and `FixBag` makes the bag true — nothing is
+//   price since. `BagLine.Problem` says which, in the customer's words, and `MyBag.Fix` makes the bag true — nothing is
 //   silently changed under them, and the checkout refuses a bag that is not.
 //
 // ⚑ A BAG CAN BE OPENED FROM A LINK (`ResumeBag`, below). The reminder about a bag left behind is read on whatever
@@ -17,6 +17,10 @@
 //   the device it is opened on. The link reads the bag's lines and nothing of whose bag it is.
 
 namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
 
 public entity Bag {
   [CreatedAt] DateTime? CreatedAt;
@@ -27,18 +31,18 @@ public entity Bag {
   [ForeignKey(Bag)] BagLine[] Lines;
   /// When the customer accepted the shop's terms for this bag — required to place it, when the shop has terms.
   DateTime? TermsAcceptedAt;
-  /// A business buyer's VAT number, checked (`SetBuyerVatNumber`), and the registered company.
+  /// A business buyer's VAT number, checked (`ShopVat.SetBuyerNumber`), and the registered company.
   [MaxLength(20)] string? BuyerVatNumber;
   [MaxLength(200)] string? BuyerCompany;
   bool BuyerVatValid = false;
   /// The server's fingerprint over this bag and the number the register confirmed — see
   /// SECURITY-INVARIANT(a-vat-number-is-checked-by-the-register) in Vat.osy.
   [MaxLength(128)] string? BuyerVatSeal;
-  /// The customer asked to keep the way they pay for later charges (a subscription's) — see `KeepPaymentMethodFor`.
+  /// The customer asked to keep the way they pay for later charges (a subscription's) — see `ShopCheckout.KeepPaymentMethod`.
   bool SaveMethod = false;
   /// The date of birth the buyer gave, when the bag holds goods with an age (`Product.MinimumAge`).
   DateOnly? BuyerBornOn;
-  /// Where the customer chose to collect the parcel (`ChoosePickupPoint`), for the delivery choice `PickupPointFor` —
+  /// Where the customer chose to collect the parcel (`PickupChoice.Choose`), for the delivery choice `PickupPointFor` —
   /// a different choice at the checkout does not carry it. The carrier's id for the point, and its name and address
   /// as the carrier gave them, so the order, the mail and the booking all say the same place.
   [MaxLength(80)] string? PickupPointFor;
@@ -50,13 +54,13 @@ public entity Bag {
   [MaxLength(2)] string? PickupPointCountry;
   /// When its owner was reminded that they left it with things in it (mail/Lists.osy) — once; cleared when it is ordered.
   DateTime? RemindedAt;
-  /// The signed-in customer chose to pay with their store credit (`UseStoreCredit`) — as much of it as the order takes.
+  /// The signed-in customer chose to pay with their store credit (`StoreCredit.Use`) — as much of it as the order takes.
   bool UseCredit = false;
   /// When the customer agreed to have the files in this bag at once, losing the right to withdraw from them
-  /// (`AgreeToDigitalDelivery`) — required to place a bag holding a download.
+  /// (`Download.AgreeToDelivery`) — required to place a bag holding a download.
   DateTime? DigitalConsentAt;
   /// The currency it is bought in, when the customer chose one the shop SELLS in (Currencies.osy) — ISO 4217. Null:
-  /// the shop's own. Set by `ShowPricesIn`, never by a price.
+  /// the shop's own. Set by `VisitCurrency.ShowPricesIn`, never by a price.
   [MaxLength(3)] string? Currency;
   /// A sale being rung up at a shop's counter (Counter.osy) — nobody's visit and nobody's account: the clerks who sell at
   /// that counter write it (`SellsAt(SoldAt)`), and it is placed as a counter sale.
@@ -98,481 +102,565 @@ public entity Bag {
               PickupPointStreet, PickupPointPostCode, PickupPointCity, PickupPointCountry
       when !IsShopStaff where Owner != null && Owner != user;
   }
-}
 
-public entity BagLine {
-  [CreatedAt] DateTime? CreatedAt;
-  [ModifiedAt] DateTime? ModifiedAt;
-  [Required] Bag Bag;
-  [Required] Variant Variant;
-  int Quantity = 1;
-  /// What one cost when it went in — so a price that moved since can be pointed out rather than sprung at checkout.
-  decimal PriceWhenAdded;
-  /// A price the SHOP agreed for this line — a subscription's, per its interval. Never the customer's to write.
-  [ForeignKey(Line)] AgreedLinePrice[] Agreed;
-  /// For a gift card: its amount and who it is for (GiftCards.osy) — at most one.
-  [ForeignKey(Line)] GiftCardChoice[] Gift;
-  security {
-    // SECURITY-INVARIANT(a-guest-row-is-its-visits) — a line is its bag's: a guest's only to its own visit.
-    allow create, update, delete when IsAnonymous || IsAuthenticated
-      where Bag.Owner == null && Bag.VisitId == Visitor.Id
-         || Bag.Owner == user;
-    allow create, update, delete when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
-    allow create, update, delete when IsShopStaff;
-    allow read when IsAnonymous || IsAuthenticated
-      where Bag.Owner == null && Bag.VisitId == Visitor.Id
-         || Bag.Owner == user
-         || Bag == ResumeBag.Row;
-    allow read when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
-    allow read when IsShopStaff;
+  /// The age the goods in this bag need — the highest `MinimumAge` among them, 0 for none.
+  public int AgeNeeded() {
+    var lines = this.Lines.ToList();
+    return lines.Count == 0 ? 0 : lines.Max(l => l.Variant.Product.MinimumAge);
   }
-}
 
-/// The price the shop agreed for one bag line, in place of the catalogue's — written by staff or by a workflow acting for
-/// the shop (a subscription's renewal), never by the customer whose bag it is: the bag line is theirs, this row is not.
-// SECURITY-INVARIANT(agreed-price-is-the-shops): only the shop writes an agreed price. As a field on the customer-writable
-//   BagLine it would let a customer set their own price to 0. Guarded by order-integrity.test.osy
-//   a_customer_cannot_agree_their_own_price.
-public entity AgreedLinePrice {
-  [Required] BagLine Line;
-  decimal Price;
-  /// The currency `Price` is in (ISO 4217) — null: the shop's own. A subscription chosen in a currency the shop SELLS in
-  /// is agreed in it, and is placed only in a bag bought in it (`SoldCurrencyProblem`).
-  [MaxLength(3)] string? Currency;
-  /// What the line is, as the order and invoice say it — "Pro, rest of the period" — instead of the variant's label.
-  [MaxLength(160)] string? Label;
-  security {
-    allow read when IsAnonymous || IsAuthenticated
-      where Line.Bag.Owner == null && Line.Bag.VisitId == Visitor.Id
-         || Line.Bag.Owner == user;
-    allow read when IsShopStaff;
-    allow create, update, delete when IsShopStaff;
+  /// How old someone born on `born` is on `today`, in whole years.
+  internal static int AgeOn(DateOnly born, DateOnly today) {
+    var years = today.Year - born.Year;
+    return today < born.AddYears(years) ? years - 1 : years;
   }
-}
 
-/// What a bag line is called on the order: the shop's agreed label, else the variant's.
-public string LineLabel(BagLine line) {
-  var agreed = line.Agreed.FirstOrDefault();
-  if (agreed != null && agreed.Label != null) { return agreed.Label!; }
-  // A gift card of the buyer's own amount is called by it: "750 kr", "€50".
-  if (line.Variant.AnyAmount && line.Variant.Product.IsGiftCard) { return MoneyIn(LinePrice(line), BagCurrency(line.Bag), TheShop()); }
-  return VariantLabel(line.Variant);
-}
-
-/// The age the goods in `bag` need — the highest `MinimumAge` among them, 0 for none.
-public int AgeNeeded(Bag bag) {
-  var lines = bag.Lines.ToList();
-  return lines.Count == 0 ? 0 : lines.Max(l => l.Variant.Product.MinimumAge);
-}
-
-/// How old someone born on `born` is on `today`, in whole years.
-public int AgeOn(DateOnly born, DateOnly today) {
-  var years = today.Year - born.Year;
-  return today < born.AddYears(years) ? years - 1 : years;
-}
-
-/// The buyer gives their date of birth — asked only when the bag holds goods with an age.
-[AllowAnonymous]
-public void SetBirthDate(DateOnly bornOn) {
-  var bag = BagFor(true)!;
-  bag.BuyerBornOn = bornOn;
-  UnitOfWork.Commit();
-}
-
-/// What one of a bag line costs, in the currency the bag is bought in (`BagCurrency`): the price the shop agreed for it,
-/// else the catalogue's — in a sold currency, the variant's own price there or its price converted and rounded.
-public decimal LinePrice(BagLine line) {
-  var rate = SaleRate(line.Bag.Currency);
-  var agreed = line.Agreed.FirstOrDefault();
-  // An agreed price is in its own currency (a subscription's, agreed in the bag's). In the bag's currency it is the
-  // price; in another (the bag moved, or its rate went stale) it is shown converted — and never placed so
-  // (`SoldCurrencyProblem`): the shop agrees it again, in the bag's currency, when the bag moves (`BagCurrencyChanged`).
-  if (agreed != null) {
-    var agreedIn = agreed.Currency == null || agreed.Currency == "" ? TheShop().Currency : agreed.Currency!;
-    var bagIn = rate == null ? TheShop().Currency : rate.Currency;
-    if (agreedIn == bagIn) { return agreed.Price; }
-    var fromRate = agreedIn == TheShop().Currency ? null : ExchangeRate.FirstOrDefault(r => r.Currency == agreedIn);
-    var own = fromRate == null || fromRate.PerUnit <= 0 ? agreed.Price : agreed.Price / fromRate.PerUnit;
-    return rate == null ? Math.Round(own, 2, MidpointRounding.AwayFromZero) : NicePrice(own * rate.PerUnit, rate.Rounding);
+  /// A gift card amount chosen in the bag's currency, in the currency the bag is bought in NOW — itself, unless that
+  /// currency's rate went stale since (the bag is then priced in the shop's own, at the last rate it had).
+  internal decimal GiftAmountNow(decimal amount, ExchangeRate? rate) {
+    if (this.Currency == null || this.Currency == "" || rate != null) { return amount; }
+    var code = this.Currency!;
+    var last = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+    return last == null || last.PerUnit <= 0 ? amount : Math.Round(amount / last.PerUnit, 0, MidpointRounding.AwayFromZero);
   }
-  // A gift card whose buyer chose the amount costs that amount — and is worth exactly it (PriceBag holds it to the
-  // shop's bounds). It was chosen in the bag's currency. Every other card, whatever its choice row says, costs its
-  // variant's price.
-  if (line.Variant.AnyAmount && line.Variant.Product.IsGiftCard) {
-    var gift = line.Gift.FirstOrDefault();
-    if (gift != null) { return GiftAmountNow(line.Bag, gift.Amount, rate); }
-  }
-  // A wholesale account's bag is priced on its list (Wholesale.osy) — the OWNER's, whoever asks.
-  var trade = WholesaleOfBag(line.Bag);
-  if (trade != null) { return WholesalePrice(trade.PriceList, line.Variant, rate); }
-  return rate == null ? PriceOf(line.Variant) : SoldPrice(line.Variant, rate);
-}
 
-/// A gift card amount chosen in the bag's currency, in the currency the bag is bought in NOW — itself, unless that
-/// currency's rate went stale since (the bag is then priced in the shop's own, at the last rate it had).
-decimal GiftAmountNow(Bag bag, decimal amount, ExchangeRate? rate) {
-  if (bag.Currency == null || bag.Currency == "" || rate != null) { return amount; }
-  var code = bag.Currency!;
-  var last = ExchangeRate.FirstOrDefault(r => r.Currency == code);
-  return last == null || last.PerUnit <= 0 ? amount : Math.Round(amount / last.PerUnit, 0, MidpointRounding.AwayFromZero);
-}
-
-/// The bag this caller is filling: the account's when signed in (taking over the visit's, once), else the visit's —
-/// the visit being the caller's own (`Visitor.Id`), never one it names. Null when there is none yet and `create` is
-/// false.
-[AllowAnonymous]
-public Bag? BagFor(bool create) {
-  var me = MyShopAccount();
-  var visitId = Visitor.Id;
-  // ⚑ ONE BAG, HOWEVER MANY REQUESTS ASK AT ONCE. A page mounts several checkout parts together and each asks for the
-  //   bag; two that both found none each made one. So the oldest is THE bag, and any other the same asking finds joins
-  //   it — the bag converges however the requests interleaved.
-  var visitBags = Bag.Include(b => b.Lines).Where(b => b.VisitId == visitId && b.Owner == null).OrderBy(b => b.CreatedAt).ToList();
-  var visitBag = visitBags.FirstOrDefault();
-  foreach (var extra in visitBags.Skip(1)) { JoinBag(extra, visitBag!); }
-  if (me == null) {
-    if (visitBag == null && create) { visitBag = new Bag { VisitId = visitId, Currency = VisitSaleCurrency(visitId) }; }
-    return visitBag;
-  }
-  // An exchange's replacement is placed from a bag of the customer's own that the shop fills and places at once
-  // (Returns.osy) — it is never the bag they shop in.
-  var mines = Bag.Include(b => b.Lines).Where(b => b.Owner == me && (b.VisitId == null || !b.VisitId.StartsWith("exchange-")))
-    .OrderBy(b => b.CreatedAt).ToList();
-  var mine = mines.FirstOrDefault();
-  foreach (var extra in mines.Skip(1)) { JoinBag(extra, mine!); }
-  if (mine == null && visitBag == null && !create) { return null; }
-  if (mine == null && visitBag != null) {
-    // Signed in with no bag of their own yet: the visit's bag BECOMES theirs — claimed where it is, not copied, so
-    // requests arriving together all claim the one row rather than each making an account bag of their own. An age
-    // verified for it was verified on this visit before anybody was signed in (AgeChecks.osy): it does not carry over.
-    ForgetAgeChecks(visitBag!);
-    visitBag!.Owner = me;
-    UnitOfWork.Commit();
-    return visitBag;
-  }
-  if (mine == null) { mine = new Bag { Owner = me, VisitId = visitId, Currency = VisitSaleCurrency(visitId) }; }
-  // Signed in with things already in the visit's bag: they join the account's, never more than there are — in the
-  // currency this visit chose, since that is what its prices were just shown in.
-  if (visitBag != null) {
-    SwitchBagCurrency(mine!, visitBag!.Currency);
-    JoinBag(visitBag!, mine!);
-  }
-  mine!.VisitId = visitId;
-  UnitOfWork.Commit();
-  return mine;
-}
-
-/// What `from` holds joins `into` — never more of a thing than there is — and `from` is gone.
-void JoinBag(Bag from, Bag into) {
-  foreach (var l in from.Lines) {
-    // A gift card line is one gift, to one person: it moves across whole, with who it is for.
-    var gift = l.Gift.FirstOrDefault();
-    if (gift != null) {
-      var moved = new BagLine { Bag = into, Variant = l.Variant, Quantity = l.Quantity, PriceWhenAdded = l.PriceWhenAdded };
-      new GiftCardChoice { Line = moved, Amount = gift.Amount, FromName = gift.FromName, ToName = gift.ToName, ToEmail = gift.ToEmail,
-                           Message = gift.Message, SendOn = gift.SendOn };
-      l.Delete();
-      continue;
-    }
-    var same = into.Lines.FirstOrDefault(x => x.Variant == l.Variant);
-    if (same == null) {
-      new BagLine { Bag = into, Variant = l.Variant, Quantity = l.Quantity, PriceWhenAdded = l.PriceWhenAdded };
-    } else {
-      same.Quantity = Math.Min(same.Quantity + l.Quantity, Math.Max(Buyable(l.Variant), same.Quantity));
-    }
-    l.Delete();
-  }
-  // The lines go in their own commit, before the bag: a line's rule asks whose BAG it is in, and a bag deleted in
-  // the same commit is no longer there to answer.
-  UnitOfWork.Commit();
-  // An age verified for one bag was verified for THAT bag (AgeChecks.osy) — it does not follow the lines.
-  ForgetAgeChecks(from);
-  from.Delete();
-  UnitOfWork.Commit();
-}
-
-/// Puts `quantity` of a variant in the caller's bag, or adds to what is there. Answers "" when it went in, or the
-/// sentence to show when it did not — sold out, not that many left, not on sale.
-[AllowAnonymous]
-public string AddToBag(Variant variant, int quantity) {
-  if (quantity < 1) { return "Choose how many."; }
-  if (variant.Product.Status != ProductStatus.Listed) { return "That is no longer for sale."; }
-  // A gift card is bought for somebody — `AddGiftCardToBag`, with who it is for.
-  if (variant.Product.IsGiftCard) { return "Choose who the gift card is for."; }
-  // What one order can have: what the fullest location that sells holds (Locations.osy) — for a shop with one place,
-  // its stock.
-  var have = Buyable(variant);
-  if (!variant.Unlimited && have == 0) { return "Sold out."; }
-  var bag = BagFor(true);
-  var line = bag.Lines.FirstOrDefault(l => l.Variant == variant);
-  var wanted = (line == null ? 0 : line.Quantity) + quantity;
-  if (!variant.Unlimited && wanted > have) {
-    return have == 1 ? "There is only one." : $"There are only {have}.";
-  }
-  if (line == null) {
-    var added = new BagLine { Bag = bag, Variant = variant, Quantity = quantity };
-    added.PriceWhenAdded = LinePrice(added);
-  }
-  else { line.Quantity = wanted; }
-  ArmBagReminder(bag);
-  UnitOfWork.Commit();
-  return "";
-}
-
-/// Changes how many of a line the bag holds; zero takes it out.
-[AllowAnonymous]
-public string SetQuantity(BagLine line, int quantity) {
-  if (quantity <= 0) { RemoveFromBag(line); return ""; }
-  var have = Buyable(line.Variant);
-  if (!line.Variant.Unlimited && quantity > have) { return have == 0 ? "Sold out." : $"There are only {have}."; }
-  line.Quantity = quantity;
-  ArmBagReminder(line.Bag);
-  UnitOfWork.Commit();
-  return "";
-}
-
-[AllowAnonymous]
-public void RemoveFromBag(BagLine line) {
-  var bag = line.Bag;
-  line.Delete();
-  UnitOfWork.Commit();
-  EndBagLinksIfEmpty(bag);
-}
-
-/// What has changed about a line since it went in the bag, as the customer reads it — or "" when nothing has.
-[AllowAnonymous]
-public string LineProblem(BagLine line) {
-  var v = line.Variant;
-  if (v.Product.Status != ProductStatus.Listed) { return "No longer for sale."; }
-  var have = v.Unlimited ? 0 : Buyable(v);
-  if (!v.Unlimited && have == 0) { return "Sold out since you added it."; }
-  if (!v.Unlimited && line.Quantity > have) { return have == 1 ? "Only one is left." : $"Only {have} are left."; }
-  var now = LinePrice(line);
-  if (now != line.PriceWhenAdded && line.PriceWhenAdded > 0) {
-    var shop = TheShop();
-    var nowIn = BagCurrency(line.Bag);
-    // The price when added is in the currency the bag was in then — its own, even when its rate has since gone stale.
-    var wasIn = line.Bag.Currency ?? shop.Currency;
-    if (nowIn != wasIn) {
-      return $"Now {MoneyIn(now, nowIn, shop)} — the rate for {wasIn} is out of date, so the shop prices it in {nowIn} until it is fresh.";
-    }
-    return now < line.PriceWhenAdded
-      ? $"Now {MoneyIn(now, nowIn, shop)} — down from {MoneyIn(line.PriceWhenAdded, wasIn, shop)}."
-      : $"Now {MoneyIn(now, nowIn, shop)} — it was {MoneyIn(line.PriceWhenAdded, wasIn, shop)} when you added it.";
-  }
-  return "";
-}
-
-/// Whether anything in the bag needs the customer's attention before it can be bought.
-[AllowAnonymous]
-public bool BagNeedsFixing() {
-  var bag = BagFor(false);
-  return bag != null && bag.Lines.ToList().Any(l => LineProblem(l) != "");
-}
-
-/// Makes the bag true: what sold out or left sale leaves it, what ran short drops to what is left, and a moved price
-/// is accepted. Answers what it changed — "Loafer (38) has sold out; only one Chelsea (38) is left" — or "".
-[AllowAnonymous]
-public string FixBag() {
-  var bag = BagFor(false);
-  if (bag == null) { return ""; }
-  var changes = new List<string>();
-  foreach (var l in bag.Lines.ToList()) {
-    var v = l.Variant;
-    var what = VariantLabel(v) == "" ? v.Product.Name : $"{v.Product.Name} ({VariantLabel(v)})";
-    var have = v.Unlimited ? 0 : Buyable(v);
-    if (v.Product.Status != ProductStatus.Listed || (!v.Unlimited && have == 0)) {
-      changes.Add($"{what} has sold out");
-      l.Delete();
-    } else {
-      if (!v.Unlimited && l.Quantity > have) {
-        changes.Add(have == 1 ? $"only one {what} is left" : $"only {have} of {what} are left");
-        l.Quantity = have;
+  /// What this bag holds joins `into` — never more of a thing than there is — and this bag is gone.
+  public void MergeInto(Bag into) {
+    foreach (var l in this.Lines) {
+      // A gift card line is one gift, to one person: it moves across whole, with who it is for.
+      var gift = l.Gift.FirstOrDefault();
+      if (gift != null) {
+        var moved = new BagLine { Bag = into, Variant = l.Variant, Quantity = l.Quantity, PriceWhenAdded = l.PriceWhenAdded };
+        new GiftCardChoice { Line = moved, Amount = gift.Amount, FromName = gift.FromName, ToName = gift.ToName, ToEmail = gift.ToEmail,
+                             Message = gift.Message, SendOn = gift.SendOn };
+        l.Delete();
+        continue;
       }
-      var now = LinePrice(l);
-      if (l.PriceWhenAdded > 0 && now != l.PriceWhenAdded) { changes.Add($"{what} is now {MoneyIn(now, BagCurrency(bag), TheShop())}"); }
-      l.PriceWhenAdded = now;
+      var same = into.Lines.FirstOrDefault(x => x.Variant == l.Variant);
+      if (same == null) {
+        new BagLine { Bag = into, Variant = l.Variant, Quantity = l.Quantity, PriceWhenAdded = l.PriceWhenAdded };
+      } else {
+        same.Quantity = Math.Min(same.Quantity + l.Quantity, Math.Max(l.Variant.Buyable(), same.Quantity));
+      }
+      l.Delete();
     }
+    // The lines go in their own commit, before the bag: a line's rule asks whose BAG it is in, and a bag deleted in
+    // the same commit is no longer there to answer.
+    UnitOfWork.Commit();
+    // An age verified for one bag was verified for THAT bag (AgeChecks.osy) — it does not follow the lines.
+    AgeCheck.Forget(this);
+    this.Delete();
+    UnitOfWork.Commit();
   }
-  UnitOfWork.Commit();
-  EndBagLinksIfEmpty(bag);
-  return string.Join("; ", changes);
-}
 
-// ── a bag opened from a link ──────────────────────────────────────────────────────────────────────────────────────
+  /// Takes back every link to this bag — it was ordered or emptied, so there is nothing left to open. Only a bag that was
+  /// reminded about ever had one.
+  internal void EndLinks() {
+    if (this.RemindedAt != null) { ResumeBag.RevokeAll(this); }
+  }
 
-/// A link that opens one signed-in customer's bag on any device — what the reminder about a bag left behind carries
-/// (mail/Lists.osy). It reads the bag's lines, never whose bag it is (see the rules on `Bag`), and it is taken back
-/// once the bag is ordered or emptied (`EndBagLinks`).
-public grant ResumeBag for Bag { Expires = TimeSpan.FromDays(7); }
+  internal void EndLinksIfEmpty() {
+    if (this.RemindedAt != null && this.Lines.Count() == 0) { ResumeBag.RevokeAll(this); }
+  }
 
-/// One thing in a bag opened from a link, as it stands NOW — the shop's price today, and whether it can still be had.
-public class ResumeBagLine {
-  public Guid Product;
-  public Guid Variant;
-  public string Name = "";
-  /// "250 g" — the variant's label, "" when the product has only one.
-  public string Size = "";
-  public int Quantity = 1;
-  /// Today's price for one, and for all of them.
-  public decimal Price = 0;
-  public decimal Amount = 0;
-  /// "" when it can come along as it is; otherwise what has changed ("Sold out", "Only 2 left").
-  public string Problem = "";
-}
+  /// What the goods in the bag cost — everything but gift cards, which are no goods: what a discount and a free delivery
+  /// are measured against.
+  internal decimal GoodsSubtotal() {
+    return this.Lines.ToList().Where(l => !l.Variant.Product.IsGiftCard).Sum(l => l.UnitPrice() * l.Quantity);
+  }
 
-/// What a bag link's page shows.
-public class ResumeBagView {
-  public List<ResumeBagLine> Lines = [];
-  /// The visitor is signed in as the bag's owner — the bag is theirs already, on this device too.
-  public bool Yours = false;
-  /// Where the store keeps its bag — where the page goes once the bag is here.
-  public string BagPath = "/bag";
-  /// What what can come along costs today.
-  public decimal Total = 0;
-}
+  /// What the bag's contents cost, before delivery.
+  public decimal Subtotal() {
+    return this.Lines.ToList().Sum(l => l.UnitPrice() * l.Quantity);
+  }
 
-/// The bag a link opens, as its page shows it: what is in it at today's prices, and what can no longer be had.
-[AllowAnonymous]
-public ResumeBagView BagToResume(ResumeBag link) {
-  var bag = link.Row;
-  var view = new ResumeBagView { BagPath = App.Setting<ShopSetup>().BagPath };
-  var me = Session.CurrentUser;
-  view.Yours = me != null && bag.Owner != null && bag.Owner!.Id == me!.Id;
-  foreach (var l in bag.Lines) {
-    var v = l.Variant;
-    var line = new ResumeBagLine { Product = v.Product.Id, Variant = v.Id, Name = v.Product.Name, Size = VariantLabel(v),
-                                   Quantity = l.Quantity, Price = PriceOf(v) };
-    // How many can come along is decided WITH the problem, never read back from its words — they are the reader's
-    // language, so "Only 2 left" may be "Bara 2 kvar".
-    var coming = l.Quantity;
-    if (v.Product.Status != ProductStatus.Listed) { line.Problem = "No longer for sale"; coming = 0; }
-    else if (!v.Unlimited) {
-      var buyable = Buyable(v);
-      if (buyable == 0) { line.Problem = "Sold out"; coming = 0; }
-      else if (l.Quantity > buyable) { line.Problem = buyable == 1 ? "Only one left" : $"Only {buyable} left"; coming = buyable; }
+  /// A bag priced per VAT rate — delivery and discount shared over the rates in proportion to the goods, to the cent.
+  /// The ONE computation behind the checkout's quote and the order's VAT, so the two cannot disagree.
+  public List<RateShare> RateShares(decimal delivery, decimal discount, ShopSettings shop, string country) {
+    List<RateShare> shares = [];
+    // A gift card is a voucher, not goods: no VAT, and no share of delivery or of a discount.
+    foreach (var l in this.Lines.Where(x => !x.Variant.Product.IsGiftCard)) {
+      var r = l.Variant.Product.VatRateFor(shop, country);
+      var share = shares.FirstOrDefault(x => x.Percent == r);
+      if (share == null) { share = new RateShare { Percent = r }; shares.Add(share); }
+      share.Goods = share.Goods + l.UnitPrice() * l.Quantity;
     }
-    line.Amount = line.Price * coming;
-    view.Total = view.Total + line.Amount;
-    view.Lines.Add(line);
-  }
-  return view;
-}
-
-/// Brings the bag a link opens into THIS device's bag (the caller's own visit) — each thing through `AddToBag`, so it is priced,
-/// stock-checked and put on sale exactly as though the visitor had added it here; the old bag's prices count for
-/// nothing. Pressed twice, nothing doubles: a thing already in the bag is topped up to what the link's bag held, never
-/// added again. Signed in as the bag's owner there is nothing to bring. Answers "" or what could not come along.
-[AllowAnonymous]
-public string BringBagHere(ResumeBag link) {
-  var from = link.Row;
-  var me = Session.CurrentUser;
-  if (me != null && from.Owner != null && from.Owner!.Id == me!.Id) { return ""; }
-  List<string> missed = [];
-  foreach (var l in from.Lines.ToList()) {
-    var v = l.Variant;
-    var name = VariantName(v);
-    // What is in this device's bag already — asked again each time, as each `AddToBag` commits.
-    var here = BagFor(false);
-    var have = here == null ? 0 : here.Lines.Where(x => x.Variant == v).Sum(x => x.Quantity);
-    var wanted = v.Unlimited ? l.Quantity : Math.Min(l.Quantity, Buyable(v));
-    if (wanted > have) {
-      var problem = AddToBag(v, wanted - have);
-      if (problem != "") { missed.Add($"{name}: {problem.TrimEnd('.').ToLower()}"); continue; }
+    var goods = shares.Select(x => x.Goods).ToList();
+    var deliveryShares = Share(delivery, goods);
+    var discountShares = Share(discount, goods);
+    for (var i = 0; i < shares.Count; i = i + 1) {
+      var s = shares[i];
+      s.Delivery = deliveryShares[i];
+      s.Discount = discountShares[i];
+      s.Gross = s.Goods + s.Delivery - s.Discount;
+      s.Vat = s.Percent <= 0 ? 0m : Math.Round(s.Gross * s.Percent / (100 + s.Percent), 2, MidpointRounding.AwayFromZero);
     }
-    if (wanted < l.Quantity) { missed.Add(wanted == 0 ? $"{name}: sold out" : $"{name}: only {wanted} left"); }
+    return shares;
   }
-  return missed.Count == 0 ? "" : $"Not everything could come along. {string.Join("; ", missed)}.";
-}
 
-/// Takes back every link to `bag` — it was ordered or emptied, so there is nothing left to open. Only a bag that was
-/// reminded about ever had one.
-void EndBagLinks(Bag bag) {
-  if (bag.RemindedAt != null) { ResumeBag.RevokeAll(bag); }
-}
-
-void EndBagLinksIfEmpty(Bag bag) {
-  if (bag.RemindedAt != null && bag.Lines.Count() == 0) { ResumeBag.RevokeAll(bag); }
-}
-
-/// What the goods in the bag cost — everything but gift cards, which are no goods: what a discount and a free delivery
-/// are measured against.
-public decimal BagGoodsSubtotal(Bag bag) {
-  return bag.Lines.ToList().Where(l => !l.Variant.Product.IsGiftCard).Sum(l => LinePrice(l) * l.Quantity);
-}
-
-/// What the bag's contents cost, before delivery.
-public decimal BagSubtotal(Bag bag) {
-  return bag.Lines.ToList().Sum(l => LinePrice(l) * l.Quantity);
-}
-
-/// How many things are in the bag — what the bag icon's badge says.
-[AllowAnonymous]
-public int BagCount() {
-  var bag = BagFor(false);
-  return bag == null ? 0 : bag.Lines.Sum(l => l.Quantity);
-}
-
-/// A variant is back: asks to be mailed when it is. Answers the sentence to show.
-[AllowAnonymous]
-public string NotifyMe(Variant variant, string email) {
-  var address = email.Trim().ToLower();
-  if (!address.Contains("@")) { return "We need an email address to tell you."; }
-  if (variant.Stock > 0) { return "It is in stock now."; }
-  // No check for an alert already waiting: a visitor may not read the alerts, and the mail goes once per address.
-  new StockAlert { Variant = variant, Email = address };
-  UnitOfWork.Commit();
-  return "We will mail you when it is back.";
-}
-
-/// A whole product is gone: waits for ANY of its sizes to come back, one alert per sold-out size. Answers the sentence
-/// to show.
-[AllowAnonymous]
-public string NotifyWhenBack(Product product, string email) {
-  var address = email.Trim().ToLower();
-  if (!address.Contains("@")) { return "We need an email address to tell you."; }
-  var gone = product.Variants.ToList().Where(v => v.Stock == 0).ToList();
-  if (gone.Count == 0) { return "It is in stock now."; }
-  foreach (var v in gone) { new StockAlert { Variant = v, Email = address }; }
-  UnitOfWork.Commit();
-  return "We will mail you when it is back.";
-}
-
-/// Somebody waiting for a variant to come back.
-public entity StockAlert {
-  [Required] Variant Variant;
-  [Required, MaxLength(255)] string Email;
-  DateTime? SentAt;
-  security {
-    allow create when IsAnonymous || IsAuthenticated;
-    allow read when IsAuthenticated where Email == user.Email;
-    allow read when IsShopStaff;
-    allow update, delete when IsShopStaff;
-  }
-}
-
-/// A variant as a customer reads it — "Loafer (39)", or the product's own name when it has only one variant.
-public string VariantName(Variant variant) {
-  return VariantLabel(variant) == "" ? variant.Product.Name : $"{variant.Product.Name} ({VariantLabel(variant)})";
-}
-
-/// Mails everybody waiting for a variant that is back in stock, once per address. Runs as whoever raised the stock —
-/// staff restocking, or an order's workflow giving goods back.
-void SendStockAlerts(Variant variant) {
-  if (variant.Stock <= 0) { return; }
-  var waiting = StockAlert.Where(a => a.Variant == variant && a.SentAt == null).ToList();
-  if (waiting.Count == 0) { return; }
-  // One mail per LANGUAGE — it says the same thing to each of them, in the language of their account when they have one.
-  var mails = new Dictionary<string, RenderedEmail>();
-  var mailed = new List<string>();
-  foreach (var a in waiting) {
-    if (!mailed.Contains(a.Email)) {
-      var language = ShopLanguageOf(a.Email);
-      var key = language ?? "";
-      if (!mails.ContainsKey(key)) { mails[key] = App.Setting<ShopSetup>().Mails.BackInStock(variant, language); }
-      Mail(a.Email, mails[key]);
-      mailed.Add(a.Email);
+  /// The VAT an order OWES, per rate: its goods' shares (`Bag.RateShares`), less what single-purpose gift cards pay of them
+  /// (`singlePurposePaid`, shared over the rates as the goods are) — their VAT was due when those cards were sold, and is
+  /// not due twice (VAT Directive art. 30b(1)) — plus the single-purpose cards SOLD in it, at the rate they are sold at.
+  /// The one computation behind the checkout's VAT and the order's VAT rows.
+  internal List<RateShare> VatDue(decimal delivery, decimal discount, ShopSettings shop, string country, decimal singlePurposePaid) {
+    var shares = this.RateShares(delivery, discount, shop, country);
+    var paid = Share(singlePurposePaid, shares.Select(x => x.Gross).ToList());
+    for (var i = 0; i < shares.Count; i = i + 1) {
+      shares[i].Voucher = paid[i];
+      shares[i].Gross = shares[i].Gross - paid[i];
     }
-    a.SentAt = DateTime.UtcNow;
+    var cardRate = GiftCard.VatPercentIn(shop);
+    var cards = this.Lines.ToList().Where(l => l.Variant.Product.IsGiftCard).Sum(l => l.UnitPrice() * l.Quantity);
+    if (cardRate > 0 && cards > 0) {
+      var at = shares.FirstOrDefault(x => x.Percent == cardRate);
+      if (at == null) { at = new RateShare { Percent = cardRate }; shares.Add(at); }
+      at.Cards = cards;
+      at.Gross = at.Gross + cards;
+    }
+    foreach (var s in shares) { s.Vat = ReturnRequest.VatIn(s.Gross, s.Percent); }
+    return shares.Where(x => x.Gross != 0 || x.Goods != 0).ToList();
+  }
+
+  /// `amount` shared over `weights` in proportion, to the cent, the parts adding up to it exactly — the largest part
+  /// takes the rounding.
+  internal static List<decimal> Share(decimal amount, List<decimal> weights) {
+    List<decimal> parts = [];
+    var total = weights.Sum();
+    if (total == 0) {
+      foreach (var w in weights) { parts.Add(0m); }
+      if (parts.Count > 0) { parts[0] = amount; }
+      return parts;
+    }
+    foreach (var w in weights) { parts.Add(Math.Round(amount * w / total, 2, MidpointRounding.AwayFromZero)); }
+    var biggest = 0;
+    for (var i = 1; i < weights.Count; i = i + 1) { if (weights[i] > weights[biggest]) { biggest = i; } }
+    parts[biggest] = parts[biggest] + (amount - parts.Sum());
+    return parts;
+  }
+
+  /// Why this bag cannot be placed in the currency it is bought in — "" when it can. An agreed price (a subscription's) is
+  /// agreed in ONE currency and renewed in it, so it is placed only in a bag bought in that currency. The shop agrees it
+  /// again when the bag moves to another (`IShopAddOn.BagCurrencyChanged`); what is left is a price agreed in a currency
+  /// whose rate has since gone stale, or one no add-on re-agrees.
+  public string SoldCurrencyProblem() {
+    var own = ShopSettings.TheShop().Currency;
+    var bagIn = ExchangeRate.BagCurrency(this);
+    foreach (var l in this.Lines.ToList()) {
+      var agreed = l.Agreed.FirstOrDefault();
+      if (agreed == null) { continue; }
+      var agreedIn = agreed.Currency == null || agreed.Currency == "" ? own : agreed.Currency!;
+      if (agreedIn != bagIn) {
+        return $"{agreed.Label ?? l.Variant.Product.Name} was agreed in {agreedIn}, and your bag is in {bagIn} now — choose it again to have it in {bagIn}.";
+      }
+    }
+    return "";
+  }
+
+  /// An order the SHOP places for an account — a subscription's renewal. The bag is the shop's to fill (its lines may carry
+  /// agreed prices, which only the shop writes); delivery and payment are chosen by key and priced HERE, as the checkout
+  /// prices them — never taken from the caller. `deliveryId` "" is an order with nothing to ship, taxed in the buyer's
+  /// country. `credits` come off the goods after the add-ons, never below nothing — see the order's adjustments for
+  /// what was taken.
+  [Authorize(IsShopStaff)]
+  public Receipt PlaceForAccount(ShopAccount customer, string paymentKey, string deliveryId, List<Adjustment> credits) {
+    if (SitePreviewing()) { throw new Exception("You are previewing the site — orders are off until you go back to the live site."); }
+    var shop = ShopSettings.TheShop();
+    if (this.Lines.Count() == 0) { throw new Exception("There is nothing to order."); }
+    var country = customer.Country ?? shop.HomeCountry;
+    var digital = deliveryId == "";
+    var way = digital ? new DeliveryChoice { Id = "digital", Label = "Nothing to ship", Price = 0m, NeedsAddress = false }
+                      : StockLocation.DeliveryChoicesFor(this, country).FirstOrDefault(d => d.Id == deliveryId);
+    if (way == null) { throw new Exception($"The shop does not deliver by '{deliveryId}' to {country}."); }
+    var pay = ProviderChoice.PaymentChoicesIn(!way.NeedsAddress && !digital, ExchangeRate.BagCurrency(this), digital || way.NeedsAddress ? StockLocation.CountryCode(country) : "", customer)
+      .FirstOrDefault(c => c.Key == paymentKey);
+    if (pay == null) { throw new Exception($"The shop does not take '{paymentKey}' for this order."); }
+    var placement = new Placement {
+      Name = ShopAccount.NameOf(customer), Email = customer.Email, Phone = customer.ContactPhone ?? "",
+      Street = customer.Street ?? "", PostCode = customer.PostCode ?? "", City = customer.City ?? "", Country = country,
+      Way = way, Pay = pay,
+      Fulfilment = digital ? Fulfilment.Digital : way.NeedsAddress ? Fulfilment.Deliver : Fulfilment.Collect,
+      VatCountry = digital || way.NeedsAddress ? StockLocation.CountryCode(country) : "",
+      Credits = credits,
+      StartPayment = false,
+      ByShop = true,
+    };
+    return this.Place(placement, customer);
+  }
+
+  /// The country a bag is priced for: where it goes — none for a collection, which is sold at the shop.
+  internal static string PricingCountry(Placement p) {
+    return p.Way.NeedsAddress || p.Fulfilment == Fulfilment.Digital ? p.Country : "";
+  }
+
+  /// What an order placed from this bag for `account` (null: a guest) costs, the way `p` says it is delivered — priced from
+  /// the bag and the shop's own settings, never from a page. Throws the sentence the customer reads when it may not be
+  /// ordered as it is (an add-on refuses it, or the goods need an age the buyer has not proved).
+  public PricedOrder PriceFor(Placement p, ShopAccount? account) {
+    var shop = ShopSettings.TheShop();
+    var way = p.Way;
+    // In a SOLD currency everything below — lines, delivery, what comes off, VAT — is in it (LinePrice, DeliveryChoices).
+    var sale = ExchangeRate.SaleRate(this.Currency);
+    var currency = sale == null ? shop.Currency : sale.Currency;
+    // An agreed price (a subscription's) is placed only in the currency it was agreed in.
+    var currencyProblem = this.SoldCurrencyProblem();
+    if (currencyProblem != "") { throw new Exception(currencyProblem); }
+    var subtotal = this.Subtotal();
+    // Bought on a price list (Wholesale.osy): its minimums hold, and the invoice is made out to the company.
+    var trade = WholesaleAccount.OfBag(this);
+    var tradeProblem = PriceListPrice.WholesaleProblem(this);
+    if (tradeProblem != "") { throw new Exception(tradeProblem); }
+    // A gift card whose buyer chose its amount: within the shop's bounds (in a sold currency, those bounds converted),
+    // or not at all.
+    foreach (var l in this.Lines.Where(x => x.Variant.Product.IsGiftCard && x.Variant.AnyAmount)) {
+      var amount = l.UnitPrice();
+      var min = ExchangeRate.Converted(shop.GiftCardMin, sale);
+      var max = ExchangeRate.Converted(shop.GiftCardMax, sale);
+      if (amount < min || amount > max) {
+        throw new Exception($"A gift card is from {ShopSettings.MoneyIn(min, currency, shop)} to {ShopSettings.MoneyIn(max, currency, shop)} — change the amount.");
+      }
+    }
+    var cardsSold = this.Lines.Where(x => x.Variant.Product.IsGiftCard).ToList().Sum(x => x.UnitPrice() * x.Quantity);
+    // What the add-ons take off. A free delivery is already in `way.Price` (DeliveryChoices asked the same add-ons).
+    var basket = StockLocation.BasketOf(this, PricingCountry(p));
+    basket.Email = p.Email.Trim();
+    foreach (var addOn in ShopExtensions.Installed()) {
+      var refused = addOn.Refuses(basket);
+      if (refused != "") { throw new Exception(refused); }
+    }
+    var adjustments = StockLocation.AdjustmentsFor(basket);
+    var left = basket.Subtotal - adjustments.Sum(a => a.Amount);
+    foreach (var c in p.Credits) {
+      var amount = Math.Min(Math.Max(c.Amount, 0m), left);
+      left = left - amount;
+      if (amount > 0) { adjustments.Add(new Adjustment { Source = c.Source, Label = c.Label, Amount = amount, Reference = c.Reference }); }
+    }
+    var discount = adjustments.Sum(a => a.Amount);
+    // Goods with an age: the buyer's date of birth — the one given for this bag, or for an account, the one its earlier
+    // order proved (a renewal has nobody there to ask).
+    var ageNeeded = this.AgeNeeded();
+    DateOnly? bornOn = this.BuyerBornOn;
+    // …or PROVED by an identity provider for this bag (AgeChecks.osy) — which wins over a typed date, and keeps none.
+    string? verifiedBy = null;
+    DateTime? verifiedAt = null;
+    if (ageNeeded > 0) {
+      var check = AgeCheck.Verified(this, ageNeeded);
+      var verifier = App.Setting<ShopSetup>().AgeVerifier;
+      if (check != null) {
+        verifiedBy = verifier != null && verifier.Key == check.Provider ? verifier.Label : check.Provider;
+        verifiedAt = check.VerifiedAt;
+        bornOn = null;
+      }
+    }
+    if (ageNeeded > 0 && verifiedBy == null && bornOn == null && account != null) {
+      // A renewal has nobody there to ask: what the account's earlier order proved stands — verified, or the date given.
+      var earlier = Order.Where(o => o.Account == account && o.AgeChecked >= ageNeeded && o.AgeVerifiedBy != null)
+                         .OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+      if (earlier != null) { verifiedBy = earlier.AgeVerifiedBy; verifiedAt = earlier.AgeVerifiedAt; }
+      else {
+        var proved = OrderContact.Where(c => c.Order.Account == account && c.BornOn != null).OrderByDescending(c => c.Order.PlacedAt).FirstOrDefault();
+        if (proved != null) { bornOn = proved.BornOn; }
+      }
+    }
+    if (ageNeeded > 0 && verifiedBy == null) {
+      var offered = AgeCheck.VerifiedWith();
+      // At a counter the clerk sees the ID: the date of birth they checked is the proof there.
+      if (offered != "" && App.Setting<ShopSetup>().AgeMustBeVerified && !p.AtCounter) {
+        throw new Exception($"Something in your bag is sold only to people {ageNeeded} or older. Verify your age with {offered}.");
+      }
+      if (bornOn == null) { throw new Exception($"Something in your bag is sold only to people {ageNeeded} or older. Tell us your date of birth."); }
+      if (AgeOn(bornOn!.Value, DateOnly.FromDateTime(DateTime.UtcNow)) < ageNeeded) {
+        throw new Exception($"Something in your bag is sold only to people {ageNeeded} or older.");
+      }
+    }
+    var vatCountry = p.VatCountry;
+    var reverse = ShopSettings.ReverseChargeApplies(this, shop, vatCountry);
+    var exported = !reverse && shop.Exported(vatCountry);
+    var net = reverse || exported ? ShopSettings.ReverseChargePricing(this, way.Price, discount, shop) : null;
+    var priced = new PricedOrder {
+      Currency = currency, Rate = sale == null ? 1m : sale.PerUnit,
+      RateDate = sale == null ? null : sale.RateDate, RateSource = sale == null ? null : sale.Source,
+      Subtotal = net == null ? subtotal : net.Goods, Discount = net == null ? discount : net.Discount,
+      Delivery = net == null ? way.Price : net.Delivery, Total = net == null ? subtotal - discount + way.Price : net.Total,
+      ReverseCharge = reverse, Exported = exported,
+      BuyerVatNumber = reverse ? this.BuyerVatNumber : trade != null ? trade.VatNumber : null,
+      BuyerCompany = reverse ? this.BuyerCompany : trade != null ? trade.Company : null,
+      AgeChecked = ageNeeded, BornOn = ageNeeded > 0 && verifiedBy == null ? bornOn : null,
+      AgeVerifiedBy = ageNeeded > 0 ? verifiedBy : null, AgeVerifiedAt = ageNeeded > 0 ? verifiedAt : null,
+      HoldDays = p.HoldDays > 0 ? p.HoldDays : shop.HoldDays,
+      Adjustments = adjustments,
+      GiftCardsSold = cardsSold,
+    };
+    // The gift cards on the bag pay first, as much as they hold — and what single-purpose ones pay carries no second VAT.
+    // An order the shop places carries no cards.
+    if (!p.ByShop) {
+      var uses = BagGiftCard.Uses(this, priced.Total - cardsSold);
+      priced.GiftCardUsed = uses.Sum(u => u.Amount);
+      priced.SinglePurposeUsed = GiftCard.SinglePurposePaid(uses);
+      priced.VoucherVat = GiftCard.VoucherVatOf(uses);
+    }
+    // Cards sold as single-purpose vouchers carry the standard rate — not in a sale without the shop's VAT (reverse
+    // charge, an export), where a card's place of supply is not the shop's, so it is a multi-purpose one.
+    var cardRate = net != null ? 0m : GiftCard.VatPercentIn(shop);
+    priced.GiftCardsSinglePurpose = cardRate > 0 && cardsSold > 0;
+    priced.GiftCardsSoldVat = cardRate > 0 ? this.Lines.ToList().Where(x => x.Variant.Product.IsGiftCard).Sum(x => ReturnRequest.VatIn(x.UnitPrice() * x.Quantity, cardRate)) : 0m;
+    var shares = this.VatDue(way.Price, discount, shop, vatCountry, priced.SinglePurposeUsed);
+    foreach (var l in this.Lines) {
+      var label = l.Label();
+      var rate = net != null ? 0m : l.Variant.Product.IsGiftCard ? cardRate : l.Variant.Product.VatRateFor(shop, vatCountry);
+      // Reverse charge or an export: the unit price without the shop's VAT, and no VAT on the line.
+      var price = net != null ? ShopSettings.NetOf(l.UnitPrice(), ShopCheckout.VatRate(l.Variant.Product, shop)) : l.UnitPrice();
+      priced.Lines.Add(new PricedLine { Variant = l.Variant, Quantity = l.Quantity, Price = price, VatPercent = rate,
+                                        ProductName = l.Variant.Product.Name, Label = label, From = l });
+      priced.PaymentLines.Add(new PaymentLine { Name = label == "" ? l.Variant.Product.Name : $"{l.Variant.Product.Name} — {label}",
+                                                Quantity = l.Quantity, UnitPrice = ShopPayments.MinorUnits(price), TaxRate = (long)Math.Round(rate * 100m) });
+    }
+    var many = shares.Count > 1;
+    var offLabel = string.Join(", ", adjustments.Where(a => a.Amount > 0).Select(a => a.Label));
+    if (net != null) {
+      // One line of the order's VAT: none — the buyer's country accounts for it (reverse charge), or the goods left.
+      priced.VatRates.Add(new PricedVat { Percent = 0m, Gross = priced.Total - cardsSold - priced.SinglePurposeUsed, Vat = 0m,
+                                          Country = reverse ? ShopSettings.PrefixCountry(this.BuyerVatNumber!.Substring(0, 2)) : vatCountry });
+      if (net!.Delivery > 0) { priced.PaymentLines.Add(new PaymentLine { Name = way.Label, UnitPrice = ShopPayments.MinorUnits(net.Delivery) }); }
+      if (net.Discount > 0) { priced.PaymentLines.Add(new PaymentLine { Name = offLabel, UnitPrice = -ShopPayments.MinorUnits(net.Discount) }); }
+      shares = [];
+    }
+    foreach (var r in shares) {
+      priced.VatRates.Add(new PricedVat { Percent = r.Percent, Gross = r.Gross, Vat = r.Vat, Country = shop.VatCountryOf(vatCountry) });
+      priced.Vat = priced.Vat + r.Vat;
+      // Delivery and a discount go to the provider once per rate, so each line's tax is true.
+      if (r.Delivery > 0) {
+        priced.PaymentLines.Add(new PaymentLine { Name = many ? $"{way.Label} ({r.Percent:0.##} %)" : way.Label,
+                                                  UnitPrice = ShopPayments.MinorUnits(r.Delivery), TaxRate = (long)Math.Round(r.Percent * 100m) });
+      }
+      // A discount is a negative line, so the lines still add up to the amount — each provider shows it its own way.
+      if (r.Discount > 0) {
+        priced.PaymentLines.Add(new PaymentLine { Name = many ? $"{offLabel} ({r.Percent:0.##} %)" : offLabel,
+                                                  UnitPrice = -ShopPayments.MinorUnits(r.Discount), TaxRate = (long)Math.Round(r.Percent * 100m) });
+      }
+    }
+    return priced;
+  }
+
+  /// Places an order from this bag for `account` (null: a guest) — the checkout's path, and a renewal's. Everything is priced
+  /// here, from the bag and the placement (`Bag.PriceFor`), never taken from a page.
+  public Receipt Place(Placement p, ShopAccount? account) {
+    var shop = ShopSettings.TheShop();
+    var way = p.Way;
+    var choice = p.Pay;
+    var fulfilment = p.Fulfilment;
+    var email = p.Email;
+    var priced = this.PriceFor(p, account);
+    var total = priced.Total;
+    // What gift cards and store credit may pay: everything but a gift card bought now.
+    var payable = total - priced.GiftCardsSold;
+    // Gift cards pay first (the one that expires first first), then store credit — never more than they hold, or than
+    // the order costs. The order's workflow takes both (or finds them gone) when the order is placed. Not for an order
+    // the shop places: its bag carries no cards.
+    var cards = priced.GiftCardUsed;
+    var credit = p.AtCounter ? Math.Min(Math.Max(p.CounterCredit, 0m), Math.Max(payable - cards, 0m))
+      : p.UseCredit && account != null && account == Session.CurrentUser ? StoreCredit.Covers(this, payable - cards) : 0m;
+    if ((choice.Key == StoreCredit.PaymentKey() || choice.Key == GiftCard.PaymentKey()) && credit + cards < total) {
+      throw new Exception(credit + cards <= 0 ? "There is no gift card or store credit to pay with. Choose another way to pay."
+        : $"Your gift card and store credit cover {ShopSettings.MoneyIn(credit + cards, priced.Currency, shop)} of {ShopSettings.MoneyIn(total, priced.Currency, shop)} . Choose how to pay the rest.");
+    }
+    // All of it from gift cards and store credit: no provider takes anything, whichever was chosen.
+    var byCredit = credit + cards > 0 && credit + cards >= total;
+    var prepaidKey = cards > 0 ? GiftCard.PaymentKey() : StoreCredit.PaymentKey();
+    var prepaidLabel = cards > 0 && credit > 0 ? "Gift card and store credit" : cards > 0 ? "Gift card" : "Store credit";
+    var order = new Order {
+      Currency = priced.Currency == shop.Currency ? null : priced.Currency, Rate = priced.Rate, RateDate = priced.RateDate,
+      RateSource = priced.RateSource,
+      Fulfilment = fulfilment, DeliveryMethod = way.Id, DeliveryLabel = way.Label,
+      PaymentMethod = byCredit ? prepaidKey : choice.Key, PaymentLabel = byCredit ? prepaidLabel : choice.Label,
+      Subtotal = priced.Subtotal, Discount = priced.Discount, Delivery = priced.Delivery, Total = total, Vat = priced.Vat,
+      CreditUsed = credit, GiftCardUsed = cards, GiftCardsSold = priced.GiftCardsSold, ExchangeFor = p.ExchangeFor,
+      GiftCardsSinglePurpose = priced.GiftCardsSinglePurpose, GiftCardsSoldVat = priced.GiftCardsSoldVat,
+      SinglePurposeUsed = priced.SinglePurposeUsed, VoucherVat = priced.VoucherVat,
+      ReverseCharge = priced.ReverseCharge, Exported = priced.Exported,
+      BuyerVatNumber = priced.BuyerVatNumber, BuyerCompany = priced.BuyerCompany,
+      HoldDays = priced.HoldDays,
+      PlacedAt = DateTime.UtcNow,
+      TermsAcceptedAt = this.TermsAcceptedAt,
+      DigitalConsentAt = this.Lines.ToList().Any(l => l.Variant.IsDownload) ? this.DigitalConsentAt : null,
+      TermsVersion = shop.Terms == null ? null : ShopCheckout.TermsVersion(shop),
+      Account = account,
+      VisitId = p.ByShop || p.AtCounter ? null : Visitor.Id,
+      AtCounter = p.AtCounter, SoldAt = p.AtCounter ? p.SoldAt : null, SoldBy = p.AtCounter ? Session.CurrentUser : null,
+      SaveMethod = p.SaveMethod && account != null,
+      AgeChecked = priced.AgeChecked,
+      AgeVerifiedBy = priced.AgeVerifiedBy, AgeVerifiedAt = priced.AgeVerifiedAt,
+      PlacedFrom = this,
+      PlacedByShop = p.ByShop,
+      Language = p.ByShop ? null : Session.Language,
+    };
+    foreach (var a in priced.Adjustments) {
+      new OrderAdjustment { Order = order, Source = a.Source, Label = a.Label, Amount = a.Amount, FreeDelivery = a.FreeDelivery,
+                            Reference = a.Reference == "" ? null : a.Reference };
+    }
+    order.Reference = $"{shop.OrderPrefix}{order.Number}";
+    var contact = new OrderContact {
+      Order = order, Name = p.Name.Trim(), Email = email.Trim(), Phone = Blank(p.Phone),
+      // An address only for a delivery — a collection's order has none, rather than four empty strings.
+      Street = way.NeedsAddress ? Blank(p.Street) : null,
+      PostCode = way.NeedsAddress ? Blank(p.PostCode) : null,
+      City = way.NeedsAddress ? Blank(p.City) : null,
+      // A digital order keeps the buyer's country: its VAT is theirs.
+      Country = way.NeedsAddress || fulfilment == Fulfilment.Digital ? Blank(p.Country) : null,
+      BornOn = priced.BornOn,
+    };
+    // The point the customer chose for THIS way of delivering goes with the order; one chosen for another does not.
+    var point = way.ChoosePoint && this.PickupPointFor == way.Id && this.PickupPointId != null;
+    // Read off the bag now: after the commit a guest may no longer read the contact it was copied to.
+    var pointText = point ? OrderContact.PointAddress(this.PickupPointName, this.PickupPointStreet, this.PickupPointPostCode, this.PickupPointCity) : "";
+    if (point) {
+      contact.PickupPointId = this.PickupPointId;
+      contact.PickupPointName = this.PickupPointName;
+      contact.PickupPointStreet = this.PickupPointStreet;
+      contact.PickupPointPostCode = this.PickupPointPostCode;
+      contact.PickupPointCity = this.PickupPointCity;
+      contact.PickupPointCountry = this.PickupPointCountry;
+    }
+    foreach (var l in priced.Lines) {
+      var line = new OrderLine {
+        Order = order, Variant = l.Variant!, Quantity = l.Quantity, Price = l.Price, VatPercent = l.VatPercent,
+        ProductName = l.ProductName, VariantLabel = l.Label == "" ? null : l.Label, Kind = l.Variant!.KindOf(),
+      };
+      // Who a gift card is for goes with its line — the buyer's words, which the card is mailed with.
+      var gift = l.From == null ? null : GiftCardChoice.OnLine(l.From!);
+      if (gift != null) {
+        new GiftCardOrderLine { Line = line, Amount = l.Price, FromName = gift.FromName, ToName = gift.ToName, ToEmail = gift.ToEmail,
+                                Message = gift.Message, SendOn = gift.SendOn };
+      }
+    }
+    foreach (var r in priced.VatRates) {
+      new OrderVat { Order = order, Percent = r.Percent, Gross = r.Gross, Vat = r.Vat, Country = r.Country };
+    }
+    var lines = priced.PaymentLines;
+    // The customer's link to the order — where the provider's page sends them back, and what the receipt opens.
+    var link = $"{OrderLink.For(order)}";
+
+    // Store credit and gift cards are means of payment, not money off: they carry no VAT of their own, and the lines
+    // still add up to what the provider is asked for.
+    if (cards > 0 && !byCredit) { lines.Add(new PaymentLine { Name = "Gift card", UnitPrice = -ShopPayments.MinorUnits(cards) }); }
+    if (credit > 0 && !byCredit) { lines.Add(new PaymentLine { Name = "Store credit", UnitPrice = -ShopPayments.MinorUnits(credit) }); }
+
+    var request = new PaymentRequest {
+      Reference = order.Reference, Currency = priced.Currency, Amount = ShopPayments.MinorUnits(total - credit - cards), Lines = lines,
+      CustomerEmail = email.Trim(), Description = $"{shop.Name} — order {order.Reference}",
+      Country = p.VatCountry == "" ? null : p.VatCountry,
+      ReturnUrl = $"{App.BaseUrl}/paid/{link}/{choice.Key}-{{token}}",
+      CancelUrl = $"{App.BaseUrl}/paid/{link}/cancelled",
+      EventsUrl = $"{App.BaseUrl}/api/rest/v1/payments/{choice.Key}/events",   // where `Payments` (Setup.osy) is served
+      IdempotencyKey = order.Id.ToString(),
+      SaveMethod = order.SaveMethod,
+    };
+    // None when store credit pays it all — nothing is asked of a provider.
+    // A counter sale is paid at the counter next (Counter.osy) — nothing is started here.
+    var provider = byCredit || p.AtCounter ? null : App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == choice.Key);
+    if (!byCredit && !p.AtCounter && provider == null) { throw new Exception("That way to pay is not on offer for this order — choose another."); }
+    // A payment with nowhere to go says how to pay now, so the confirmation mail — sent as the order is reserved — can
+    // carry it. Starting one moves nothing. An exchange's replacement is not paid now: what is owed on it is worked out
+    // when the goods come back (`ReturnRequest.Receive`).
+    if (provider != null && provider.IsManual && p.ExchangeFor == null) { order.PayInstructions = ShopSettings.HandPayInstructions(provider, request); }
+    UnitOfWork.Commit();
+    // The order's workflow has decided by now — see OrderLifecycle's `Placed`.
+
+    if (order.Status == OrderStatus.Unavailable && order.Mispriced) {
+      // The shop's price for the bag moved between pricing it here and the order's workflow checking it (a price was
+      // changed, a code ran out) — nothing was held; the customer looks at a checkout that is true again.
+      throw new Exception($"{order.Problem} — look at the checkout again.");
+    }
+    if (order.Status == OrderStatus.Unavailable && (order.CreditShort || order.GiftCardShort)) {
+      // The goods are there; the store credit is not (spent at another checkout a moment ago). Nothing in the bag changed.
+      throw new Exception($"{order.Problem} — look at the checkout again.");
+    }
+    if (order.Status == OrderStatus.Unavailable) {
+      // Make the bag true: what sold out leaves it, what ran short drops to what is left.
+      foreach (var l in this.Lines) {
+        if ((!l.Variant.Unlimited && l.Variant.Buyable() == 0) || l.Variant.Product.Status != ProductStatus.Listed) { l.Delete(); }
+        else if (!l.Variant.Unlimited && l.Quantity > l.Variant.Buyable()) { l.Quantity = l.Variant.Buyable(); }
+      }
+      UnitOfWork.Commit();
+      this.EndLinksIfEmpty();
+      throw new Exception($"Something in your bag went a moment before you: {order.Problem}. Your bag now holds what is left.");
+    }
+
+    // An agreed price goes with its line (`[Required] BagLine Line` — a cascade): it is the shop's row, which the
+    // customer placing the order may not delete one by one.
+    foreach (var l in this.Lines) { l.Delete(); }
+    // Ordered: a link the reminder carried has nothing left to open, and the next time this bag fills and is left, it
+    // may be reminded about once more.
+    this.EndLinks();
+    this.RemindedAt = null;
+    // The point was chosen for this order: the next one chooses again.
+    this.PickupPointFor = null;
+    this.PickupPointId = null;
+    // The cards paid (or the order holds them to): the next checkout adds its own. So does the consent to a download.
+    foreach (var c in BagGiftCard.Where(x => x.Bag == this).ToList()) { c.Delete(); }
+    this.DigitalConsentAt = null;
+    UnitOfWork.Commit();
+
+    // Paid in full from store credit: taken already by the order's workflow, so it is paid now — the same event any
+    // provider's payment raises.
+    if (byCredit && order.Status == OrderStatus.Reserved) {
+      OrderLifecycle.CorrelatePaymentReceived(order.Reference, prepaidLabel, "", "", "");
+    }
+
+    var receipt = new Receipt {
+      Reference = order.Reference, Status = order.Status, Currency = priced.Currency, Total = order.Total, Discount = order.Discount, Fulfilment = fulfilment,
+      PaymentLabel = order.PaymentLabel ?? choice.Label, DeliveryLabel = way.Label, PayInstructions = order.PayInstructions ?? "",
+      PickupPoint = pointText, Credit = order.CreditUsed, GiftCard = order.GiftCardUsed, ToPay = ReturnRequest.AmountDue(order),
+      Link = link,
+    };
+    if (provider != null && !provider.IsManual && p.StartPayment) {
+      // ⚠ AFTER the commit, deliberately: the goods are reserved whether or not the provider answers. An outage must not
+      //   lose the customer their order — it leaves the reservation standing and says so.
+      try {
+        receipt.PayUrl = provider.Start(request).RedirectUrl;
+      }
+      catch (Exception ex) {
+        Log.Warning($"{choice.Label} payment for {order.Reference} could not be started: {ex.Message}");
+        receipt.PayProblem = $"{choice.Label} could not be reached just now. Your order is reserved for {shop.HoldDays} days — "
+          + "try again shortly, or write to us and we will help.";
+      }
+    }
+    return receipt;
+  }
+
+  /// How an exchange's replacement for `original` travels: the way the original went (or the nearest like it), at the
+  /// shop's cost. Null when the shop has no way to send it to `country`.
+  internal DeliveryChoice? ExchangeWay(Order original, string country) {
+    var ways = StockLocation.DeliveryChoicesFor(this, country);
+    var like = ways.FirstOrDefault(w => w.Id == original.DeliveryMethod)
+            ?? ways.FirstOrDefault(w => w.NeedsAddress == (original.Fulfilment == Fulfilment.Deliver) && !w.ChoosePoint)
+            ?? ways.FirstOrDefault(w => !w.ChoosePoint);
+    if (like == null) { return null; }
+    return new DeliveryChoice { Id = like.Id, Label = like.Label, Description = like.Description, Price = 0m,
+                                NeedsAddress = like.NeedsAddress, ChoosePoint = like.ChoosePoint, Days = like.Days };
+  }
+
+  /// A typed value, or nothing when the customer left it blank.
+  internal static string? Blank(string value) {
+    var t = value.Trim();
+    return t == "" ? null : t;
+  }
+
+  /// Arms the reminder for a signed-in customer's bag, if the shop sends them and one is not already waiting. Called by
+  /// the bag's own functions after a change.
+  internal void ArmReminder() {
+    var setup = App.Setting<ShopSetup>();
+    if (setup.BagReminderList == "" || this.Owner == null || this.RemindedAt != null) { return; }
+    if (BagReminder.Any(r => r.Bag == this && r.State == BagReminderState.Waiting)) { return; }
+    new BagReminder { Bag = this, Hours = setup.BagReminderHours };
+  }
+
+  /// When a bag's things last changed — the newest line's.
+  internal DateTime LastTouched() {
+    var touched = this.CreatedAt;
+    foreach (var l in this.Lines) {
+      var at = l.ModifiedAt ?? l.CreatedAt;
+      if (at > touched) { touched = at; }
+    }
+    return touched;
   }
 }

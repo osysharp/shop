@@ -66,7 +66,7 @@ string RemindedLink() {
 
 /// `email` ticks the checkout's box and confirms from the mail it gets.
 void JoinsTheLetter(string email) {
-  Assert.Equal("", JoinNewsletterAtCheckout(email));
+  Assert.Equal("", ShopCheckout.JoinNewsletter(email));
   var confirm = OutboxTo(email).Last(m => m.Subject.StartsWith("Confirm your subscription"));
   Assert.Equal("", ListSubscriber.ConfirmByLink(ListConfirmation.From(ConfirmToken(confirm.Text))));
 }
@@ -74,8 +74,8 @@ void JoinsTheLetter(string email) {
 [Test(Floor)]
 void the_checkout_box_asks_for_confirmation_with_the_words_it_showed() {
   Assert.Equal("Yes, send me The Kit Test letter, and one reminder if I leave something in my bag. I can leave at any time.",
-               NewsletterWords());
-  Assert.Equal("", JoinNewsletterAtCheckout("maja@example.test"));
+               ShopCheckout.NewsletterWords());
+  Assert.Equal("", ShopCheckout.JoinNewsletter("maja@example.test"));
   var mails = OutboxTo("maja@example.test");
   Assert.Equal(1, mails.Count);
   Assert.Equal("Confirm your subscription to The Kit Test letter", mails[0].Subject);
@@ -84,7 +84,7 @@ void the_checkout_box_asks_for_confirmation_with_the_words_it_showed() {
   runas (Desk) {
     var consent = ListConsent.Single(c => c.Kind == ConsentKind.Given);
     Assert.Equal("checkout", consent.Source);
-    Assert.Equal(NewsletterWords(), consent.Words);
+    Assert.Equal(ShopCheckout.NewsletterWords(), consent.Words);
     Assert.Equal(0, ListSubscriber.OnList("letter").Count);                            // nothing until it is confirmed
   }
   Assert.Equal("", ListSubscriber.ConfirmByLink(ListConfirmation.From(ConfirmToken(mails[0].Text))));
@@ -101,17 +101,17 @@ void the_checkout_box_asks_for_confirmation_with_the_words_it_showed() {
 void a_campaign_goes_to_each_confirmed_reader_once_with_the_one_click_unsubscribe() {
   JoinsTheLetter("maja@example.test");
   JoinsTheLetter("olle@example.test");
-  Assert.Equal("", JoinNewsletterAtCheckout("waiting@example.test"));        // never confirms
+  Assert.Equal("", ShopCheckout.JoinNewsletter("waiting@example.test"));        // never confirms
   runas (Desk) {
-    var id = NewShopCampaign("Autumn at the shop");
+    var id = ShopCampaign.Start("Autumn at the shop");
     var campaign = ShopCampaign.Single(c => c.Id == id);
     campaign.Body = "Hello {subscriber.firstname}, new boots are in.";
     UnitOfWork.Commit();
-    var first = SendShopCampaign(id, "letter");
+    var first = ShopCampaign.SendToList(id, "letter");
     Assert.Equal("", first.Problem);
     Assert.Equal(2, first.Sent);
     Assert.Equal(1, first.Skipped);
-    var again = SendShopCampaign(id, "letter");                              // pressed twice
+    var again = ShopCampaign.SendToList(id, "letter");                              // pressed twice
     Assert.Equal(0, again.Sent);
     Assert.Equal(2, again.AlreadySent);
     Assert.Equal(ShopCampaignState.Sent, ShopCampaign.Single(c => c.Id == id).State);
@@ -123,7 +123,7 @@ void a_campaign_goes_to_each_confirmed_reader_once_with_the_one_click_unsubscrib
   Assert.Contains("/newsletter/", got[0].Text);                             // and the footer's own link
   Assert.Equal(0, OutboxTo("waiting@example.test").Count(m => m.Subject == "Autumn at the shop"));
   // Only staff send.
-  runas (Maja) { Assert.Throws<Exception>(() => SendShopCampaign(Guid.NewGuid(), "letter")); }
+  runas (Maja) { Assert.Throws<Exception>(() => ShopCampaign.SendToList(Guid.NewGuid(), "letter")); }
 }
 
 [Test(Floor)]
@@ -183,7 +183,7 @@ void a_bag_touched_again_waits_from_its_last_change() {
 [Test(Floor)]
 void erasing_a_customer_takes_them_off_the_list() {
   JoinsTheLetter("maja@example.test");
-  runas (Maja) { EraseMyAccount(); }
+  runas (Maja) { ShopAccount.EraseMine(); }
   runas (Desk) {
     foreach (var e in ShopErasure.ToList()) { Workflow.Settle(e); }
     Assert.False(ListSubscriber.Any(s => s.Email == "maja@example.test"));
@@ -215,17 +215,17 @@ void the_reminders_link_brings_the_bag_to_a_device_nobody_signed_in_on() {
     Assert.Visible("In the bag: Loafer (38) × 1 at €110");
 
     // The same, as functions: priced and checked as adding to the bag is, and pressed twice nothing doubles.
-    Assert.Equal("", BringBagHere(ResumeBag.From(link)));
-    Assert.Equal("", BringBagHere(ResumeBag.From(link)));
+    Assert.Equal("", MyBag.BringHere(ResumeBag.From(link)));
+    Assert.Equal("", MyBag.BringHere(ResumeBag.From(link)));
     var phone = Bag.Single(b => b.VisitId == "v-maja-phone");
     Assert.Equal(1, phone.Lines.Single().Quantity);
     Assert.Equal(110m, phone.Lines.Single().PriceWhenAdded);
-    Assert.Equal(1, BagToResume(ResumeBag.From(link)).Lines.Count);                     // the link still opens her bag
+    Assert.Equal(1, MyBag.Resumable(ResumeBag.From(link)).Lines.Count);                     // the link still opens her bag
     runas (Maja) { Assert.Equal(1, Bag.Single(b => b.Owner == Maja).Lines.Count()); }   // hers is as she left it
 
     // Signed in as her on the phone, the link is simply her bag.
-    runas (Maja) { Assert.True(BagToResume(ResumeBag.From(link)).Yours); }
-    runas (Olle) { Assert.False(BagToResume(ResumeBag.From(link)).Yours); }
+    runas (Maja) { Assert.True(MyBag.Resumable(ResumeBag.From(link)).Yours); }
+    runas (Olle) { Assert.False(MyBag.Resumable(ResumeBag.From(link)).Yours); }
   }
 }
 
@@ -239,11 +239,11 @@ void what_has_gone_since_stays_behind_and_says_so() {
       Pick("Loafer", "38").Stock = 0;
       UnitOfWork.Commit();
     }
-    var view = BagToResume(ResumeBag.From(link));
+    var view = MyBag.Resumable(ResumeBag.From(link));
     Assert.Equal("Sold out", view.Lines.Single().Problem);
     Assert.Equal(0m, view.Total);
-    Assert.Contains("Loafer (38): sold out", BringBagHere(ResumeBag.From(link)));
-    Assert.Equal(0, BagCount());
+    Assert.Contains("Loafer (38): sold out", MyBag.BringHere(ResumeBag.From(link)));
+    Assert.Equal(0, MyBag.Quantity());
   }
 }
 
@@ -272,7 +272,7 @@ void a_bag_link_reads_the_bag_and_nothing_of_whose_it_is() {
       Assert.Equal("Berg Skor AB", mine.BuyerCompany);
       Assert.Equal("v-maja-details", mine.VisitId);
     }
-    SetBirthDate(new DateOnly(1985, 1, 1));
+    MyBag.SetBirthDate(new DateOnly(1985, 1, 1));
     Assert.Equal(new DateOnly(1985, 1, 1), Bag.Single(b => b.VisitId == "v-guest").BuyerBornOn);
     // Anybody else's link opens nothing; a link of another kind for the same row neither.
     Assert.Throws<NotAuthorized>(() => ResumeBag.From(link.Substring(0, link.Length - 4) + (link.EndsWith("AAAA") ? "BBBB" : "AAAA")));
@@ -284,7 +284,7 @@ void a_bag_link_stops_working_once_the_bag_is_ordered_or_emptied() {
   MajaLeavesHerBag("v-maja-order");
   TestClock.Advance(TimeSpan.FromHours(25));
   var first = RemindedLink();
-  Assert.Equal(1, BagToResume(ResumeBag.From(first)).Lines.Count);
+  Assert.Equal(1, MyBag.Resumable(ResumeBag.From(first)).Lines.Count);
   runas (Maja) { Checkout("v-maja-order"); }                                 // ordered
   Assert.Throws<NotAuthorized>(() => ResumeBag.From(first));
   Ui.Visit("/bag/back/" + first);
@@ -297,7 +297,7 @@ void a_bag_link_stops_working_once_the_bag_is_ordered_or_emptied() {
   TestClock.Advance(TimeSpan.FromHours(25));
   var second = RemindedLink();
   Assert.NotEqual(first, second);
-  Assert.Equal(1, BagToResume(ResumeBag.From(second)).Lines.Count);
-  runas (Maja) { RemoveFromBag(Bag.Single(b => b.Owner == Maja).Lines.Single()); }
+  Assert.Equal(1, MyBag.Resumable(ResumeBag.From(second)).Lines.Count);
+  runas (Maja) { Bag.Single(b => b.Owner == Maja).Lines.Single().PutBack(); }
   Assert.Throws<NotAuthorized>(() => ResumeBag.From(second));
 }

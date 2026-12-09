@@ -1,0 +1,125 @@
+// A visitor checking a gift card's balance, held to a limit.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public enum GiftCardCheckStatus {
+  [Label("Asked")] Asked,
+  [Label("Answered")] Answered,
+}
+
+/// A shopper asks about a code — to see what is on it, or to pay with it. The row is the question; the shop's workflow
+/// writes the answer onto it (and, for a bag, puts the card on the bag), then the asking function reads it and takes
+/// the row away again.
+// SECURITY-INVARIANT(a-gift-card-is-found-only-by-its-code): a card reaches a bag only through this question, answered
+//   by the shop from the code's fingerprint — never from a card the customer names. `BagGiftCard` is written by the
+//   shop alone, and an order spends only the cards on the bag it was placed from, so knowing a card's id (a buyer
+//   does) spends nothing. The fingerprint asked for is the desk's to read, so it cannot be lifted off a question and
+//   replayed. Guarded by gift-cards.test.osy a_buyer_cannot_spend_a_card_they_gave_away_by_its_id.
+public entity GiftCardCheck {
+  [Required, MaxLength(64)] string CodeHash;
+  /// The bag to pay with it — null when the shopper only wants to know what is left.
+  Bag? Bag;
+  ShopAccount? Owner;
+  /// The visit that asked — a guest's question is its own visit's, as its bag is.
+  [MaxLength(64)] string? VisitId;
+  GiftCardCheckStatus Status;                        // no default — GiftCardChecking owns it
+  bool Found = false;
+  decimal Balance = 0;
+  /// The card's currency — null: the shop's own.
+  [MaxLength(3)] string? Currency;
+  DateTime? ExpiresAt;
+  [MaxLength(4)] string? Last4;
+  [MaxLength(300)] string? Problem;
+  security {
+    allow create, read, delete when IsAnonymous || IsAuthenticated
+      where (Owner == null && VisitId == Visitor.Id || Owner == user)
+         && (Bag == null || Bag.Owner == null && Bag.VisitId == Visitor.Id || Bag.Owner == user);
+    allow create, read, delete when IsShopCounter
+      where (Owner == null && VisitId == Visitor.Id || Owner == user)
+         && Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
+    allow create, read, delete when IsShopStaff;
+    deny read CodeHash when !IsShopStaff;
+  }
+
+  /// The shop answers a question about a code — as the shop, which may read the card.
+  public void Answer() {
+    // The question is the customer's to write, so whatever it says of its own answer is wiped before the shop answers.
+    this.Found = false;
+    this.Balance = 0m;
+    this.Currency = null;
+    this.Last4 = null;
+    this.ExpiresAt = null;
+    this.Problem = null;
+    var card = GiftCard.FirstOrDefault(c => c.CodeHash == this.CodeHash);
+    if (card == null) { this.Problem = "That is not one of our gift cards. Check the code."; return; }
+    this.Found = true;
+    this.Last4 = card.Last4;
+    this.Currency = card.Currency;
+    this.ExpiresAt = card.ExpiresAt;
+    this.Balance = card.Status == GiftCardStatus.Voided || card.Status == GiftCardStatus.Expired ? 0m : card.Balance;
+    if (card.Status == GiftCardStatus.Voided) { this.Problem = "That gift card has been cancelled."; return; }
+    if (card.Status == GiftCardStatus.Expired || card.ExpiresAt <= DateTime.UtcNow) {
+      this.Problem = $"That gift card expired on {GiftCard.LocalDay(card.ExpiresAt.AddSeconds(-1))}."; return;
+    }
+    if (card.Balance <= 0) { this.Problem = "That gift card has been spent."; return; }
+    if (this.Bag == null) { return; }
+    var bag = this.Bag!;
+    // A card pays only for a bag bought in its own currency — never converted.
+    var cardIn = card.Currency ?? ShopSettings.TheShop().Currency;
+    if (cardIn != ExchangeRate.BagCurrency(bag)) {
+      this.Problem = $"That gift card is in {cardIn}, and pays for an order in {cardIn}. Choose {cardIn} at the top of the page to spend it.";
+      return;
+    }
+    var on = BagGiftCard.FirstOrDefault(b => b.Bag == bag && b.Card == card);
+    if (on == null) {
+      new BagGiftCard { Bag = bag, Card = card, Last4 = card.Last4, Available = card.Balance, ExpiresAt = card.ExpiresAt, Currency = card.Currency,
+                        SinglePurpose = card.SinglePurpose, VatPercent = card.VatPercent };
+    } else {
+      on.Available = card.Balance;
+      on.ExpiresAt = card.ExpiresAt;
+      on.SinglePurpose = card.SinglePurpose;
+      on.VatPercent = card.VatPercent;
+    }
+  }
+
+  /// Asks the shop about a typed code — for a bag to pay with it, or to know what is left — and answers the shop's
+  /// answer. The question is taken away once it is read. Throws a sentence for a code that cannot be one.
+  internal static GiftCardCheck Ask(string code, Osysharp.Shop.Bag? bag) {
+    var normal = GiftCard.NormalCode(code);
+    if (normal.Length != 16) { throw new Exception("A gift card's code is 16 letters and digits, like ABCD-EFGH-JKLM-NPQR."); }
+    var check = new GiftCardCheck { CodeHash = GiftCard.Hash(normal), Bag = bag, Owner = ShopAccount.Mine(), VisitId = Visitor.Id };
+    UnitOfWork.Commit();
+    // Answered by the shop's workflow by now.
+    return check;
+  }
+}
+
+public workflow GiftCardChecking {
+  Tracks    = GiftCardCheck.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  state Asked {
+    enter {
+      this.Item.Answer();
+      goto Answered;
+    }
+  }
+  terminal success Answered { }
+}
+
+/// What a code holds, as the customer reads it.
+public class GiftCardBalanceView {
+  public bool Found = false;
+  public string Ending = "";
+  public decimal Balance = 0;
+  /// The card's currency (ISO 4217).
+  public string Currency = "";
+  /// The last day it pays, in the shop's time zone.
+  public string ValidUntil = "";
+  /// Why it cannot be spent — "" when it can.
+  public string Problem = "";
+}

@@ -1,0 +1,370 @@
+// A return on its way back: the parcel and its label, acceptance, receiving, settling and the refund.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+partial entity ReturnRequest {
+  /// Books the return parcel with the carrier that delivered the order — once — writing the label and the QR code where
+  /// the shop keeps its files, and the booking onto the return through its workflow (which mails the customer). Answers
+  /// "" when it is booked, or why it could not be, in the desk's words.
+  internal string BookParcel() {
+    if (this.ParcelNumber != null || this.DropOffCode != null) { return ""; }
+    var order = this.Order;
+    var lines = this.Lines.ToList();
+    if (lines.Count == 0) { return "The return has nothing in it yet."; }
+    var carrierKey = CarrierKeyOf(order);
+    var carrier = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == carrierKey);
+    var contact = order.Contact.FirstOrDefault();
+    if (order.Fulfilment != Fulfilment.Deliver) { return "It was collected at the shop, so there is no carrier to book it back with."; }
+    if (carrier == null) { return "The order did not go with a carrier, so there is none to book it back with."; }
+    if (order.Tracking == null) { return $"The order went with {carrier.Name} without a tracking number, so it cannot be booked back."; }
+    if (contact == null) { return "The order has no address to collect the parcel from."; }
+    var slash = order.DeliveryMethod.IndexOf("/");
+    ReturnShipment? parcel = null;
+    try {
+      parcel = carrier.BookReturn(new ReturnShipmentRequest {
+        Reference = order.Reference + "-R", OriginalTrackingNumber = order.Tracking,
+        OriginalOptionId = slash < 0 ? order.DeliveryMethod : order.DeliveryMethod.Substring(slash + 1),
+        WeightGrams = lines.Sum(l => l.Line.Variant.WeightGrams * l.Quantity), Items = lines.Sum(l => l.Quantity),
+        From = new DeliveryAddress { Name = contact.Name, Street = contact.Street ?? "", PostCode = contact.PostCode ?? "",
+                                     City = contact.City ?? "", Country = StockLocation.CountryCode(contact.Country ?? ""),
+                                     Email = contact.Email, Phone = contact.Phone },
+      });
+    }
+    catch (Exception ex) {
+      Log.Warning($"{carrier.Name} could not book the return on {order.Reference}: {ex.Message}");
+      return $"{carrier.Name} could not book it just now ({ex.Message}).";
+    }
+    if (parcel == null) { return $"{carrier.Name} does not book return parcels."; }
+    var qrPath = "";
+    var labelPath = "";
+    if (parcel.QrCode != null) { qrPath = $"returns/{this.Id}.png"; File.WriteAllBytes(qrPath, parcel.QrCode); }
+    if (parcel.Label != null) { labelPath = $"returns/{this.Id}.pdf"; File.WriteAllBytes(labelPath, parcel.Label); }
+    ReturnLifecycle.RaiseParcelBooked(this, parcel.TrackingNumber, parcel.TrackingUrl, parcel.DropOffCode, qrPath, labelPath);
+    return "";
+  }
+
+  /// Books the return parcel with the carrier that delivered the order — once; asked again, it answers the same parcel —
+  /// and mails the customer how to hand it in. Null when the order did not go with a carrier that takes returns: the
+  /// customer then posts it back their own way, to the address in the shop's returns policy.
+  [Server]
+  public ReturnParcel? SendItBack() {
+    var me = Session.CurrentUser;
+    var order = this.Order;
+    if (me == null || order.Account != me) { throw new Exception("Sign in with the account that placed the order."); }
+    if (this.ParcelNumber != null || this.DropOffCode != null) { return this.Parcel(); }
+    if (this.Status != ReturnStatus.Requested) { throw new Exception($"That return is {this.Status.Label}."); }
+    if (this.Lines.Count() == 0) { throw new Exception("Choose what to send back first."); }
+    return this.BookParcel() == "" ? this.Parcel() : null;
+  }
+
+  /// A booked return parcel, with fresh links.
+  public ReturnParcel Parcel() {
+    return new ReturnParcel { Code = this.DropOffCode ?? "", TrackingUrl = this.ParcelTrackingUrl ?? "",
+      QrLink = this.QrPath == null ? "" : File.SignedUrl(this.QrPath),
+      LabelLink = this.ReturnLabelPath == null ? "" : File.SignedUrl(this.ReturnLabelPath) };
+  }
+
+  /// Staff accept a return: the parcel is booked back with the carrier that brought it, and the customer is mailed its
+  /// label, code and tracking — or, when no label can be had, where to post it. Pressed again after a carrier could not be
+  /// reached, it tries again. Answers where the return's label stands, in the desk's words.
+  [Authorize(IsShopStaff)]
+  public string Accept() {
+    if (this.Status != ReturnStatus.Requested) { throw new Exception($"That return is {this.Status.Label}."); }
+    if (this.Lines.Count() == 0) { throw new Exception("That return has nothing in it."); }
+    if (this.ParcelNumber != null || this.DropOffCode != null) { return this.Label(false).State; }
+    var first = this.AcceptedAt == null;
+    this.AcceptedAt = this.AcceptedAt ?? DateTime.UtcNow;
+    UnitOfWork.Commit();
+    var why = this.BookParcel();
+    if (why != "") {
+      this.NoLabel = why;
+      // Told once where to post it — a retry that still finds no label does not mail them again.
+      if (first) { this.Order.MailCustomer(App.Setting<ShopSetup>().Mails.ReturnInstructions(this)); }
+      UnitOfWork.Commit();
+    }
+    return this.Label(false).State;
+  }
+
+  /// A return's label, for the desk — asking the carrier where the parcel is when `track` says so.
+  [Authorize(IsShopStaff)]
+  public ReturnLabelView Label(bool track) {
+    var view = new ReturnLabelView();
+    var carrier = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == CarrierKeyOf(this.Order));
+    view.Carrier = carrier == null ? "" : carrier.Name;
+    if (this.ParcelNumber != null || this.DropOffCode != null) {
+      view.Kind = "booked";
+      view.Tracking = this.ParcelNumber ?? "";
+      view.TrackingUrl = this.ParcelTrackingUrl ?? "";
+      view.Code = this.DropOffCode ?? "";
+      view.LabelLink = this.ReturnLabelPath == null ? "" : File.SignedUrl(this.ReturnLabelPath);
+      view.State = $"Label booked with {(view.Carrier == "" ? "the carrier" : view.Carrier)}" + (view.Tracking == "" ? "" : $", tracking {view.Tracking}");
+      if (track && carrier != null && this.ParcelNumber != null) {
+        try {
+          var status = carrier.Track(this.ParcelNumber!);
+          view.Where = status.Description == "" ? status.State.Label : $"{status.State.Label}: {status.Description}";
+        }
+        catch (Exception ex) {
+          Log.Warning($"{carrier.Name} could not say where the return on {this.Order.Reference} is: {ex.Message}");
+          view.Where = $"{carrier.Name} could not be asked just now.";
+        }
+      }
+      return view;
+    }
+    if (this.NoLabel != null) {
+      view.Kind = "instructions";
+      view.State = $"No label: {this.NoLabel} The customer was mailed where to post it.";
+      return view;
+    }
+    view.State = this.AcceptedAt == null ? "Not accepted yet." : "Accepted.";
+    return view;
+  }
+
+  /// The returns of the signed-in customer's orders, newest first.
+  [Server]
+  public static List<ReturnRequest> Mine() {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    return ReturnRequest.Where(r => r.Order.Account == me).OrderByDescending(r => r.RequestedAt).ToList();
+  }
+
+  // ── the desk's half ───────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The parcel is in: puts what came back in stock when `restock` says so, and gives back what those lines cost — as
+  /// store credit when the customer asked for it (`AsCredit`), set against the replacement for an exchange, and
+  /// otherwise through the provider that took the payment, or by hand for a payment staff marked as received.
+  ///
+  /// What goes back in stock goes back where the order was picked from — `ReturnRequest.ReceiveAt` names another location.
+  [Authorize(IsShopStaff)]
+  public void Receive(bool restock) {
+    this.Settle(restock, this.AsCredit, this.Order.Location);
+  }
+
+  /// The parcel is in, at `location` — what came back goes on ITS shelf (a parcel posted to the warehouse, a return handed
+  /// over at a counter), as `ReturnRequest.Receive` otherwise.
+  [Authorize(IsShopStaff)]
+  public void ReceiveAt(bool restock, StockLocation? location) {
+    this.Settle(restock, this.AsCredit, location);
+  }
+
+  /// The parcel is in, and what it is worth goes to the customer's store credit rather than back to them — staff's call,
+  /// or the customer's (`AsCredit`). Only for an order placed from an account: a guest has nowhere to hold credit.
+  [Server, Authorize(IsShopStaff)]
+  public void ReceiveAsCredit(bool restock) {
+    this.Settle(restock, true, this.Order.Location);
+  }
+
+  public void Settle(bool restock, bool asCredit, StockLocation? restockAt) {
+    if (this.Status != ReturnStatus.Requested) { throw new Exception($"That return is {this.Status.Label}."); }
+    var lines = this.Lines.ToList();
+    if (lines.Count == 0) { throw new Exception("That return has nothing in it."); }
+    var order = this.Order;
+    // A line is worth what ITS order charged — never one of another order's, named on this return.
+    if (lines.Any(l => l.Line.Order.Id != order.Id)) { throw new Exception("That return holds a line from another order — decline it."); }
+    // SECURITY-INVARIANT(a-return-refunds-what-was-bought): the customer writes a return's lines (it is theirs), so
+    //   each is a claim — never refunded for fewer than one, or for more of a line than was bought less what is already
+    //   on its way back or refunded. Otherwise five of a line bought once are refunded five times. Guarded by
+    //   returns-and-stock.test.osy a_return_written_for_more_than_was_bought_refunds_nothing.
+    if (lines.Any(l => l.Quantity < 1 || ReturnLine.RefundableOf(l.Line) < 0)) {
+      throw new Exception("That return asks for more than was bought — decline it.");
+    }
+    var replacement = this.Replacement;
+    // An exchange whose replacement is still held for it. One that lapsed or was called off is a return for money.
+    var exchange = replacement != null && replacement.ExchangeFor != null && replacement.ExchangeFor.Id == order.Id
+                   && replacement.Status == OrderStatus.Reserved;
+    // An order in a currency the shop sells in besides its own goes back the way it was paid: store credit is kept in
+    // the shop's own currency (StoreCredit.osy), and a refund into it would be a conversion nobody asked for.
+    var foreign = ExchangeRate.OrderCurrency(order) != ShopSettings.TheShop().Currency;
+    if (asCredit && !exchange && foreign) {
+      throw new Exception($"{order.Reference} was paid in {ExchangeRate.OrderCurrency(order)} — refund it the way it was paid; store credit is kept in {ShopSettings.TheShop().Currency}.");
+    }
+    if (asCredit && !exchange && order.Account == null) {
+      throw new Exception($"{order.Reference} was placed without an account, so there is nowhere to keep store credit — refund it instead.");
+    }
+    // What those lines cost, less their share of what came off the goods — a discounted order refunds what was paid. A
+    // gift card had nothing taken off it.
+    var raw = lines.Where(l => l.Line.Kind != LineKind.GiftCard).Sum(l => l.Line.Price * l.Quantity);
+    var cardsBack = lines.Where(l => l.Line.Kind == LineKind.GiftCard).Sum(l => l.Line.Price * l.Quantity);
+    var goods = order.Subtotal - order.GiftCardsSold;
+    var goodsBack = order.Discount <= 0 || goods <= 0 ? raw : Math.Round(raw * (goods - order.Discount) / goods, 2, MidpointRounding.AwayFromZero);
+    this.Amount = goodsBack + cardsBack;
+    this.Restock = restock;
+    this.ReceivedAt = DateTime.UtcNow;
+    // Written only as the shop gives the cards back — whatever a customer's request said of them is not.
+    this.SinglePurposeBack = 0m;
+    this.VoucherVatBack = 0m;
+    if (restock) {
+      // Only goods go back on a shelf.
+      foreach (var l in lines.Where(x => x.Line.Kind == LineKind.Goods && !x.Line.Variant.Unlimited)) {
+        StockLocation.MoveStockAt(restockAt, l.Line.Variant, l.Quantity, 0, StockReason.Returned, order: order);
+        StockAlert.SendWhenBack(l.Line.Variant);
+      }
+    }
+    // Where the money goes: to the replacement, to store credit, or back through the provider.
+    decimal toCredit = 0m;
+    if (exchange) {
+      var applied = Math.Min(this.Amount, replacement!.Total);
+      replacement!.ExchangeCredit = applied;
+      // Worth more than what goes out: the rest to store credit when there is an account to keep it.
+      toCredit = order.Account != null && !foreign ? this.Amount - applied : 0m;
+      var toProviderX = this.Amount - applied - toCredit;
+      this.CreditAmount = toCredit;
+      UnitOfWork.Commit();
+      ReturnLifecycle.RaiseReceived(this);
+      if (AmountDue(replacement!) <= 0) {
+        OrderLifecycle.CorrelatePaymentReceived(replacement!.Reference, "Exchange", "", "", "");
+      } else {
+        AskForDifference(replacement!);
+      }
+      this.RefundThrough(order, toProviderX, "exchange-");
+      return;
+    }
+    this.AsCredit = asCredit;
+    if (asCredit) {
+      toCredit = this.Amount;
+    }
+    // Paid partly with gift cards or store credit: the goods go back in the same parts they were paid — card to card,
+    // credit to credit, money to money. A gift card bought in the order was paid in money, and goes back as money.
+    decimal toCards = 0m;
+    var payable = order.Total - order.GiftCardsSold;
+    if (payable > 0 && order.GiftCardUsed > 0) {
+      toCards = Math.Max(Math.Min(order.GiftCardUsed - order.GiftCardReturned - GiftCardsPending(order), Math.Round(goodsBack * order.GiftCardUsed / payable, 2, MidpointRounding.AwayFromZero)), 0m);
+    }
+    if (!asCredit && order.CreditUsed > 0 && payable > 0) {
+      toCredit = Math.Min(order.CreditUsed - order.CreditReturned, Math.Round(goodsBack * order.CreditUsed / payable, 2, MidpointRounding.AwayFromZero));
+      toCredit = Math.Max(toCredit, 0m);
+      order.CreditReturned = order.CreditReturned + toCredit;
+    }
+    if (asCredit) { toCards = 0m; }
+    this.CreditAmount = toCredit;
+    this.GiftCardAmount = toCards;
+    UnitOfWork.Commit();
+    ReturnLifecycle.RaiseReceived(this);
+    this.RefundThrough(order, this.Amount - toCredit - toCards, asCredit ? "credit-" : "manual-");
+  }
+
+  /// Gives `amount` of a received return back through the provider that took the order's payment — or, when there is
+  /// nothing to give back that way (store credit, an exchange, a payment by hand), records it settled.
+  internal void RefundThrough(Osysharp.Shop.Order order, decimal amount, string settledPrefix) {
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
+    if (amount <= 0 || order.PaymentRef == null || provider == null || provider.IsManual) {
+      // Nothing leaves through a provider — by hand, as credit, or against the exchange; recording it is the whole step.
+      this.RefundRef = settledPrefix + this.Id.ToString();
+      UnitOfWork.Commit();
+      ReturnLifecycle.CorrelateRefundUpdate(this.RefundRef, "succeeded");
+      return;
+    }
+    // What those lines cost, in minor units; keyed on the return, so a retry refunds ONCE.
+    var refund = provider.Refund(order.PaymentRef, ShopPayments.MinorUnits(amount), $"Return on {order.Reference}", "return-" + this.Id.ToString());
+    this.RefundRef = refund.RefundRef == "" ? "return-" + this.Id.ToString() : refund.RefundRef;
+    UnitOfWork.Commit();
+    ReturnLifecycle.CorrelateRefundUpdate(this.RefundRef ?? "", ShopPayments.RefundStatus(refund.State));
+  }
+
+  /// Staff refund PART of an order: `quantity` of one line. Sent already, it is a return — the goods came back (to the
+  /// counter, by post, however) and go back in stock when `restock` says so. Not sent yet, the goods turned out not to
+  /// be there: they come off what is packed, are not restocked, and the customer is told. Either way the money goes back
+  /// through the provider for exactly those lines (less their share of any discount), with a credit note.
+  [Authorize(IsShopStaff)]
+  public static ReturnRequest RefundPart(OrderLine line, int quantity, string reason, bool restock) {
+    var order = line.Order;
+    var sent = order.IsSent();
+    if (!sent && !order.IsBeingPrepared()) { throw new Exception($"{order.Reference} is {order.Status.Label} — only a paid order is refunded."); }
+    if (quantity < 1) { throw new Exception("Choose how many to refund."); }
+    var left = ReturnLine.RefundableOf(line);
+    if (quantity > left) { throw new Exception(left <= 0 ? "All of that is refunded already." : $"You can refund {left} more of that."); }
+    // A gift card is refunded only while it is unused — it is voided with the refund.
+    if (line.Kind == LineKind.GiftCard && GiftCard.UnusedOf(line) < quantity) {
+      throw new Exception(GiftCard.UnusedOf(line) == 0 ? "That gift card has been used — it cannot be refunded."
+        : $"Only {GiftCard.UnusedOf(line)} of those gift cards is unused — refund no more than that.");
+    }
+    var ret = new ReturnRequest { Order = order, RequestedAt = DateTime.UtcNow, NotSent = !sent };
+    new ReturnLine { Return = ret, Line = line, Quantity = quantity, Reason = reason.Trim() == "" ? null : reason.Trim() };
+    UnitOfWork.Commit();
+    ret.Receive(sent && restock);
+    return ret;
+  }
+
+  /// Turns a return down, with the reason the customer is mailed. An exchange's replacement is called off with it.
+  [Authorize(IsShopStaff)]
+  public void Decline(string reason) {
+    if (this.Status != ReturnStatus.Requested) { throw new Exception($"That return is {this.Status.Label}."); }
+    ReturnLifecycle.RaiseDecline(this, reason.Trim() == "" ? "It does not meet the shop's returns policy." : reason.Trim());
+    var replacement = this.Replacement;
+    if (replacement != null && replacement.Status == OrderStatus.Reserved) {
+      OrderLifecycle.RaiseCancel(replacement, "The exchange was declined");
+    }
+  }
+
+  // ── gift cards and files in a return ─────────────────────────────────────────────────────────────────────────────
+
+  /// What a return still to be settled will give back onto an order's gift cards — so two returns received one after the
+  /// other never promise the same money twice.
+  internal static decimal GiftCardsPending(Osysharp.Shop.Order order) {
+    return ReturnRequest.Where(r => r.Order == order && r.Status == ReturnStatus.Refunding).Sum(r => r.GiftCardAmount);
+  }
+
+  /// A settled return's lines that were never packed: the gift cards it refunds are voided (the unused ones, as many as
+  /// came back), and a file refunded in full stops opening. Called by the return's workflow.
+  internal void SettleNotPackedLines() {
+    foreach (var l in this.Lines.ToList()) {
+      if (l.Line.Kind == LineKind.GiftCard) {
+        var line = l.Line;
+        var cards = GiftCard.Where(c => c.Line == line).ToList()
+          .Where(c => (c.Status == GiftCardStatus.Active || c.Status == GiftCardStatus.Waiting) && c.Balance == c.Amount).Take(l.Quantity).ToList();
+        foreach (var c in cards) { GiftCardLife.RaiseRefund(c, $"Refunded with order {this.Order.Reference}"); }
+      }
+      if (l.Line.Kind == LineKind.Download && ReturnLine.RefundableOf(l.Line) <= 0) {
+        var line = l.Line;
+        foreach (var d in Download.Where(x => x.Line == line && x.Status != DownloadStatus.Closed).ToList()) { DownloadAccess.RaiseClose(d); }
+      }
+    }
+  }
+
+  // ── the order's side ────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// What is still to pay for an order once its store credit and any goods sent back in exchange are set against it —
+  /// what a payment provider is asked for, and checked against.
+  public static decimal AmountDue(Osysharp.Shop.Order order) {
+    return Math.Max(order.Total - order.CreditUsed - order.GiftCardUsed - order.ExchangeCredit, 0m);
+  }
+
+  /// What came of a settled return, as the customer reads it.
+  public string Outcome(ShopSettings? shop) {
+    if (this.Replacement != null && this.Replacement!.ExchangeCredit > 0) {
+      return this.CreditAmount > 0 ? $"Exchanged, and {ShopSettings.MoneyIn(this.CreditAmount, this.Order.Currency, shop)} to your store credit" : "Exchanged";
+    }
+    if (this.CreditAmount > 0 && this.CreditAmount >= this.Amount) { return $"{ShopSettings.MoneyIn(this.CreditAmount, this.Order.Currency, shop)} to your store credit"; }
+    if (this.CreditAmount > 0) { return $"Refunded {ShopSettings.MoneyIn(this.Amount - this.CreditAmount, this.Order.Currency, shop)}, and {ShopSettings.MoneyIn(this.CreditAmount, this.Order.Currency, shop)} to your store credit"; }
+    return $"Refunded {ShopSettings.MoneyIn(this.Amount, this.Order.Currency, shop)}";
+  }
+}
+
+/// How a return goes back through the carrier: the code to show at the counter, where to follow it, and links (which
+/// expire) to its QR image and its label. Empty strings for what the carrier did not give.
+public class ReturnParcel {
+  public string Code = "";
+  public string TrackingUrl = "";
+  public string QrLink = "";
+  public string LabelLink = "";
+}
+
+/// Where a return's label stands, as the desk shows it.
+public class ReturnLabelView {
+  /// "none" — not accepted yet; "booked"; "instructions" — no label, the customer was told where to post it.
+  public string Kind = "none";
+  /// One line for the desk: "Booked with PostNord — RET-123", "PostNord does not book return parcels…".
+  public string State = "";
+  public string Carrier = "";
+  public string Tracking = "";
+  public string TrackingUrl = "";
+  public string Code = "";
+  /// A fresh link to the label (PDF), when the carrier made one.
+  public string LabelLink = "";
+  /// Where the parcel is now, as its carrier says — only when asked (`track`), "" otherwise.
+  public string Where = "";
+}

@@ -1,0 +1,59 @@
+// One line of an order: what was bought, how many, and at what price.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// One thing ordered. The product's name and the variant's label are COPIED at the time of the order, so a renamed
+/// or archived product never rewrites what somebody bought.
+// SECURITY-INVARIANT(order-children-only-with-the-order): an order's lines, contact, adjustments and VAT rows may be
+//   created by a customer ONLY while the order is being placed (status `Placed`, which the order's workflow leaves as the
+//   placing commits) — never after. Otherwise a customer could add goods at price 0 to their own paid order (staff pack
+//   from the lines), point it at another address, or write VAT rows into the books. Guarded by
+//   order-integrity.test.osy a_customer_cannot_add_a_line_to_their_own_order_after_it_is_placed.
+public entity OrderLine {
+  [Required] Order Order;
+  [Required] Variant Variant;
+  [Required, MaxLength(120)] string ProductName;
+  [MaxLength(80)] string? VariantLabel;
+  int Quantity = 1;
+  decimal Price;
+  /// The VAT rate the price includes, as it was when ordered.
+  decimal VatPercent;
+  /// What one unit cost the shop, without VAT, when the order was placed — from the variant's `CostPrice`, taken by
+  /// the order's workflow so a later change of cost never rewrites a past margin. Null: no cost was known.
+  decimal? UnitCost;
+  /// Whether this line's units are out of stock on the order's account — set when the workflow takes them, cleared
+  /// when it gives them back.
+  bool Held = false;
+  /// Goods that are packed and sent, a gift card (no VAT, issued when paid), or a file to download.
+  LineKind Kind = LineKind.Goods;
+  security {
+    // SECURITY-INVARIANT(an-order-reads-through-its-link): its order's readers, and nobody else.
+    allow read when IsAnonymous || IsAuthenticated
+      where Order.Account == user
+         || Order.VisitId == Visitor.Id
+         || Order == OrderLink.Row
+         || Order == Pay.Row;
+    allow read when IsShopPacker where PacksAt(Order.Location);
+    allow read when IsShopCounter where SellsAt(Order.Location) && Order.Fulfilment == Fulfilment.Collect;
+    allow create when IsAnonymous || IsAuthenticated where Order.Status == OrderStatus.Placed && (Order.Account == null || Order.Account == user);
+    allow create when IsShopStaff;
+    allow update, delete when IsShopStaff;
+    // SECURITY-INVARIANT(a-cost-is-the-desks-alone): a customer reads their own order's lines; the cost recorded on
+    // them is the shop's. Guarded by products-csv.test.osy the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone.
+    deny read UnitCost when !IsShopStaff;
+  }
+
+  /// Why one line could not be had, as the customer reads it.
+  internal string GoneSentence() {
+    var what = this.VariantLabel == null ? this.ProductName : $"{this.ProductName} ({this.VariantLabel})";
+    if (this.Variant.Product.Status != ProductStatus.Listed || this.Variant.Stock == 0) { return $"{what} has sold out"; }
+    return this.Variant.Stock == 1 ? $"only one {what} is left" : $"only {this.Variant.Stock} of {what} are left";
+  }
+}

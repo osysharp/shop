@@ -1,0 +1,56 @@
+// Goods moved from one stock location to another: sent, received or called off.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+
+/// Goods on their way from one location to another. Sent: out of `From`'s stock and in no location's — on the road,
+/// sold from nowhere. Received: in `To`'s. Called off: back in `From`'s. Each step is a `StockMove` too.
+public entity StockTransfer {
+  [Required] Variant Variant;
+  [Required] StockLocation From;
+  [Required] StockLocation To;
+  int Quantity;
+  TransferStatus Status = TransferStatus.InTransit;
+  DateTime SentAt;
+  DateTime? ReceivedAt;
+  Principal? SentBy;
+  Principal? ReceivedBy;
+  [MaxLength(200)] string? Note;
+  security { allow read, create, update when IsShopStaff; }
+
+  /// The goods of a transfer have arrived — on `To`'s shelf now.
+  [Authorize(IsShopStaff)]
+  public void Receive() {
+    if (this.Status != TransferStatus.InTransit) { throw new Exception($"That transfer is {this.Status.Label.ToLower()}."); }
+    StockLocation.MoveStockAt(this.To, this.Variant, this.Quantity, 0, StockReason.TransferIn, transfer: this);
+    this.Status = TransferStatus.Received;
+    this.ReceivedAt = DateTime.UtcNow;
+    this.ReceivedBy = Session.CurrentUser;
+    StockAlert.SendWhenBack(this.Variant);
+    UnitOfWork.Commit();
+  }
+
+  /// A transfer that never went, or came back: its goods are on `From`'s shelf again.
+  [Authorize(IsShopStaff)]
+  public void Cancel() {
+    if (this.Status != TransferStatus.InTransit) { throw new Exception($"That transfer is {this.Status.Label.ToLower()}."); }
+    StockLocation.MoveStockAt(this.From, this.Variant, this.Quantity, 0, StockReason.TransferIn, transfer: this);
+    this.Status = TransferStatus.Cancelled;
+    this.ReceivedAt = DateTime.UtcNow;
+    this.ReceivedBy = Session.CurrentUser;
+    StockAlert.SendWhenBack(this.Variant);
+    UnitOfWork.Commit();
+  }
+
+  /// The transfers on their way, oldest first, then the last twenty that arrived or were called off.
+  [Authorize(IsShopStaff)]
+  internal static List<StockTransfer> Transfers() {
+    var open = StockTransfer.Include(t => t.Variant.Product).Include(t => t.From).Include(t => t.To)
+      .Where(t => t.Status == TransferStatus.InTransit).OrderBy(t => t.SentAt).ToList();
+    var done = StockTransfer.Include(t => t.Variant.Product).Include(t => t.From).Include(t => t.To)
+      .Where(t => t.Status != TransferStatus.InTransit).OrderByDescending(t => t.SentAt).Take(20).ToList();
+    return open.Concat(done).ToList();
+  }
+}

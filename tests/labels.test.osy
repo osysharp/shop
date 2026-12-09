@@ -8,7 +8,7 @@ using Osysharp.Workflow;
 string ToMaja(string visit, string delivery) {
   runas (new Visitor { Id = visit }) {
     Bag(visit, "Loafer", "39", 1);
-    return PlaceOrder("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
+    return Order.Place("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
                       "Storgatan 1", "11122", "Stockholm", "SE").Reference;
   }
 }

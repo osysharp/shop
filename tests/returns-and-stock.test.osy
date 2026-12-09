@@ -13,12 +13,12 @@ void a_sent_order_is_returned_in_part_and_refunded_for_those_lines() {
   runas (Desk) { PayAndSend(reference); }
   runas (Maja) {
     var line = OrderLine.Single(l => l.Order.Reference == reference);
-    var ret = ReturnItem(line, 1, "Too small");
-    Assert.Throws<Exception>(() => ReturnItem(line, 2, ""));   // two bought, one already on its way back
+    var ret = ReturnRequest.Open(line, 1, "Too small");
+    Assert.Throws<Exception>(() => ReturnRequest.Open(line, 2, ""));   // two bought, one already on its way back
   }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Refunded, ret.Status);
     Assert.Equal(120m, ret.Amount);
@@ -45,7 +45,7 @@ void a_return_written_for_more_than_was_bought_refunds_nothing() {
   }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    Assert.Throws<Exception>(() => ReceiveReturn(ret, true));
+    Assert.Throws<Exception>(() => ret.Receive(true));
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Requested, ret.Status);
     Assert.Equal(0m, ret.Amount);
@@ -59,18 +59,18 @@ void a_return_goes_back_through_the_carrier_that_brought_it_with_a_code_to_show_
     var reference = "";
     runas (Maja) {
       Bag("v-back", "Loafer", "39", 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
     runas (Desk) { PayAndSend(reference); }
     runas (Maja) {
-      var ret = ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big");
-      var parcel = SendItBack(ret)!;
+      var ret = ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big");
+      var parcel = ret.SendItBack()!;
       Assert.Equal("CODE-" + reference + "-R", parcel.Code);
       Assert.Equal("https://track.example/return/" + reference + "-R", parcel.TrackingUrl);
       Assert.NotEqual("", parcel.QrLink);
       Assert.Equal("", parcel.LabelLink);                          // this carrier gives a QR code, not a label
-      Assert.Equal(parcel.Code, SendItBack(ret)!.Code);             // asked again: the same parcel, not a second one
+      Assert.Equal(parcel.Code, ret.SendItBack()!.Code);             // asked again: the same parcel, not a second one
     }
     runas (Desk) {
       var ret = ReturnRequest.Single();
@@ -89,7 +89,7 @@ void a_return_from_an_order_that_was_collected_is_posted_back_by_the_customer() 
   }
   runas (Desk) { PayAndSend(reference); }
   runas (Maja) {
-    Assert.Null(SendItBack(ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "")));
+    Assert.Null(ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "").SendItBack());
   }
 }
 
@@ -98,11 +98,11 @@ void nothing_is_returned_before_it_is_sent_or_after_the_window_or_by_someone_els
   var reference = "";
   runas (Maja) { reference = Buy("v-early", "Loafer", "39", 1); }
   runas (Maja) {
-    Assert.Throws<Exception>(() => ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""));
+    Assert.Throws<Exception>(() => ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""));
   }
   runas (Desk) { PayAndSend(reference); }
   runas (Olle) {
-    Assert.Equal(0, OrderLine.Count(l => l.Order.Reference == reference && l.Order.Account == MyShopAccount()));
+    Assert.Equal(0, OrderLine.Count(l => l.Order.Reference == reference && l.Order.Account == ShopAccount.Mine()));
   }
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -111,7 +111,7 @@ void nothing_is_returned_before_it_is_sent_or_after_the_window_or_by_someone_els
     UnitOfWork.Commit();
   }
   runas (Maja) {
-    Assert.Throws<Exception>(() => ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""));
+    Assert.Throws<Exception>(() => ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""));
   }
 }
 
@@ -120,11 +120,11 @@ void staff_decline_a_return_and_the_customer_is_told_why() {
   var reference = "";
   runas (Maja) { reference = Buy("v-decl", "Chelsea", "38", 1); }
   runas (Desk) { PayAndSend(reference); }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
-  runas (Maja) { Assert.Throws<Exception>(() => DeclineReturn(ReturnRequest.Single(), "no")); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
+  runas (Maja) { Assert.Throws<Exception>(() => ReturnRequest.Single().Decline("no")); }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    DeclineReturn(ret, "It has been worn.");
+    ret.Decline("It has been worn.");
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Declined, ret.Status);
     Assert.True(ShopMail.Any(m => m.Text.Contains("It has been worn.")));
@@ -135,8 +135,8 @@ void staff_decline_a_return_and_the_customer_is_told_why() {
 [Test(Floor)]
 void a_stock_change_is_recorded_and_whoever_waited_is_mailed_once() {
   Buy("v-last", "Chelsea", "38", 1);
-  Assert.Equal("We will mail you when it is back.", NotifyMe(Pick("Chelsea", "38"), "wait@example.test"));
-  NotifyMe(Pick("Chelsea", "38"), "wait@example.test");
+  Assert.Equal("We will mail you when it is back.", StockAlert.NotifyMe(Pick("Chelsea", "38"), "wait@example.test"));
+  StockAlert.NotifyMe(Pick("Chelsea", "38"), "wait@example.test");
   runas (Desk) {
     Assert.Equal(3, AdjustStock(Pick("Chelsea", "38"), 3, StockReason.Received, "Delivery 12"));
     Assert.Equal(1, StockMove.Count(m => m.Note == "Delivery 12" && m.Change == 3));
@@ -151,7 +151,7 @@ void a_stock_change_is_recorded_and_whoever_waited_is_mailed_once() {
 void a_sold_out_product_waits_for_any_of_its_sizes() {
   Buy("v-gone-38", "Loafer", "38", 2);
   Buy("v-gone-39", "Loafer", "39", 1);
-  Assert.Equal("We will mail you when it is back.", NotifyWhenBack(Product.Single(p => p.Name == "Loafer"), "fan@example.test"));
+  Assert.Equal("We will mail you when it is back.", StockAlert.NotifyWhenBack(Product.Single(p => p.Name == "Loafer"), "fan@example.test"));
   runas (Desk) {
     Assert.Equal(2, StockAlert.Count(a => a.Email == "fan@example.test"));
     AdjustStock(Pick("Loafer", "39"), 1, StockReason.Received, "");
@@ -159,7 +159,7 @@ void a_sold_out_product_waits_for_any_of_its_sizes() {
   }
 }
 
-// Every move of stock is a row (`MoveStockAt` writes one each time): the order holding its goods, the payment selling
+// Every move of stock is a row (`StockLocation.MoveStockAt` writes one each time): the order holding its goods, the payment selling
 // them, the return bringing one back — each naming the order — and the shelf is the running total of those rows.
 [Test(Floor)]
 void every_move_of_stock_is_a_stock_move_and_the_shelf_is_their_running_total() {
@@ -176,10 +176,10 @@ void every_move_of_stock_is_a_stock_move_and_the_shelf_is_their_running_total() 
     Assert.Equal(0, sold.Change);
     Assert.Equal(-2, sold.Held);
   }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too small"); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too small"); }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     var v = Pick("Loafer", "38");
     var moves = StockMove.Where(m => m.Variant == v).ToList();

@@ -1,0 +1,35 @@
+// A product's specification lines: a name and a value, as a product page lists them.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// One line of a product's spec sheet, shown in `Rank` order.
+public entity ProductSpec {
+  [Required] Product Product;
+  [Required, MaxLength(60), Translatable] string Name;
+  [Required, MaxLength(300), Translatable] string Value;
+  int Rank = 0;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// The value of one line of a product's spec sheet — `ProductSpec.ValueOf(bike.Specs, "Frame size")` — or "" when it has none. A spec
+  /// line is [Translatable], so in a language the app speaks the name is matched in THAT language ("Ramstorlek").
+  ///
+  /// ⚑ THE READ HELPERS TAKE THE LOADED ROWS, NOT THE PRODUCT, so any page — the kit's, a look's or your app's — calls
+  ///   them while it renders, and they run in the browser with no round trip: a function that only reads what it is
+  ///   handed is sent to the browser with the page. Load the product with `.Include(p => p.Specs)` (and `Images`,
+  ///   `Variants`) and hand those in. (An entity cannot carry a method yet — `bike.Spec("Year")` is the shape this wants
+  ///   to become.)
+  public static string ValueOf(ProductSpec[] specs, string name) {
+    return specs.Where(s => s.Name == name).Select(s => s.Value).FirstOrDefault() ?? "";
+  }
+
+  /// One spec line of `product` among spec lines read on their own, or "" — `ForProduct(specs, line.ProductId, "Year")`.
+  public static string ForProduct(List<ProductSpec> specs, Guid product, string name) {
+    return specs.Where(s => s.Product.Id == product && s.Name == name).Select(s => s.Value).FirstOrDefault() ?? "";
+  }
+}

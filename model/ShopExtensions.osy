@@ -1,0 +1,23 @@
+// The add-ons an app plugs into the shop, and what the shop tells them.
+namespace Osysharp.Shop;
+
+public static class ShopExtensions {
+  /// Every add-on in the app — every kit's and the app's own — in the composition's order.
+  internal static List<IShopAddOn> Installed() { return App.Implementations<IShopAddOn>(); }
+
+  // SECURITY-INVARIANT(shop-an-add-on-that-cannot-erase-fails-the-erasure): an add-on that throws while erasing a customer
+  // fails the WHOLE erasure, naming the add-on — it runs FIRST (`ShopAccount.EraseFromShop`), so the shop has blanked nothing; the erasure is
+  // left `Failed` with the sentence, the caller is shown it, and asking again retries it. It is never logged and passed
+  // over like the other hooks: a review the Reviews add-on failed to delete would otherwise
+  // survive an erasure the shop recorded as done. Guarded by tests/privacy.test.osy
+  // `an_add_on_that_cannot_erase_the_customer_fails_the_erasure_and_says_which`.
+  internal static void TellErased(ShopAccount account) {
+    foreach (var a in Installed()) {
+      try { a.CustomerErased(account); }
+      catch (Exception ex) {
+        throw new Exception($"The erasure did not run: the shop add-on '{a.Key()}' could not erase what it keeps of the "
+          + $"customer ({ex.Message}). Nothing was erased — try again once it can.");
+      }
+    }
+  }
+}

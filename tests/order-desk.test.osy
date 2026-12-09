@@ -13,7 +13,7 @@ string MajasDelivery(string visit, string size = "39") {
     var reference = "";
     runas (Maja) {
       Bag(visit, "Loafer", size, 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "banktransfer",
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "flat", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
     return reference;
@@ -185,7 +185,7 @@ void an_order_taken_on_the_desk_is_placed_like_a_web_order_and_mails_a_link_to_p
   Assert.DoesNotContain("paid%2F" + reference, posted[0]);
   var back = Regex.Match(posted[0], "paid%2F(g1\\.[A-Za-z0-9_\\-]+)%2Fstripe-");
   Assert.True(back.Success);
-  Assert.Equal(reference, OrderByLink(OrderLink.From(back.Groups[1].Value)).Reference);
+  Assert.Equal(reference, LinkedOrder.PageView(OrderLink.From(back.Groups[1].Value)).Reference);
 }
 
 [Test(Floor)]
@@ -288,8 +288,8 @@ void erasing_a_customer_takes_the_desks_notes_and_the_addresses_their_order_move
     Workflow.Settle(order);
   }
   runas (Maja) {
-    Assert.Contains("Your loafers go out on Monday.", PersonalData(MyShopAccount()));   // her copy carries what the shop wrote her
-    EraseMyAccount();
+    Assert.Contains("Your loafers go out on Monday.", ShopAccount.Mine().PersonalData());   // her copy carries what the shop wrote her
+    ShopAccount.EraseMine();
   }
   runas (Desk) {
     Workflow.Settle(ShopErasure.Single());
@@ -303,7 +303,7 @@ void erasing_a_customer_takes_the_desks_notes_and_the_addresses_their_order_move
 [Test(Floor)]
 void a_links_payment_request_adds_up_to_the_order_with_delivery_and_mixed_vat() {
   runas (Desk) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     shop.VatPercent = 25m;
     shop.VatReducedPercent = 12m;
     Product.Single(p => p.Name == "Loafer").Vat = VatClass.Reduced;
@@ -317,7 +317,7 @@ void a_links_payment_request_adds_up_to_the_order_with_delivery_and_mixed_vat() 
     var order = Order.Single(o => o.Reference == receipt.Reference);
     Assert.Equal(OrderStatus.Reserved, order.Status);
     var request = PaymentRequestFor(order);
-    Assert.Equal(Minor(order.Total), request.Amount);
+    Assert.Equal(ShopPayments.MinorUnits(order.Total), request.Amount);
     Assert.Equal(request.Amount, request.Lines.Sum(l => l.UnitPrice * l.Quantity));
     Assert.Equal(2, request.Lines.Count(l => l.Name.StartsWith("Parcel by weight")));   // delivery shared over both rates
   }

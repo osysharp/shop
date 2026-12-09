@@ -16,7 +16,7 @@
 //   provider and the provider said so, for THIS bag, recently. The check row is the customer's to write — the checkout
 //   writes it as them — so nothing it SAYS is trusted: a verified check carries a `Seal`, a keyed fingerprint
 //   (`Security.Fingerprint`, keyed by the app — no browser holds the key) over the bag, the provider, the age and the
-//   time, written only by `AgeCheckNow` after the provider's own answer. `PriceBag` counts a check only when its seal
+//   time, written only by `AgeCheck.Now` after the provider's own answer. `Bag.PriceFor` counts a check only when its seal
 //   is the one the server computes for THIS bag, and the order's workflow prices the order again the same way, so a row
 //   written by hand, a seal copied from another bag (another visit, another customer), or a stale one proves nothing.
 //   The provider's handle is kept encrypted with the bag's id inside it (`Crypto.Encrypt`), so a handle lifted from
@@ -99,6 +99,163 @@ public entity AgeCheck {
          || Bag.Owner == user;
     allow read when IsShopStaff;
   }
+
+  /// Whether the checkout can verify the buyer's age, and with what ("BankID") — "" when it cannot: no provider is
+  /// listed, or the one listed is not ready (its certificate not set). The checkout then asks for a date of birth.
+  [AllowAnonymous]
+  public static string VerifiedWith() {
+    var v = App.Setting<ShopSetup>().AgeVerifier;
+    return v != null && v.Offered() ? v.Label : "";
+  }
+
+  /// How long a verification counts for the bag it was made for.
+  internal static TimeSpan ValidFor() { return TimeSpan.FromHours(App.Setting<ShopSetup>().AgeCheckValidHours); }
+
+  /// The server's seal over a verified check's facts, for `bag`.
+  internal static string SealOf(Osysharp.Shop.Bag bag, string provider, int provenAge, DateTime verifiedAt) {
+    return Security.Fingerprint($"age-check|{bag.Id}|{provider}|{provenAge}|{verifiedAt:O}");
+  }
+
+  /// The check that proves `bag`'s buyer at least `age` years old — verified, sealed by the server for THIS bag, and
+  /// recent — or null.
+  internal static AgeCheck? Verified(Osysharp.Shop.Bag bag, int age) {
+    var since = DateTime.UtcNow - ValidFor();
+    var checks = AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Verified && c.ProvenAge >= age
+                                     && c.VerifiedAt != null && c.VerifiedAt > since)
+                         .OrderByDescending(c => c.VerifiedAt).ToList();
+    foreach (var c in checks) {
+      if (c.Seal != null && c.Seal == SealOf(bag, c.Provider, c.ProvenAge, c.VerifiedAt!.Value)) { return c; }
+    }
+    return null;
+  }
+
+  /// Starts verifying the caller's age with the provider the app lists, for the bag they are filling. A check already
+  /// running for the bag is ended first. `returnPath` is the store's page the provider's app returns to on a phone.
+  [AllowAnonymous]
+  public static AgeCheckView Start(string returnPath) {
+    var verifier = App.Setting<ShopSetup>().AgeVerifier;
+    if (verifier == null || !verifier.Offered()) { throw new Exception("This shop does not verify ages. Give your date of birth instead."); }
+    var bag = MyBag.Current(false);
+    if (bag == null || bag.AgeNeeded() == 0) { throw new Exception("Nothing in your bag needs an age."); }
+    foreach (var old in AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Waiting).ToList()) {
+      var handle = OpenHandle(bag, old);
+      if (handle != "") {
+        try { verifier.Cancel(handle); } catch (Exception ex) { Log.Warning($"{verifier.Label} could not end an age check: {ex.Message}"); }
+      }
+      old.Status = AgeCheckStatus.Failed;
+      old.Message = "Started again.";
+    }
+    var shop = ShopSettings.TheShop();
+    var started = verifier.Start(Request.ClientAddress, App.BaseUrl + returnPath,
+                                 $"{shop.Name} asks you to prove that you are {bag.AgeNeeded()} or older.");
+    var check = new AgeCheck {
+      Bag = bag, Provider = verifier.Key, StartedAt = DateTime.UtcNow,
+      SealedHandle = Crypto.Encrypt($"{bag.Id}|{started.Handle}"),
+      AppLink = started.AppLink == "" ? null : started.AppLink,
+    };
+    UnitOfWork.Commit();
+    return check.View(verifier.Label, verifier.Frame(started.Handle, 0));
+  }
+
+  /// The bag's age check as it stands now — asking the provider (at most every two seconds) while it waits. A page
+  /// showing a check calls this every second: a QR code changes every second.
+  [AllowAnonymous]
+  public static AgeCheckView Now() {
+    var bag = MyBag.Current(false);
+    if (bag == null) { return new AgeCheckView(); }
+    var check = AgeCheck.Where(c => c.Bag == bag).OrderByDescending(c => c.StartedAt).FirstOrDefault();
+    var verifier = App.Setting<ShopSetup>().AgeVerifier;
+    if (check == null || verifier == null || verifier.Key != check.Provider) { return new AgeCheckView(); }
+    if (check.Status == AgeCheckStatus.Verified) {
+      // A verification counts while it is sealed for this bag, recent, and old enough for what is in it NOW.
+      var proving = Verified(bag, bag.AgeNeeded());
+      return proving == null ? new AgeCheckView() : proving.View(verifier.Label, "");
+    }
+    if (check.Status == AgeCheckStatus.Failed) { return check.View(verifier.Label, ""); }
+    var handle = OpenHandle(bag, check);
+    if (handle == "") {
+      check.Status = AgeCheckStatus.Failed;
+      check.Message = "That check is not this bag's. Start again.";
+      UnitOfWork.Commit();
+      return check.View(verifier.Label, "");
+    }
+    var now = DateTime.UtcNow;
+    var frame = verifier.Frame(handle, (int)Math.Max(0, (now - check.StartedAt).TotalSeconds));
+    if (check.AskedAt != null && now - check.AskedAt!.Value < TimeSpan.FromSeconds(2)) { return check.View(verifier.Label, frame); }
+    check.AskedAt = now;
+    AgeCheckAnswer answer;
+    try { answer = verifier.Collect(handle); }
+    catch (Exception ex) {
+      Log.Warning($"{verifier.Label} could not be asked about an age check: {ex.Message}");
+      UnitOfWork.Commit();
+      return check.View(verifier.Label, frame);
+    }
+    check.Message = answer.Message == "" ? null : answer.Message;
+    if (answer.Status == AgeCheckStatus.Failed) {
+      check.Status = AgeCheckStatus.Failed;
+      if (answer.Message == "") { check.Message = $"{verifier.Label} did not confirm your age. Try again."; }
+    }
+    if (answer.Status == AgeCheckStatus.Verified) {
+      var needed = bag.AgeNeeded();
+      // The date of birth is compared here and goes no further: what is kept is only that the buyer is old enough.
+      if (answer.BornOn == null || Osysharp.Shop.Bag.AgeOn(answer.BornOn!.Value, DateOnly.FromDateTime(now)) < needed) {
+        check.Status = AgeCheckStatus.Failed;
+        check.Message = $"{verifier.Label} says you are under {needed}. We cannot sell you what is in your bag.";
+      } else {
+        check.Status = AgeCheckStatus.Verified;
+        check.ProvenAge = needed;
+        check.VerifiedAt = now;
+        check.Seal = SealOf(bag, check.Provider, needed, now);
+        check.Message = null;
+        check.SealedHandle = null;                        // done with: nothing is asked of the provider again
+      }
+    }
+    UnitOfWork.Commit();
+    return check.View(verifier.Label, check.Status == AgeCheckStatus.Waiting ? frame : "");
+  }
+
+  /// Ends the bag's running check, at the provider too — the buyer chose to give a date of birth, or left.
+  [AllowAnonymous]
+  public static void Cancel() {
+    var bag = MyBag.Current(false);
+    if (bag == null) { return; }
+    var verifier = App.Setting<ShopSetup>().AgeVerifier;
+    foreach (var c in AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Waiting).ToList()) {
+      var handle = OpenHandle(bag, c);
+      if (verifier != null && handle != "") {
+        try { verifier.Cancel(handle); } catch (Exception ex) { Log.Warning($"{verifier.Label} could not end an age check: {ex.Message}"); }
+      }
+      c.Status = AgeCheckStatus.Failed;
+      c.Message = "Cancelled.";
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// The provider's handle for `check` — "" when the sealed handle is not one the server made for THIS bag.
+  internal static string OpenHandle(Osysharp.Shop.Bag bag, AgeCheck check) {
+    if (check.SealedHandle == null) { return ""; }
+    string plain;
+    try { plain = Crypto.Decrypt(check.SealedHandle!); }
+    catch (Exception ex) { return ""; }
+    var prefix = $"{bag.Id}|";
+    return plain.StartsWith(prefix) ? plain.Substring(prefix.Length) : "";
+  }
+
+  public AgeCheckView View(string provider, string frame) {
+    var view = new AgeCheckView {
+      State = this.Status == AgeCheckStatus.Verified ? "verified" : this.Status == AgeCheckStatus.Failed ? "failed" : "waiting",
+      Message = this.Message ?? "", Provider = provider, ProvenAge = this.ProvenAge,
+      AppLink = this.Status == AgeCheckStatus.Waiting ? this.AppLink ?? "" : "",
+    };
+    // The code the page draws — from the frame, which is derived from the provider's secret, so it is drawn here.
+    if (frame != "") { view.Qr = Qr.Encode(frame); }
+    return view;
+  }
+
+  /// Forgets a bag's age checks — before the bag itself goes.
+  internal static void Forget(Osysharp.Shop.Bag bag) {
+    foreach (var c in AgeCheck.Where(c => c.Bag == bag).ToList()) { c.Delete(); }
+  }
 }
 
 /// What the checkout shows of the bag's age check.
@@ -116,159 +273,3 @@ public class AgeCheckView {
   public int ProvenAge = 0;
 }
 
-/// Whether the checkout can verify the buyer's age, and with what ("BankID") — "" when it cannot: no provider is
-/// listed, or the one listed is not ready (its certificate not set). The checkout then asks for a date of birth.
-[AllowAnonymous]
-public string AgeVerifiedWith() {
-  var v = App.Setting<ShopSetup>().AgeVerifier;
-  return v != null && v.Offered() ? v.Label : "";
-}
-
-/// How long a verification counts for the bag it was made for.
-public TimeSpan AgeCheckValidFor() { return TimeSpan.FromHours(App.Setting<ShopSetup>().AgeCheckValidHours); }
-
-/// The server's seal over a verified check's facts, for `bag`.
-string AgeSeal(Bag bag, string provider, int provenAge, DateTime verifiedAt) {
-  return Security.Fingerprint($"age-check|{bag.Id}|{provider}|{provenAge}|{verifiedAt:O}");
-}
-
-/// The check that proves `bag`'s buyer at least `age` years old — verified, sealed by the server for THIS bag, and
-/// recent — or null.
-public AgeCheck? VerifiedAgeCheck(Bag bag, int age) {
-  var since = DateTime.UtcNow - AgeCheckValidFor();
-  var checks = AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Verified && c.ProvenAge >= age
-                                   && c.VerifiedAt != null && c.VerifiedAt > since)
-                       .OrderByDescending(c => c.VerifiedAt).ToList();
-  foreach (var c in checks) {
-    if (c.Seal != null && c.Seal == AgeSeal(bag, c.Provider, c.ProvenAge, c.VerifiedAt!.Value)) { return c; }
-  }
-  return null;
-}
-
-/// Starts verifying the caller's age with the provider the app lists, for the bag they are filling. A check already
-/// running for the bag is ended first. `returnPath` is the store's page the provider's app returns to on a phone.
-[AllowAnonymous]
-public AgeCheckView StartAgeCheck(string returnPath) {
-  var verifier = App.Setting<ShopSetup>().AgeVerifier;
-  if (verifier == null || !verifier.Offered()) { throw new Exception("This shop does not verify ages. Give your date of birth instead."); }
-  var bag = BagFor(false);
-  if (bag == null || AgeNeeded(bag) == 0) { throw new Exception("Nothing in your bag needs an age."); }
-  foreach (var old in AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Waiting).ToList()) {
-    var handle = OpenHandle(bag, old);
-    if (handle != "") {
-      try { verifier.Cancel(handle); } catch (Exception ex) { Log.Warning($"{verifier.Label} could not end an age check: {ex.Message}"); }
-    }
-    old.Status = AgeCheckStatus.Failed;
-    old.Message = "Started again.";
-  }
-  var shop = TheShop();
-  var started = verifier.Start(Request.ClientAddress, App.BaseUrl + returnPath,
-                               $"{shop.Name} asks you to prove that you are {AgeNeeded(bag)} or older.");
-  var check = new AgeCheck {
-    Bag = bag, Provider = verifier.Key, StartedAt = DateTime.UtcNow,
-    SealedHandle = Crypto.Encrypt($"{bag.Id}|{started.Handle}"),
-    AppLink = started.AppLink == "" ? null : started.AppLink,
-  };
-  UnitOfWork.Commit();
-  return ViewOf(check, verifier.Label, verifier.Frame(started.Handle, 0));
-}
-
-/// The bag's age check as it stands now — asking the provider (at most every two seconds) while it waits. A page
-/// showing a check calls this every second: a QR code changes every second.
-[AllowAnonymous]
-public AgeCheckView AgeCheckNow() {
-  var bag = BagFor(false);
-  if (bag == null) { return new AgeCheckView(); }
-  var check = AgeCheck.Where(c => c.Bag == bag).OrderByDescending(c => c.StartedAt).FirstOrDefault();
-  var verifier = App.Setting<ShopSetup>().AgeVerifier;
-  if (check == null || verifier == null || verifier.Key != check.Provider) { return new AgeCheckView(); }
-  if (check.Status == AgeCheckStatus.Verified) {
-    // A verification counts while it is sealed for this bag, recent, and old enough for what is in it NOW.
-    var proving = VerifiedAgeCheck(bag, AgeNeeded(bag));
-    return proving == null ? new AgeCheckView() : ViewOf(proving, verifier.Label, "");
-  }
-  if (check.Status == AgeCheckStatus.Failed) { return ViewOf(check, verifier.Label, ""); }
-  var handle = OpenHandle(bag, check);
-  if (handle == "") {
-    check.Status = AgeCheckStatus.Failed;
-    check.Message = "That check is not this bag's. Start again.";
-    UnitOfWork.Commit();
-    return ViewOf(check, verifier.Label, "");
-  }
-  var now = DateTime.UtcNow;
-  var frame = verifier.Frame(handle, (int)Math.Max(0, (now - check.StartedAt).TotalSeconds));
-  if (check.AskedAt != null && now - check.AskedAt!.Value < TimeSpan.FromSeconds(2)) { return ViewOf(check, verifier.Label, frame); }
-  check.AskedAt = now;
-  AgeCheckAnswer answer;
-  try { answer = verifier.Collect(handle); }
-  catch (Exception ex) {
-    Log.Warning($"{verifier.Label} could not be asked about an age check: {ex.Message}");
-    UnitOfWork.Commit();
-    return ViewOf(check, verifier.Label, frame);
-  }
-  check.Message = answer.Message == "" ? null : answer.Message;
-  if (answer.Status == AgeCheckStatus.Failed) {
-    check.Status = AgeCheckStatus.Failed;
-    if (answer.Message == "") { check.Message = $"{verifier.Label} did not confirm your age. Try again."; }
-  }
-  if (answer.Status == AgeCheckStatus.Verified) {
-    var needed = AgeNeeded(bag);
-    // The date of birth is compared here and goes no further: what is kept is only that the buyer is old enough.
-    if (answer.BornOn == null || AgeOn(answer.BornOn!.Value, DateOnly.FromDateTime(now)) < needed) {
-      check.Status = AgeCheckStatus.Failed;
-      check.Message = $"{verifier.Label} says you are under {needed}. We cannot sell you what is in your bag.";
-    } else {
-      check.Status = AgeCheckStatus.Verified;
-      check.ProvenAge = needed;
-      check.VerifiedAt = now;
-      check.Seal = AgeSeal(bag, check.Provider, needed, now);
-      check.Message = null;
-      check.SealedHandle = null;                        // done with: nothing is asked of the provider again
-    }
-  }
-  UnitOfWork.Commit();
-  return ViewOf(check, verifier.Label, check.Status == AgeCheckStatus.Waiting ? frame : "");
-}
-
-/// Ends the bag's running check, at the provider too — the buyer chose to give a date of birth, or left.
-[AllowAnonymous]
-public void CancelAgeCheck() {
-  var bag = BagFor(false);
-  if (bag == null) { return; }
-  var verifier = App.Setting<ShopSetup>().AgeVerifier;
-  foreach (var c in AgeCheck.Where(c => c.Bag == bag && c.Status == AgeCheckStatus.Waiting).ToList()) {
-    var handle = OpenHandle(bag, c);
-    if (verifier != null && handle != "") {
-      try { verifier.Cancel(handle); } catch (Exception ex) { Log.Warning($"{verifier.Label} could not end an age check: {ex.Message}"); }
-    }
-    c.Status = AgeCheckStatus.Failed;
-    c.Message = "Cancelled.";
-  }
-  UnitOfWork.Commit();
-}
-
-/// The provider's handle for `check` — "" when the sealed handle is not one the server made for THIS bag.
-string OpenHandle(Bag bag, AgeCheck check) {
-  if (check.SealedHandle == null) { return ""; }
-  string plain;
-  try { plain = Crypto.Decrypt(check.SealedHandle!); }
-  catch (Exception ex) { return ""; }
-  var prefix = $"{bag.Id}|";
-  return plain.StartsWith(prefix) ? plain.Substring(prefix.Length) : "";
-}
-
-AgeCheckView ViewOf(AgeCheck check, string provider, string frame) {
-  var view = new AgeCheckView {
-    State = check.Status == AgeCheckStatus.Verified ? "verified" : check.Status == AgeCheckStatus.Failed ? "failed" : "waiting",
-    Message = check.Message ?? "", Provider = provider, ProvenAge = check.ProvenAge,
-    AppLink = check.Status == AgeCheckStatus.Waiting ? check.AppLink ?? "" : "",
-  };
-  // The code the page draws — from the frame, which is derived from the provider's secret, so it is drawn here.
-  if (frame != "") { view.Qr = Qr.Encode(frame); }
-  return view;
-}
-
-/// Forgets a bag's age checks — before the bag itself goes.
-void ForgetAgeChecks(Bag bag) {
-  foreach (var c in AgeCheck.Where(c => c.Bag == bag).ToList()) { c.Delete(); }
-}

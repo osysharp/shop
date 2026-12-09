@@ -1,0 +1,95 @@
+// A customer's request to return, through a link, until staff answer it.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public enum ReturnAskStatus {
+  [Label("Asked")] Asked,
+  [Label("Answered")] Answered,
+}
+
+/// A return asked for through an order's LINK (`WithLink`) — how a guest, who has no account to return from,
+/// sends something back. The row is the question: the visit writes it, carrying the link it holds; the shop's workflow
+/// checks that link and answers, as the shop — starting the return exactly as an account's would be started — and the
+/// asking function reads the answer and takes the row away again.
+///
+/// SECURITY-INVARIANT(a-link-opens-only-its-own-orders-return-and-receipt): a link opens a return on ITS order's lines and
+///   no other's. The visit writes this row, so everything on it is a claim: the shop checks the link text itself
+///   (`OrderLink.From` — signature, expiry, revocation) and refuses a line that is not that order's, whatever the
+///   visitor wrote. A row written by hand, naming another order's line or carrying no valid link, starts nothing.
+///   Guarded by order-link.test.osy a_link_returns_only_its_own_orders_lines.
+public entity ReturnAsk {
+  /// The order link the visitor holds, as text — checked by the shop, never trusted.
+  [Required, MaxLength(700)] string Link;
+  Guid LineId;
+  int Quantity = 1;
+  [MaxLength(300)] string? Reason;
+  /// The visit that asked — its question is its own, as its bag is.
+  [Required, MaxLength(64)] string VisitId;
+  ReturnAskStatus Status;                            // no default — ReturnAsking owns it
+  /// The shop's answer: the return it is on, or why not.
+  ReturnRequest? Return;
+  [MaxLength(300)] string? Problem;
+  security {
+    allow create, read, delete when IsAnonymous || IsAuthenticated where VisitId == Visitor.Id;
+    allow create, read, delete when IsShopStaff;
+    deny read Link when !IsShopStaff;
+  }
+
+  /// The shop answers a return asked for through a link — as the shop, after checking the link and that the line is its
+  /// order's. The same rules as an account's return (`ReturnLine.CheckReturnable`): sent, inside the window, not more than was
+  /// bought, never a file or a gift card. For the money back, the way it was paid — a guest has no store credit.
+  public void Answer() {
+    // The question is the visitor's to write, so whatever it says of its own answer is wiped first.
+    this.Return = null;
+    this.Problem = null;
+    Order? order = null;
+    try { order = OrderLink.From(this.Link).Row; }
+    catch (Exception) { this.Problem = "This link has expired or is not valid."; return; }
+    var lineId = this.LineId;
+    var line = OrderLine.FirstOrDefault(l => l.Id == lineId);
+    if (line == null || line.Order.Id != order!.Id) { this.Problem = "That is not part of this order."; return; }
+    try { ReturnLine.CheckReturnable(line, this.Quantity, false); }
+    catch (Exception ex) { this.Problem = ex.Message; return; }
+    var theOrder = order!;
+    var open = ReturnRequest.Where(r => r.Order == theOrder && r.Status == ReturnStatus.Requested && r.Replacement == null).FirstOrDefault();
+    if (open == null) { open = new ReturnRequest { Order = theOrder, RequestedAt = DateTime.UtcNow }; }
+    new ReturnLine { Return = open, Line = line, Quantity = this.Quantity, Reason = this.Reason };
+    this.Return = open;
+  }
+
+  /// Sends `quantity` of a line back through the order's link — for a guest, from the order's page; for anyone holding
+  /// the link. The same rules as `ReturnRequest.Open`, refunded the way it was paid. Answers "" when the return is started (or
+  /// the line added to the one waiting for the parcel), else the sentence to show.
+  [AllowAnonymous]
+  public static string WithLink(OrderLink link, Guid lineId, int quantity, string reason) {
+    var said = reason.Trim();
+    var ask = new ReturnAsk { Link = $"{link}", LineId = lineId, Quantity = quantity, Reason = said == "" ? null : said,
+                              VisitId = Visitor.Id };
+    UnitOfWork.Commit();
+    // Answered by the shop's workflow by now.
+    var problem = ask.Problem ?? (ask.Return == null ? "The return could not be started." : "");
+    ask.Delete();
+    UnitOfWork.Commit();
+    return problem;
+  }
+}
+
+public workflow ReturnAsking {
+  Tracks    = ReturnAsk.Status;
+  Autostart = true;
+  Initial   = Asked;
+  state Asked {
+    enter {
+      this.Item.Answer();
+      goto Answered;
+    }
+  }
+  terminal success Answered { }
+}
+
+// ── return labels ───────────────────────────────────────────────────────────────────────────────────────────────

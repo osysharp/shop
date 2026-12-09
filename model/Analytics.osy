@@ -25,6 +25,30 @@ public entity ShopPurchaseReport {
     allow read, create, delete when IsAnonymous || IsAuthenticated where VisitId == Visitor.Id;
     allow read, create, delete when IsShopStaff;
   }
+
+  /// Leaves the sale to be reported — when the app has analytics at all. Called as the order is placed.
+  internal static void NoteSaleForAnalytics(Osysharp.Shop.Order order, bool waitForPayment) {
+    var visitId = Visitor.Id;
+    if (App.Setting<AnalyticsSetup>().Provider == AnalyticsProvider.None || visitId == null || visitId == "") { return; }
+    new ShopPurchaseReport { Order = order, VisitId = visitId, WaitForPayment = waitForPayment };
+    UnitOfWork.Commit();
+  }
+
+  /// A sale nobody came back for (a payment page abandoned, a browser never reopened) is let go after a month. Swept by
+  /// the order's workflow, as the shop: a visitor can clear only its own visit's reports, so the sweep that reaches every
+  /// visit's cannot be one it runs.
+  internal static void ForgetStale() {
+    var cutoff = DateTime.UtcNow.AddDays(-30);
+    foreach (var old in ShopPurchaseReport.Where(r => r.CreatedAt < cutoff).Take(20).ToList()) { old.Delete(); }
+  }
+
+  /// The store's frame has reported this visit's sale — it is not offered again.
+  [Server, AllowAnonymous]
+  public static void Reported(string reference) {
+    var visitId = Visitor.Id;
+    foreach (var r in ShopPurchaseReport.Where(r => r.VisitId == visitId && r.Order.Reference == reference).ToList()) { r.Delete(); }
+    UnitOfWork.Commit();
+  }
 }
 
 /// Where the store's pages are, and its currency — what the frame's analytics needs to name a page's events.
@@ -32,34 +56,11 @@ public class ShopAnalyticsSetup {
   public string ProductPath = "";
   public string CheckoutPath = "";
   public string Currency = "";
+
+  [Server, AllowAnonymous]
+  public static ShopAnalyticsSetup Current() {
+    var setup = App.Setting<ShopSetup>();
+    return new ShopAnalyticsSetup { ProductPath = setup.ProductPath, CheckoutPath = setup.CheckoutPath, Currency = ShopSettings.TheShop().Currency };
+  }
 }
 
-[AllowAnonymous]
-public ShopAnalyticsSetup ShopAnalyticsPaths() {
-  var setup = App.Setting<ShopSetup>();
-  return new ShopAnalyticsSetup { ProductPath = setup.ProductPath, CheckoutPath = setup.CheckoutPath, Currency = TheShop().Currency };
-}
-
-/// Leaves the sale to be reported — when the app has analytics at all. Called as the order is placed.
-void NoteSaleForAnalytics(Order order, bool waitForPayment) {
-  var visitId = Visitor.Id;
-  if (App.Setting<AnalyticsSetup>().Provider == AnalyticsProvider.None || visitId == null || visitId == "") { return; }
-  new ShopPurchaseReport { Order = order, VisitId = visitId, WaitForPayment = waitForPayment };
-  UnitOfWork.Commit();
-}
-
-/// A sale nobody came back for (a payment page abandoned, a browser never reopened) is let go after a month. Swept by
-/// the order's workflow, as the shop: a visitor can clear only its own visit's reports, so the sweep that reaches every
-/// visit's cannot be one it runs.
-void ForgetStalePurchaseReports() {
-  var cutoff = DateTime.UtcNow.AddDays(-30);
-  foreach (var old in ShopPurchaseReport.Where(r => r.CreatedAt < cutoff).Take(20).ToList()) { old.Delete(); }
-}
-
-/// The store's frame has reported this visit's sale — it is not offered again.
-[AllowAnonymous]
-public void ShopPurchaseReported(string reference) {
-  var visitId = Visitor.Id;
-  foreach (var r in ShopPurchaseReport.Where(r => r.VisitId == visitId && r.Order.Reference == reference).ToList()) { r.Delete(); }
-  UnitOfWork.Commit();
-}

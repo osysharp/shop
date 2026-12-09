@@ -7,7 +7,7 @@ using Osysharp.Workflow;
 string Placed(string visit, string delivery) {
   runas (new Visitor { Id = visit }) {
     Bag(visit, "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
                                delivery == "collect" ? "" : "Storgatan 1", delivery == "collect" ? "" : "11122",
                                delivery == "collect" ? "" : "Stockholm", delivery == "collect" ? "" : "SE").Reference;
     return reference;
@@ -76,11 +76,11 @@ void a_collection_is_ready_then_collected_which_is_its_delivery() {
   runas (Desk) {
     var order = PaidNow(reference);
     MarkPacked(order);   Workflow.Settle(order);
-    Assert.Equal("Ready to collect", StatusText(order));
+    Assert.Equal("Ready to collect", order.StatusText());
     Assert.True(ShopMail.Any(m => m.Subject.StartsWith("Ready to collect — order " + order.Reference)));
     MarkSent(order, ""); Workflow.Settle(order);
     Assert.Equal(OrderStatus.Delivered, order.Status);
-    Assert.Equal("Collected", StatusText(order));
+    Assert.Equal("Collected", order.StatusText());
   }
 }
 
@@ -94,7 +94,7 @@ void a_delivered_order_can_still_be_returned() {
   runas (Desk) { PayAndSend(reference); }
   runas (Maja) {
     Assert.Equal(OrderStatus.Delivered, Order.Single(o => o.Reference == reference).Status);
-    ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "");
+    ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "");
   }
   runas (Desk) { Assert.Equal(1, ReturnRequest.Count()); }
 }

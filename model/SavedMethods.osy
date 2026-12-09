@@ -27,28 +27,28 @@ public entity SavedPaymentMethod {
     allow delete when IsShopStaff;
     deny read Ref when !IsShopStaff;
   }
-}
 
-/// Keeps what the provider answered — once per reference.
-void KeepPaymentMethod(ShopAccount account, string provider, string reference, string label) {
-  if (SavedPaymentMethod.Any(m => m.Account == account && m.Ref == reference)) { return; }
-  new SavedPaymentMethod { Account = account, Provider = provider, Ref = reference,
-                           Label = label == "" ? "Saved payment method" : label, SavedAt = DateTime.UtcNow };
-}
+  /// Keeps what the provider answered — once per reference.
+  internal static void Keep(ShopAccount account, string provider, string reference, string label) {
+    if (SavedPaymentMethod.Any(m => m.Account == account && m.Ref == reference)) { return; }
+    new SavedPaymentMethod { Account = account, Provider = provider, Ref = reference,
+                             Label = label == "" ? "Saved payment method" : label, SavedAt = DateTime.UtcNow };
+  }
 
-void ForgetMethodAtProvider(SavedPaymentMethod m) {
-  var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == m.Provider);
-  if (provider == null) { return; }
-  try { provider.ForgetMethod(m.Ref); }
-  catch (Exception ex) { Log.Warning($"{provider.Label} could not forget a saved way to pay: {ex.Message}"); }
-}
+  internal void ForgetAtProvider() {
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == this.Provider);
+    if (provider == null) { return; }
+    try { provider.ForgetMethod(this.Ref); }
+    catch (Exception ex) { Log.Warning($"{provider.Label} could not forget a saved way to pay: {ex.Message}"); }
+  }
 
-/// Stops keeping a way to pay — at the provider too.
-[Authorize(IsShopStaff)]
-public void ForgetPaymentMethod(SavedPaymentMethod m) {
-  ForgetMethodAtProvider(m);
-  m.Delete();
-  UnitOfWork.Commit();
+  /// Stops keeping a way to pay — at the provider too.
+  [Authorize(IsShopStaff)]
+  public void Forget() {
+    this.ForgetAtProvider();
+    this.Delete();
+    UnitOfWork.Commit();
+  }
 }
 
 /// What charging a kept way to pay came to.
@@ -58,23 +58,3 @@ public class SavedCharge {
   public string Message = "";
 }
 
-/// Pays a reserved `order` from a way to pay the customer kept — a renewal, with nobody there. Paid moves the order as
-/// any payment does; a refusal leaves it reserved and answers why.
-[Authorize(IsShopStaff)]
-public SavedCharge ChargeSavedMethod(Order order, SavedPaymentMethod method) {
-  if (order.Status != OrderStatus.Reserved) { throw new Exception($"{order.Reference} is {order.Status.Label}, not waiting for payment."); }
-  if (order.Account != method.Account) { throw new Exception("That way to pay is not this customer's."); }
-  var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == method.Provider);
-  if (provider == null || !provider.SavesMethods) { throw new Exception("This shop no longer takes that way to pay."); }
-  var shop = TheShop();
-  var contact = order.Contact.FirstOrDefault();
-  var check = provider.ChargeSaved(method.Ref, new PaymentRequest {
-    Reference = order.Reference, Currency = OrderCurrency(order), Amount = Minor(AmountDue(order)),
-    Description = $"{shop.Name} — order {order.Reference}", CustomerEmail = contact == null ? null : contact.Email,
-    IdempotencyKey = order.Id.ToString(),
-  });
-  if (check.State == PaymentState.Paid || check.State == PaymentState.Authorized) {
-    OrderLifecycle.CorrelatePaymentReceived(order.Reference, method.Label, check.ProviderRef, "", "");
-  }
-  return new SavedCharge { State = check.State, Message = check.Message };
-}

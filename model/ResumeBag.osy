@@ -1,0 +1,38 @@
+// The link that opens a bag on another device, and what it shows.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+/// A link that opens one signed-in customer's bag on any device — what the reminder about a bag left behind carries
+/// (mail/Lists.osy). It reads the bag's lines, never whose bag it is (see the rules on `Bag`), and it is taken back
+/// once the bag is ordered or emptied (`Bag.EndLinks`).
+public grant ResumeBag for Bag { Expires = TimeSpan.FromDays(7); }
+
+/// One thing in a bag opened from a link, as it stands NOW — the shop's price today, and whether it can still be had.
+public class ResumeBagLine {
+  public Guid Product;
+  public Guid Variant;
+  public string Name = "";
+  /// "250 g" — the variant's label, "" when the product has only one.
+  public string Size = "";
+  public int Quantity = 1;
+  /// Today's price for one, and for all of them.
+  public decimal Price = 0;
+  public decimal Amount = 0;
+  /// "" when it can come along as it is; otherwise what has changed ("Sold out", "Only 2 left").
+  public string Problem = "";
+}
+
+/// What a bag link's page shows.
+public class ResumeBagView {
+  public List<ResumeBagLine> Lines = [];
+  /// The visitor is signed in as the bag's owner — the bag is theirs already, on this device too.
+  public bool Yours = false;
+  /// Where the store keeps its bag — where the page goes once the bag is here.
+  public string BagPath = "/bag";
+  /// What what can come along costs today.
+  public decimal Total = 0;
+}

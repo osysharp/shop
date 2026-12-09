@@ -7,7 +7,7 @@ using Osysharp.Workflow;
 /// Staff give Maja `amount` of store credit, and the grant is settled.
 void GiveMaja(decimal amount, string reason) {
   runas (Desk) {
-    GrantCredit(ShopAccount.Single(a => a.Email == "maja@example.test"), amount, reason);
+    ShopAccount.Single(a => a.Email == "maja@example.test").GrantCredit(amount, reason);
     Workflow.Settle(StoreCreditGrant.OrderByDescending(g => g.At).First());
   }
 }
@@ -16,19 +16,19 @@ void GiveMaja(decimal amount, string reason) {
 void staff_give_credit_with_a_reason_and_the_customer_reads_it_on_their_account() {
   GiveMaja(50m, "Your parcel came a week late.");
   runas (Maja) {
-    var mine = MyStoreCredit();
+    var mine = ShopAccount.MyStoreCredit();
     Assert.Equal(50m, mine.Balance);
     Assert.Equal(1, mine.Lines.Count);
     Assert.Equal("From the shop", mine.Lines[0].What);
     Assert.Equal("Your parcel came a week late.", mine.Lines[0].Note);
-    Assert.Equal(50m, MyCreditBalance());
+    Assert.Equal(50m, ShopAccount.MyCreditBalance());
   }
   runas (Desk) {
     Assert.True(ShopMail.Any(m => m.To == "maja@example.test" && m.Text.Contains("Your parcel came a week late.")));
-    Assert.Equal(50m, CreditOf(ShopAccount.Single(a => a.Email == "maja@example.test")).Balance);
+    Assert.Equal(50m, ShopAccount.Single(a => a.Email == "maja@example.test").Credit().Balance);
     // A grant needs a reason and an amount above nothing.
-    Assert.Throws<Exception>(() => GrantCredit(ShopAccount.Single(a => a.Email == "maja@example.test"), 10m, " "));
-    Assert.Throws<Exception>(() => GrantCredit(ShopAccount.Single(a => a.Email == "maja@example.test"), 0m, "Nothing"));
+    Assert.Throws<Exception>(() => ShopAccount.Single(a => a.Email == "maja@example.test").GrantCredit(10m, " "));
+    Assert.Throws<Exception>(() => ShopAccount.Single(a => a.Email == "maja@example.test").GrantCredit(0m, "Nothing"));
   }
 }
 
@@ -39,9 +39,9 @@ void a_customer_reads_only_their_own_credit_and_nobody_can_write_it() {
     // Olle holds none, and cannot see Maja's.
     Assert.Equal(0, StoreCredit.Count());
     Assert.Equal(0, StoreCreditEntry.Count());
-    Assert.Equal(0m, MyStoreCredit().Balance);
+    Assert.Equal(0m, ShopAccount.MyStoreCredit().Balance);
     // …nor give himself some.
-    Assert.Throws<Exception>(() => GrantCredit(MyShopAccount()!, 1000m, "Because"));
+    Assert.Throws<Exception>(() => ShopAccount.Mine()!.GrantCredit(1000m, "Because"));
   }
   runas (Maja) {
     Assert.Equal(40m, StoreCredit.Single().Balance);
@@ -61,8 +61,8 @@ void the_checkout_pays_part_with_credit_and_a_refund_puts_it_back() {
     var reference = "";
     runas (Maja) {
       Bag("v-credit", "Loafer", "38", 1);
-      UseStoreCredit(true);
-      var quote = CheckoutQuote("collect", "");
+      StoreCredit.Use(true);
+      var quote = ShopCheckout.Quote("collect", "");
       Assert.Equal(120m, quote.Total);
       Assert.Equal(50m, quote.Credit);
       Assert.Equal(70m, quote.ToPay);
@@ -71,13 +71,13 @@ void the_checkout_pays_part_with_credit_and_a_refund_puts_it_back() {
       Assert.Equal(120m, receipt.Total);
       Assert.Equal(50m, receipt.Credit);
       Assert.Equal(70m, receipt.ToPay);
-      Assert.Equal(0m, MyCreditBalance());
-      Assert.Equal("Spent", MyStoreCredit().Lines[0].What);
+      Assert.Equal(0m, ShopAccount.MyCreditBalance());
+      Assert.Equal("Spent", ShopAccount.MyStoreCredit().Lines[0].What);
     }
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
       Assert.Equal(50m, order.CreditUsed);
-      Assert.Equal(70m, AmountDue(order));
+      Assert.Equal(70m, ReturnRequest.AmountDue(order));
       // The invoice is the whole price — store credit is a way to pay, not money off.
       MarkPaid(order, "");
       Workflow.Settle(order);
@@ -87,13 +87,13 @@ void the_checkout_pays_part_with_credit_and_a_refund_puts_it_back() {
       Assert.Equal(OrderStatus.Refunded, order.Status);
     }
     runas (Maja) {
-      Assert.Equal(50m, MyCreditBalance());
-      Assert.Equal("Given back", MyStoreCredit().Lines[0].What);
+      Assert.Equal(50m, ShopAccount.MyCreditBalance());
+      Assert.Equal("Given back", ShopAccount.MyStoreCredit().Lines[0].What);
       // each line keeps its facts (why, which order) and is said when it is read, in the reader's language.
-      Assert.Equal($"Refunded — order {reference}", MyStoreCredit().Lines[0].Note);
-      Assert.Equal($"Order {reference}", MyStoreCredit().Lines[1].Note);
+      Assert.Equal($"Refunded — order {reference}", ShopAccount.MyStoreCredit().Lines[0].Note);
+      Assert.Equal($"Order {reference}", ShopAccount.MyStoreCredit().Lines[1].Note);
       Session.SetLanguage("sv");
-      Assert.Equal($"Återbetald, order {reference}", MyStoreCredit().Lines[0].Note);
+      Assert.Equal($"Återbetald, order {reference}", ShopAccount.MyStoreCredit().Lines[0].Note);
       Session.SetLanguage("en");
     }
   }
@@ -106,24 +106,24 @@ void credit_that_covers_it_all_pays_the_order_there_and_then() {
     var reference = "";
     runas (Maja) {
       Bag("v-all", "Loafer", "39", 1);
-      UseStoreCredit(true);
+      StoreCredit.Use(true);
       reference = CheckoutWith("v-all", "storecredit").Reference;
-      Assert.Equal(80m, MyCreditBalance());
+      Assert.Equal(80m, ShopAccount.MyCreditBalance());
     }
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
       Workflow.Settle(order);
       Assert.Equal(OrderStatus.Paid, order.Status);
       Assert.Equal("Store credit", order.PaidWith);
-      Assert.Equal(0m, AmountDue(order));
+      Assert.Equal(0m, ReturnRequest.AmountDue(order));
       Assert.Equal(1, Invoice.Count(i => i.Order == order));
     }
     // Not enough credit for all of it: "store credit" alone is refused before anything is placed.
     runas (Maja) {
       Bag("v-short", "Chelsea", "38", 1);
-      runas (new Visitor { Id = "v-short" }) { UseStoreCredit(true); }
+      runas (new Visitor { Id = "v-short" }) { StoreCredit.Use(true); }
       Assert.Throws<Exception>(() => CheckoutWith("v-short", "storecredit"));
-      Assert.Equal(80m, MyCreditBalance());
+      Assert.Equal(80m, ShopAccount.MyCreditBalance());
     }
   }
 }
@@ -137,9 +137,9 @@ void two_checkouts_cannot_spend_more_than_the_balance() {
     var first = "";
     runas (Maja) {
       Bag("v-tab", "Loafer", "38", 1);
-      UseStoreCredit(true);
+      StoreCredit.Use(true);
       first = CheckoutWith("v-tab", "storecredit").Reference;
-      Assert.Equal(30m, MyCreditBalance());
+      Assert.Equal(30m, ShopAccount.MyCreditBalance());
     }
     // The second tab's order was priced while the credit was still there: it asks for 120 of credit the workflow no
     // longer finds. (Written here as an order the shop priced itself — its price is not what is in question, the credit
@@ -157,7 +157,7 @@ void two_checkouts_cannot_spend_more_than_the_balance() {
       Assert.True(second.CreditShort);
       Assert.Equal(1, Pick("Loafer", "38").Stock);          // the goods were not taken for it either
     }
-    runas (Maja) { Assert.Equal(30m, MyCreditBalance()); }
+    runas (Maja) { Assert.Equal(30m, ShopAccount.MyCreditBalance()); }
     runas (Desk) {
       // The ledger adds up to the balance, and the balance never went below nothing.
       var credit = StoreCredit.Single();
@@ -187,15 +187,15 @@ void nobody_spends_another_customers_credit() {
     runas (Olle) {
       // …while the same order on his own account is written — so the refusal above is about whose account it names.
       new Order { Fulfilment = Fulfilment.Collect, DeliveryMethod = "collect", PaymentMethod = "banktransfer",
-                  Subtotal = 100m, Total = 100m, Account = MyShopAccount(), PlacedAt = DateTime.UtcNow, Reference = "KT-NOCREDIT" };
+                  Subtotal = 100m, Total = 100m, Account = ShopAccount.Mine(), PlacedAt = DateTime.UtcNow, Reference = "KT-NOCREDIT" };
       UnitOfWork.Commit();
       Assert.Equal(1, Order.Count(o => o.Reference == "KT-NOCREDIT"));
       // Using credit at the checkout spends one's own — Olle has none.
       Bag("v-olle", "Loafer", "39", 1);
-      UseStoreCredit(true);
-      Assert.Equal(0m, CheckoutQuote("collect", "").Credit);
+      StoreCredit.Use(true);
+      Assert.Equal(0m, ShopCheckout.Quote("collect", "").Credit);
     }
-    runas (Maja) { Assert.Equal(100m, MyCreditBalance()); }
+    runas (Maja) { Assert.Equal(100m, ShopAccount.MyCreditBalance()); }
   }
 }
 
@@ -205,12 +205,12 @@ void a_return_can_come_back_as_store_credit() {
   runas (Maja) { reference = Buy("v-rc", "Chelsea", "38", 1); }
   runas (Desk) { PayAndSend(reference); }
   runas (Maja) {
-    var ret = ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too tight", true);
+    var ret = ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too tight", true);
     Assert.True(ret.AsCredit);
   }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Refunded, ret.Status);
     Assert.Equal(190m, ret.CreditAmount);
@@ -219,9 +219,9 @@ void a_return_can_come_back_as_store_credit() {
     Assert.Throws<Exception>(() => RefundOrder(Order.Single(o => o.Reference == reference), "", false));
   }
   runas (Maja) {
-    Assert.Equal(190m, MyCreditBalance());
-    Assert.Equal("Return", MyStoreCredit().Lines[0].What);
-    Assert.Equal($"Return on {reference}", MyStoreCredit().Lines[0].Note);
+    Assert.Equal(190m, ShopAccount.MyCreditBalance());
+    Assert.Equal("Return", ShopAccount.MyStoreCredit().Lines[0].What);
+    Assert.Equal($"Return on {reference}", ShopAccount.MyStoreCredit().Lines[0].Note);
   }
 }
 
@@ -232,20 +232,20 @@ void a_return_from_an_order_paid_partly_with_credit_goes_back_in_the_same_parts(
     var reference = "";
     runas (Maja) {
       Bag("v-parts", "Loafer", "38", 1);
-      UseStoreCredit(true);
+      StoreCredit.Use(true);
       reference = Checkout("v-parts").Reference;       // 120: 60 credit, 60 by transfer
     }
     runas (Desk) { PayAndSend(reference); }
-    runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
+    runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
     runas (Desk) {
       var ret = ReturnRequest.Single();
-      ReceiveReturn(ret, true);
+      ret.Receive(true);
       Workflow.Settle(ret);
       Assert.Equal(120m, ret.Amount);
       Assert.Equal(60m, ret.CreditAmount);             // the credit's part back to credit…
       Assert.True(ShopMail.Any(m => m.Text.Contains("We have refunded")));   // …the rest back the way it was paid
     }
-    runas (Maja) { Assert.Equal(60m, MyCreditBalance()); }
+    runas (Maja) { Assert.Equal(60m, ShopAccount.MyCreditBalance()); }
   }
 }
 
@@ -256,12 +256,12 @@ void a_reservation_called_off_gives_its_credit_back() {
     var reference = "";
     runas (Maja) {
       Bag("v-off", "Loafer", "39", 1);
-      UseStoreCredit(true);
+      StoreCredit.Use(true);
       reference = Checkout("v-off").Reference;
-      Assert.Equal(0m, MyCreditBalance());
-      CancelMyOrder(Order.Single(o => o.Reference == reference));
+      Assert.Equal(0m, ShopAccount.MyCreditBalance());
+      ShopAccount.CancelMyOrder(Order.Single(o => o.Reference == reference));
     }
     runas (Desk) { Workflow.Settle(Order.Single(o => o.Reference == reference)); }
-    runas (Maja) { Assert.Equal(30m, MyCreditBalance()); }
+    runas (Maja) { Assert.Equal(30m, ShopAccount.MyCreditBalance()); }
   }
 }

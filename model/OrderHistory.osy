@@ -1,0 +1,11 @@
+// The orders of whoever is signed in.
+namespace Osysharp.Shop;
+
+public static class OrderHistory {
+  /// The signed-in customer's orders, newest first. Empty for a visitor.
+  public static List<Order> Mine() {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    return Order.Where(o => o.Account == me).OrderByDescending(o => o.PlacedAt).ToList();
+  }
+}

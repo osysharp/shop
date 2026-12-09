@@ -1,0 +1,116 @@
+// What an order is placed as, and the bag priced for it.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// Everything an order is placed from besides the bag: who, where, how it reaches them and how they pay, and whose VAT.
+public class Placement {
+  public string Name = "";
+  public string Email = "";
+  public string Phone = "";
+  public string Street = "";
+  public string PostCode = "";
+  public string City = "";
+  public string Country = "";
+  public DeliveryChoice Way = new DeliveryChoice();
+  public PaymentChoice Pay = new PaymentChoice();
+  public Fulfilment Fulfilment = Fulfilment.Deliver;
+  /// ISO 3166 alpha-2 whose VAT applies — "" for the shop's own (a collection).
+  public string VatCountry = "";
+  /// What the SHOP takes off beside the add-ons — a subscription's credit for days not used. Only the shop's own
+  /// callers fill it (`Bag.PlaceForAccount` is staff-only); capped, with the add-ons, at what the goods cost.
+  public List<Adjustment> Credits = [];
+  /// Keep the way the customer pays, for charges they are not there for (a subscription's). Only with an account,
+  /// and only where the provider can (`SavesMethods`).
+  public bool SaveMethod = false;
+  /// Open the provider's payment page now — the checkout's case. False for an order placed with nobody there to send
+  /// to it (a renewal): it is paid from a kept way to pay, or the customer is sent a link.
+  public bool StartPayment = true;
+  /// Pay with the signed-in customer's store credit — as much of the total as they hold.
+  public bool UseCredit = false;
+  /// For an exchange's replacement: the order whose goods are coming back for these.
+  public Order? ExchangeFor = null;
+  /// How many days the goods are held unpaid — 0: the shop's own `HoldDays`. An exchange waits for its parcel.
+  public int HoldDays = 0;
+  /// Placed by the shop itself — staff, or a workflow acting for the shop — so the order's workflow takes its price as
+  /// it is (`Order.PlacedByShop`). Set only by the shop's own callers; the order's create rule refuses it from anyone
+  /// else.
+  public bool ByShop = false;
+  /// Sold over the counter of `SoldAt` (Counter.osy): no payment page, no provider at placing — the counter takes the
+  /// money next; the ID seen at the counter is the age check.
+  public bool AtCounter = false;
+  public StockLocation? SoldAt = null;
+  /// What the customer's store credit pays, at a counter — what the code-confirmed customer holds (the order's workflow
+  /// takes it from their balance as it stands, as the shop).
+  public decimal CounterCredit = 0;
+}
+
+/// A line of an order as the shop prices it.
+public class PricedLine {
+  public Variant? Variant = null;
+  public int Quantity = 1;
+  /// One unit, as it is charged — without VAT for a sale that carries none.
+  public decimal Price = 0;
+  public decimal VatPercent = 0;
+  public string ProductName = "";
+  /// The agreed or the variant's label, "" for none.
+  public string Label = "";
+  /// The bag line it was priced from — null for a line the shop wrote.
+  public BagLine? From = null;
+}
+
+/// An order's VAT at one rate, as the shop prices it.
+public class PricedVat {
+  public decimal Percent = 0;
+  public decimal Gross = 0;
+  public decimal Vat = 0;
+  public string? Country = null;
+}
+
+/// What an order costs — worked out by `Bag.PriceFor`. It says nothing of HOW it is paid (store credit, a provider): that
+/// is the customer's choice, and changes no price.
+public class PricedOrder {
+  /// The currency it is priced in — the bag's (`ExchangeRate.BagCurrency`) — and the day's rate that priced it (1: the shop's own).
+  public string Currency = "";
+  public decimal Rate = 1;
+  public DateTime? RateDate = null;
+  public string? RateSource = null;
+  public decimal Subtotal = 0;
+  public decimal Discount = 0;
+  public decimal Delivery = 0;
+  public decimal Total = 0;
+  /// Of `Total`, what is gift cards sold — without VAT and out of `VatRates` unless they are sold as single-purpose
+  /// vouchers (`GiftCardsSinglePurpose`), whose VAT is `GiftCardsSoldVat`.
+  public decimal GiftCardsSold = 0;
+  public bool GiftCardsSinglePurpose = false;
+  public decimal GiftCardsSoldVat = 0;
+  /// What the gift cards on the bag pay (never a customer's to choose — as much as they hold), and of it what
+  /// single-purpose cards pay, with the VAT already paid inside that part.
+  public decimal GiftCardUsed = 0;
+  public decimal SinglePurposeUsed = 0;
+  public decimal VoucherVat = 0;
+  /// The VAT included in `Total`.
+  public decimal Vat = 0;
+  public bool ReverseCharge = false;
+  public bool Exported = false;
+  public string? BuyerVatNumber = null;
+  public string? BuyerCompany = null;
+  /// The age the goods need (0: none), and the date of birth that proves it — or, verified, who proved it and when
+  /// (and then no date of birth).
+  public int AgeChecked = 0;
+  public DateOnly? BornOn = null;
+  public string? AgeVerifiedBy = null;
+  public DateTime? AgeVerifiedAt = null;
+  public int HoldDays = 0;
+  public List<Adjustment> Adjustments = [];
+  public List<PricedLine> Lines = [];
+  public List<PricedVat> VatRates = [];
+  /// What a payment provider is shown — the goods, delivery and anything taken off, per VAT rate; they add up to `Total`.
+  public List<PaymentLine> PaymentLines = [];
+}

@@ -1,0 +1,123 @@
+// One line of a bag: a variant and how many.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+public entity BagLine {
+  [CreatedAt] DateTime? CreatedAt;
+  [ModifiedAt] DateTime? ModifiedAt;
+  [Required] Bag Bag;
+  [Required] Variant Variant;
+  int Quantity = 1;
+  /// What one cost when it went in — so a price that moved since can be pointed out rather than sprung at checkout.
+  decimal PriceWhenAdded;
+  /// A price the SHOP agreed for this line — a subscription's, per its interval. Never the customer's to write.
+  [ForeignKey(Line)] AgreedLinePrice[] Agreed;
+  /// For a gift card: its amount and who it is for (GiftCards.osy) — at most one.
+  [ForeignKey(Line)] GiftCardChoice[] Gift;
+  security {
+    // SECURITY-INVARIANT(a-guest-row-is-its-visits) — a line is its bag's: a guest's only to its own visit.
+    allow create, update, delete when IsAnonymous || IsAuthenticated
+      where Bag.Owner == null && Bag.VisitId == Visitor.Id
+         || Bag.Owner == user;
+    allow create, update, delete when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
+    allow create, update, delete when IsShopStaff;
+    allow read when IsAnonymous || IsAuthenticated
+      where Bag.Owner == null && Bag.VisitId == Visitor.Id
+         || Bag.Owner == user
+         || Bag == ResumeBag.Row;
+    allow read when IsShopCounter where Bag.Owner == null && Bag.AtCounter && SellsAt(Bag.SoldAt);
+    allow read when IsShopStaff;
+  }
+
+  /// What a bag line is called on the order: the shop's agreed label, else the variant's.
+  public string Label() {
+    var agreed = this.Agreed.FirstOrDefault();
+    if (agreed != null && agreed.Label != null) { return agreed.Label!; }
+    // A gift card of the buyer's own amount is called by it: "750 kr", "€50".
+    if (this.Variant.AnyAmount && this.Variant.Product.IsGiftCard) { return ShopSettings.MoneyIn(this.UnitPrice(), ExchangeRate.BagCurrency(this.Bag), ShopSettings.TheShop()); }
+    return this.Variant.Label();
+  }
+
+  /// What one of a bag line costs, in the currency the bag is bought in (`ExchangeRate.BagCurrency`): the price the shop agreed for it,
+  /// else the catalogue's — in a sold currency, the variant's own price there or its price converted and rounded.
+  public decimal UnitPrice() {
+    var rate = ExchangeRate.SaleRate(this.Bag.Currency);
+    var agreed = this.Agreed.FirstOrDefault();
+    // An agreed price is in its own currency (a subscription's, agreed in the bag's). In the bag's currency it is the
+    // price; in another (the bag moved, or its rate went stale) it is shown converted — and never placed so
+    // (`Bag.SoldCurrencyProblem`): the shop agrees it again, in the bag's currency, when the bag moves (`BagCurrencyChanged`).
+    if (agreed != null) {
+      var shopCurrency = ShopSettings.TheShop().Currency;
+      var agreedIn = agreed.Currency == null || agreed.Currency == "" ? shopCurrency : agreed.Currency!;
+      var bagIn = rate == null ? shopCurrency : rate.Currency;
+      if (agreedIn == bagIn) { return agreed.Price; }
+      var fromRate = agreedIn == shopCurrency ? null : ExchangeRate.FirstOrDefault(r => r.Currency == agreedIn);
+      var own = fromRate == null || fromRate.PerUnit <= 0 ? agreed.Price : agreed.Price / fromRate.PerUnit;
+      return rate == null ? Math.Round(own, 2, MidpointRounding.AwayFromZero) : ExchangeRate.NicePrice(own * rate.PerUnit, rate.Rounding);
+    }
+    // A gift card whose buyer chose the amount costs that amount — and is worth exactly it (PriceBag holds it to the
+    // shop's bounds). It was chosen in the bag's currency. Every other card, whatever its choice row says, costs its
+    // variant's price.
+    if (this.Variant.AnyAmount && this.Variant.Product.IsGiftCard) {
+      var gift = this.Gift.FirstOrDefault();
+      if (gift != null) { return this.Bag.GiftAmountNow(gift.Amount, rate); }
+    }
+    // A wholesale account's bag is priced on its list (Wholesale.osy) — the OWNER's, whoever asks.
+    var trade = WholesaleAccount.OfBag(this.Bag);
+    if (trade != null) { return trade.PriceList.WholesalePrice(this.Variant, rate); }
+    return rate == null ? this.Variant.PriceOf() : this.Variant.SoldPrice(rate);
+  }
+
+  /// Changes how many of a line the bag holds; zero takes it out.
+  [AllowAnonymous]
+  public string SetQuantity(int quantity) {
+    if (quantity <= 0) { this.PutBack(); return ""; }
+    var have = this.Variant.Buyable();
+    if (!this.Variant.Unlimited && quantity > have) { return have == 0 ? "Sold out." : $"There are only {have}."; }
+    this.Quantity = quantity;
+    this.Bag.ArmReminder();
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  [AllowAnonymous]
+  public void PutBack() {
+    var bag = this.Bag;
+    this.Delete();
+    UnitOfWork.Commit();
+    bag.EndLinksIfEmpty();
+  }
+
+  /// What has changed about a line since it went in the bag, as the customer reads it — or "" when nothing has.
+  [AllowAnonymous]
+  public string Problem() {
+    var v = this.Variant;
+    if (v.Product.Status != ProductStatus.Listed) { return "No longer for sale."; }
+    var have = v.Unlimited ? 0 : v.Buyable();
+    if (!v.Unlimited && have == 0) { return "Sold out since you added it."; }
+    if (!v.Unlimited && this.Quantity > have) { return have == 1 ? "Only one is left." : $"Only {have} are left."; }
+    var now = this.UnitPrice();
+    if (now != this.PriceWhenAdded && this.PriceWhenAdded > 0) {
+      var shop = ShopSettings.TheShop();
+      var nowIn = ExchangeRate.BagCurrency(this.Bag);
+      // The price when added is in the currency the bag was in then — its own, even when its rate has since gone stale.
+      var wasIn = this.Bag.Currency ?? shop.Currency;
+      if (nowIn != wasIn) {
+        return $"Now {ShopSettings.MoneyIn(now, nowIn, shop)} — the rate for {wasIn} is out of date, so the shop prices it in {nowIn} until it is fresh.";
+      }
+      return now < this.PriceWhenAdded
+        ? $"Now {ShopSettings.MoneyIn(now, nowIn, shop)} — down from {ShopSettings.MoneyIn(this.PriceWhenAdded, wasIn, shop)}."
+        : $"Now {ShopSettings.MoneyIn(now, nowIn, shop)} — it was {ShopSettings.MoneyIn(this.PriceWhenAdded, wasIn, shop)} when you added it.";
+    }
+    return "";
+  }
+
+  /// A variant as a customer reads it — "Loafer (39)", or the product's own name when it has only one variant.
+  public static string VariantName(Osysharp.Shop.Variant variant) {
+    return variant.Label() == "" ? variant.Product.Name : $"{variant.Product.Name} ({variant.Label()})";
+  }
+}

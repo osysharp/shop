@@ -1,0 +1,70 @@
+// Choosing a pickup point at checkout: the points near an address, the one chosen, and how far away it is.
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+public static class PickupChoice {
+  // ── pickup points ──────────────────────────────────────────────────────────────────────────────────────────────
+  //
+  // A delivery the customer collects from a point they choose — a carrier's service point, a parcel locker — lists the
+  // points near the address they gave, and the one they pick is kept on the bag, then on the order, then handed to the
+  // carrier when the parcel is booked. The price is the option's, whichever point.
+
+  /// The points near the customer's address where `delivery` (a `DeliveryChoice.Id`) lets them collect, nearest first.
+  /// Empty for a delivery that has no points, and before a post code.
+  [Server, AllowAnonymous]
+  public static List<PickupPoint> PointsNear(string delivery, string street, string postCode, string city, string country) {
+    if (postCode.Trim() == "") { return []; }
+    var way = StockLocation.DeliveryChoices(country).FirstOrDefault(d => d.Id == delivery);
+    if (way == null || !way.ChoosePoint) { return []; }
+    var slash = delivery.IndexOf("/");
+    var key = slash < 0 ? delivery : delivery.Substring(0, slash);
+    var provider = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == key);
+    if (provider == null) { return []; }
+    var near = new DeliveryAddress { Street = street.Trim(), PostCode = postCode.Trim(), City = city.Trim(),
+                                     Country = country.Trim() == "" ? ShopSettings.TheShop().HomeCountry : StockLocation.CountryCode(country) };
+    try {
+      return provider.PickupPoints(slash < 0 ? key : delivery.Substring(slash + 1), near);
+    }
+    catch (ExternalServiceException ex) {
+      Log.Warning($"{provider.Name} could not list its points near {near.PostCode}: {ex.Message}");
+      throw new Exception($"{provider.Name} could not be reached for its points just now — try again in a moment.");
+    }
+  }
+
+  /// The customer picks where to collect, for `delivery`. The point is looked up again from the carrier — never taken
+  /// from the page — so the name and address kept are the carrier's own. Answers it.
+  [Server, AllowAnonymous]
+  public static PickupPoint Choose(string delivery, string pointId, string street, string postCode, string city,
+                                       string country) {
+    var point = PointsNear(delivery, street, postCode, city, country).FirstOrDefault(p => p.Id == pointId);
+    if (point == null) { throw new Exception("That point is not among those near the address you gave — choose one from the list."); }
+    var bag = MyBag.Current(true)!;
+    bag.PickupPointFor = delivery;
+    bag.PickupPointId = point.Id;
+    bag.PickupPointName = point.Name;
+    bag.PickupPointStreet = point.Street;
+    bag.PickupPointPostCode = point.PostCode;
+    bag.PickupPointCity = point.City;
+    bag.PickupPointCountry = point.Country.Length == 2 ? point.Country.ToUpper() : null;
+    UnitOfWork.Commit();
+    return point;
+  }
+
+  /// The point the customer chose for `delivery`, or null when they have not (or chose one for another delivery).
+  [Server, AllowAnonymous]
+  public static PickupPoint? Chosen(string delivery) {
+    var bag = MyBag.Current(false);
+    if (bag == null || bag.PickupPointId == null || bag.PickupPointFor != delivery) { return null; }
+    return new PickupPoint { Id = bag.PickupPointId!, Name = bag.PickupPointName ?? "", Street = bag.PickupPointStreet ?? "",
+                             PostCode = bag.PickupPointPostCode ?? "", City = bag.PickupPointCity ?? "", Country = bag.PickupPointCountry ?? "" };
+  }
+
+  /// A point's distance as a customer reads it — "410 m", "1.2 km" — or "".
+  public static string DistanceText(int? metres) {
+    if (metres == null) { return ""; }
+    var m = metres.Value;
+    if (m < 1000) { return $"{m} m"; }
+    return Convert.ToString(m / 1000) + "." + Convert.ToString((m % 1000) / 100) + " km";
+  }
+}

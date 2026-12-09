@@ -8,7 +8,7 @@ using Osysharp.Ui;
 using Osysharp.Storage;
 
 /// The checkout's gift card field: type a code, it goes on the bag, and the order pays with it first. `onChange`
-/// re-prices the checkout — its `CheckoutQuote` then carries `GiftCards`, card by card, and `ToPay`.
+/// re-prices the checkout — its `ShopCheckout.Quote` then carries `GiftCards`, card by card, and `ToPay`.
 [Composable]
 [AllowAnonymous]
 public component CheckoutGiftCard(Action onChange) {
@@ -17,14 +17,14 @@ public component CheckoutGiftCard(Action onChange) {
   string code = "";
   string problem = "";
   bool open = false;
-  on mount { cards = BagGiftCards(); open = cards.Count > 0; }
+  on mount { cards = BagGiftCard.Mine(); open = cards.Count > 0; }
   action Open() { open = true; }
   action Apply() {
     problem = "";
-    try { ApplyGiftCard(code); code = ""; cards = BagGiftCards(); onChange(); }
+    try { BagGiftCard.Apply(code); code = ""; cards = BagGiftCard.Mine(); onChange(); }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action Remove(BagGiftCard c) { RemoveGiftCard(c); cards = BagGiftCards(); onChange(); }
+  action Remove(BagGiftCard c) { c.Withdraw(); cards = BagGiftCard.Mine(); onChange(); }
   render {
     Stack(gap: 2, label: "Gift card") {
       if (!open) {
@@ -32,7 +32,7 @@ public component CheckoutGiftCard(Action onChange) {
       } else {
         foreach (var c in cards) {
           Row(justify: Justify.Between, align: Align.Center, gap: 3) {
-            Text($"Gift card ending {c.Last4}, {MoneyIn(c.Available, c.Currency, shop)}", fontWeight: FontWeight.Semibold);
+            Text($"Gift card ending {c.Last4}, {ShopSettings.MoneyIn(c.Available, c.Currency, shop)}", fontWeight: FontWeight.Semibold);
             Button("Remove", onPress: () => Remove(c), tone: Tone.Ghost, size: Size.Sm);
           }
         }
@@ -56,7 +56,7 @@ public component ShopGiftCardBalance() {
   string problem = "";
   action Check() {
     problem = "";
-    try { answer = GiftCardBalance(code); }
+    try { answer = GiftCard.BalanceOf(code); }
     catch (Exception ex) { problem = ex.Message; answer = null; }
   }
   render {
@@ -70,7 +70,7 @@ public component ShopGiftCardBalance() {
       if (answer != null && answer!.Found) {
         Stack(gap: 1) {
           Text($"Gift card ending {answer!.Ending}", color: Colors.TextMuted);
-          Text(MoneyIn(answer!.Balance, answer!.Currency, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1");
+          Text(ShopSettings.MoneyIn(answer!.Balance, answer!.Currency, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1");
           Text(answer!.Problem != "" ? answer!.Problem : $"To spend until {answer!.ValidUntil}.", color: Colors.TextSecondary);
         }
       }
@@ -83,7 +83,7 @@ public component ShopGiftCardBalance() {
 public component ShopMyGiftCards() {
   live var shop = ShopSettings.FirstOrDefault();
   List<BoughtGiftCard> cards = [];
-  on mount { cards = MyGiftCards(); }
+  on mount { cards = GiftCard.Mine(); }
   render {
     Stack(gap: 3, label: "Gift cards you bought") {
       if (cards.Count == 0) { Text("You have not bought a gift card.", color: Colors.TextMuted); }
@@ -94,7 +94,7 @@ public component ShopMyGiftCards() {
             Text($"{c.State} · valid until {c.ValidUntil}" + (c.OrderReference == "" ? "" : $" · order {c.OrderReference}"),
                  color: Colors.TextMuted, fontSize: FontSize.Label);
           }
-          Text(MoneyIn(c.Amount, c.Currency, shop), fontWeight: FontWeight.Semibold, whiteSpace: WhiteSpace.Nowrap);
+          Text(ShopSettings.MoneyIn(c.Amount, c.Currency, shop), fontWeight: FontWeight.Semibold, whiteSpace: WhiteSpace.Nowrap);
         }
       }
     }
@@ -106,10 +106,10 @@ public component ShopMyGiftCards() {
 public component ShopMyDownloads() {
   List<DownloadView> downloads = [];
   string problem = "";
-  on mount { downloads = MyDownloads(); }
+  on mount { downloads = Download.Mine(); }
   action Fetch(Download d) {
     problem = "";
-    try { Navigation.Open(DownloadMine(d)); downloads = MyDownloads(); }
+    try { Navigation.Open(d.FetchMine()); downloads = Download.Mine(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   render {
@@ -136,10 +136,10 @@ public component ShopMyDownloads() {
 public component ShopDownload(DownloadLink link) {
   DownloadView view = new DownloadView();
   string problem = "";
-  on mount { view = DownloadFor(link); }
+  on mount { view = Download.ViewFor(link); }
   action Fetch() {
     problem = "";
-    try { Navigation.Open(StartDownload(link)); view = DownloadFor(link); }
+    try { Navigation.Open(Download.Start(link)); view = Download.ViewFor(link); }
     catch (Exception ex) { problem = ex.Message; }
   }
   render {
@@ -187,54 +187,54 @@ public component DeskGiftCards(Action onStoreCredit) {
   decimal adjustBy = 0;
   string why = "";
 
-  on mount { Find(); kindWarnings = GiftCardKindWarnings(); }
-  action Find() { rows = DeskGiftCardRows(search); }
+  on mount { Find(); kindWarnings = GiftCard.KindWarnings(); }
+  action Find() { rows = GiftCard.DeskRows(search); }
   action AskIssue() { issuing = true; problem = ""; }
   action CloseIssue() { issuing = false; }
   action StoreCreditInstead() { issuing = false; onStoreCredit(); }
   action Issue() {
     problem = "";
     try {
-      IssueGiftCard(issueAmount, issueEmail, issueName, issueMessage, issueReason);
+      GiftCard.Issue(issueAmount, issueEmail, issueName, issueMessage, issueReason);
       issuing = false; issueAmount = 0; issueEmail = ""; issueName = ""; issueMessage = ""; issueReason = "";
       note = "Issued and mailed."; Find();
     }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action Show(GiftCardRow r) { showing = r; ledger = GiftCardLedger(r.Card!); problem = ""; why = ""; adjustBy = 0; }
+  action Show(GiftCardRow r) { showing = r; ledger = r.Card!.Ledger(); problem = ""; why = ""; adjustBy = 0; }
   action Close() { showing = null; }
   action Refresh() {
     Find();
     var id = showing!.Card!.Id;
     showing = rows.FirstOrDefault(r => r.Card!.Id == id);
-    if (showing != null) { ledger = GiftCardLedger(showing!.Card!); }
+    if (showing != null) { ledger = showing!.Card!.Ledger(); }
     why = ""; adjustBy = 0;
   }
   action Adjust() {
     problem = "";
-    try { AdjustGiftCard(showing!.Card!, adjustBy, why); Refresh(); }
+    try { showing!.Card!.Adjust(adjustBy, why); Refresh(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Void() {
     problem = "";
-    try { VoidGiftCard(showing!.Card!, why); Refresh(); }
+    try { showing!.Card!.Void(why); Refresh(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Replace() {
     problem = "";
-    try { ReplaceGiftCardCode(showing!.Card!, why); Refresh(); }
+    try { showing!.Card!.ReplaceCode(why); Refresh(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action SendNow() {
     problem = "";
-    try { SendGiftCardNow(showing!.Card!); Refresh(); }
+    try { showing!.Card!.SendNow(); Refresh(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   // A card in a currency the shop no longer sells: what is left, in the shop's own, at the rate it was sold at.
   action Reissue() {
     problem = "";
     try {
-      var again = ReissueGiftCard(showing!.Card!, why);
+      var again = showing!.Card!.Reissue(why);
       note = $"Reissued as …{again.Last4} and mailed to {again.SendTo}.";
       Refresh();
     }
@@ -266,7 +266,7 @@ public component DeskGiftCards(Action onStoreCredit) {
             if (r.CanReissue) { Text($"{r.Currency} is no longer sold — it cannot be spent until it is reissued.", color: Colors.Danger, fontSize: FontSize.Label); }
           }
           Row(gap: 3, align: Align.Center) {
-            Text($"{MoneyIn(r.Balance, r.Currency, shop)} left", whiteSpace: WhiteSpace.Nowrap);
+            Text($"{ShopSettings.MoneyIn(r.Balance, r.Currency, shop)} left", whiteSpace: WhiteSpace.Nowrap);
             Button("Open", onPress: () => Show(r), size: Size.Sm);
           }
         }
@@ -300,14 +300,14 @@ public component DeskGiftCards(Action onStoreCredit) {
     }
     if (showing != null) {
       Dialog($"Gift card ending {showing!.Ending}", onDismiss: Close,
-             subtitle: $"{showing!.Status} · {MoneyIn(showing!.Balance, showing!.Currency, shop)} left · issued for {MoneyIn(showing!.Amount, showing!.Currency, shop)} · until {showing!.ValidUntil}") {
+             subtitle: $"{showing!.Status} · {ShopSettings.MoneyIn(showing!.Balance, showing!.Currency, shop)} left · issued for {ShopSettings.MoneyIn(showing!.Amount, showing!.Currency, shop)} · until {showing!.ValidUntil}") {
         Stack(gap: 3) {
           Text($"{showing!.SentTo} · {showing!.Source} · {showing!.Kind}", color: Colors.TextMuted);
           if (showing!.Reissue != "") { Text(showing!.Reissue, color: Colors.TextMuted); }
           // Its currency is no longer sold, so it pays for nothing: the same money on a card in the shop's own.
           if (showing!.CanReissue && shop != null) {
             Stack(gap: 2, p: 3, borderW: 1, border: Colors.Border, label: "Reissue it") {
-              Text($"The shop no longer sells in {showing!.Currency}, so this card cannot be spent. Reissued, what is left becomes {MoneyIn(showing!.InShopMoney, null, shop)} on a new card in {shop!.Currency} — at the rate it was sold at, so nothing is gained or lost — of the same kind and valid to the same day. The old code stops working; the new one is mailed to {showing!.SentTo}.",
+              Text($"The shop no longer sells in {showing!.Currency}, so this card cannot be spent. Reissued, what is left becomes {ShopSettings.MoneyIn(showing!.InShopMoney, null, shop)} on a new card in {shop!.Currency} — at the rate it was sold at, so nothing is gained or lost — of the same kind and valid to the same day. The old code stops working; the new one is mailed to {showing!.SentTo}.",
                    fontSize: FontSize.Label, color: Colors.TextSecondary);
               Row(justify: Justify.End) {
                 Button($"Reissue in {shop!.Currency} and mail it", onPress: Reissue, tone: Tone.Primary, size: Size.Sm);
@@ -322,7 +322,7 @@ public component DeskGiftCards(Action onStoreCredit) {
                   Text(string.Join(" · ", new List<string> { l.At.ToString("d MMM yyyy HH:mm"), l.Note, l.Who, l.OrderReference }.Where(x => x != "").ToList()),
                        color: Colors.TextMuted, fontSize: FontSize.Label);
                 }
-                Text((l.Amount >= 0 ? "+" : "−") + MoneyIn(Math.Abs(l.Amount), showing!.Currency, shop), whiteSpace: WhiteSpace.Nowrap);
+                Text((l.Amount >= 0 ? "+" : "−") + ShopSettings.MoneyIn(Math.Abs(l.Amount), showing!.Currency, shop), whiteSpace: WhiteSpace.Nowrap);
               }
             }
           }
@@ -356,10 +356,10 @@ public component DeskDownloadFile(Variant variant) {
   string problem = "";
   action Keep(UploadedFile f) {
     problem = "";
-    try { SetDownloadFile(variant, f, ""); file = f.FileName; link = ""; }
+    try { Download.SetFile(variant, f, ""); file = f.FileName; link = ""; }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action Look() { link = DownloadFileLink(variant); }
+  action Look() { link = Download.FileLink(variant); }
   render {
     Stack(gap: 1) {
       Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {

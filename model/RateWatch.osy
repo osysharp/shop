@@ -1,0 +1,154 @@
+// The job that fetches exchange rates for the shop, and the sheets and quotes it reads.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+using Osysharp.Workflow;
+
+/// The rate job — one row. Made by `Start()`; its workflow fetches.
+public entity RateWatch {
+  RateWatchStatus Status;
+  /// When the provider was last asked, and what went wrong then ("" when it answered).
+  DateTime? LastAsked;
+  [MaxLength(400)] string Problem = "";
+  security {
+    allow read, create, update when IsShopStaff;
+  }
+
+  /// Makes the rate job, if there is none; its first fetch runs just after this commit. Safe to call again. To ask the
+  /// provider NOW and read the answer, `FetchNow()`.
+  [Authorize(IsShopStaff)]
+  public static void Start() {
+    if (App.Setting<ShopSetup>().ExchangeRates == null) {
+      throw new Exception("This shop lists no exchange-rate provider (ShopSetup.ExchangeRates), so it has nothing to fetch rates from.");
+    }
+    var watch = RateWatch.FirstOrDefault(w => w.Status == RateWatchStatus.Watching);
+    if (watch == null) { new RateWatch(); }
+    UnitOfWork.Commit();
+  }
+
+  /// Asks the provider again now — the desk's "Fetch now". Answers what went wrong, or "".
+  [Server, Authorize(IsShopStaff)]
+  public static string FetchNow() {
+    // No job yet: start one — and still ask now, because "Fetch now" is a question the desk waits on, where the job's
+    // own first fetch runs after its commit.
+    if (!RateWatch.Any(w => w.Status == RateWatchStatus.Watching)) { Start(); }
+    var watch = RateWatch.First(w => w.Status == RateWatchStatus.Watching);
+    watch.FetchRates();
+    UnitOfWork.Commit();
+    return watch.Problem;
+  }
+
+  /// Stops showing prices in other currencies: the job ends, the rates go, and every visit sees the shop's own again.
+  [Server, Authorize(IsShopStaff)]
+  public static void Stop() {
+    foreach (var choice in VisitCurrency.Where(v => v.Rate != null).ToList()) { choice.Rate = null; }
+    foreach (var bag in Bag.Where(b => b.Currency != null).ToList()) { ExchangeRate.SwitchBagCurrency(bag, null); }
+    foreach (var rate in ExchangeRate.ToList()) {
+      if (rate.Sold) { rate.StopSelling(); }
+      foreach (var d in rate.DeliveryPrices.ToList()) { d.Delete(); }
+      rate.Delete();
+    }
+    foreach (var watch in RateWatch.Where(w => w.Status == RateWatchStatus.Watching).ToList()) { ExchangeRateRefresh.RaiseStop(watch); }
+    UnitOfWork.Commit();
+  }
+
+  /// One fetch: asks the app's provider for its sheet and writes each offered currency's rate against the shop's own.
+  /// A failure is recorded on the watch and changes no rate — they go stale on their own and stop converting.
+  internal void FetchRates() {
+    var setup = App.Setting<ShopSetup>();
+    var shop = ShopSettings.TheShop();
+    this.LastAsked = DateTime.UtcNow;
+    if (setup.ExchangeRates == null) { this.Problem = "No exchange-rate provider is listed (ShopSetup.ExchangeRates)."; return; }
+    RateSheet? sheet = null;
+    try { sheet = setup.ExchangeRates.Fetch(); }
+    catch (Exception ex) {
+      this.Problem = ex.Message;
+      Log.Warning($"Could not fetch exchange rates: {ex.Message}");
+      return;
+    }
+    var ours = PerSheetUnit(sheet!, shop.Currency);
+    if (ours <= 0) { this.Problem = $"{setup.ExchangeRates.Source} quotes no rate for {shop.Currency}, the shop's own currency."; return; }
+    List<string> missing = [];
+    var offered = setup.DisplayCurrencies.Select(c => c.Trim().ToUpper()).Where(c => c != "" && c != shop.Currency).Distinct().ToList();
+    foreach (var code in offered) {
+      var theirs = PerSheetUnit(sheet!, code);
+      var rate = ExchangeRate.FirstOrDefault(r => r.Currency == code);
+      if (rate == null) {
+        var look = CurrencyLook.OfCode(code);
+        rate = new ExchangeRate { Currency = code, Symbol = look.Symbol, SymbolAfter = look.After, Decimals = look.Decimals };
+      }
+      if (theirs <= 0) { missing.Add(code); continue; }
+      rate.PerUnit = Math.Round(theirs / ours, 8);
+      rate.RateDate = sheet!.Date;
+      // …and the day's rate kept, for a payout booked later at the rate of its own day.
+      var day = DateOnly.FromDateTime(sheet!.Date);
+      var kept = ExchangeRateDay.FirstOrDefault(d => d.Currency == code && d.Date == day);
+      if (kept == null) { kept = new ExchangeRateDay { Currency = code, Date = day }; }
+      kept.PerUnit = rate.PerUnit;
+      kept.Source = setup.ExchangeRates.Source;
+      rate.UsableUntil = sheet!.Date.AddDays(setup.RatesStaleAfterDays);
+      rate.Source = setup.ExchangeRates.Source;
+      rate.FetchedAt = DateTime.UtcNow;
+    }
+    // A currency the app no longer offers stops being shown: the visits that chose it see the shop's own.
+    foreach (var gone in ExchangeRate.ToList().Where(r => !offered.Contains(r.Currency)).ToList()) {
+      foreach (var choice in VisitCurrency.Where(v => v.Rate == gone).ToList()) { choice.Rate = null; }
+      if (gone.Sold) { gone.StopSelling(); }
+      foreach (var d in gone.DeliveryPrices.ToList()) { d.Delete(); }
+      gone.Delete();
+    }
+    this.Problem = missing.Count == 0 ? "" : $"{setup.ExchangeRates.Source} quotes no rate for {string.Join(", ", missing)}.";
+  }
+
+  /// How many of `code` one unit of the sheet's base buys — 1 for the base itself, 0 when the sheet has no quote.
+  internal static decimal PerSheetUnit(RateSheet sheet, string code) {
+    if (code == sheet.Base) { return 1m; }
+    var quote = sheet.Quotes.FirstOrDefault(q => q.Currency == code);
+    return quote == null ? 0m : quote.Rate;
+  }
+}
+
+/// One currency as a rate provider quotes it: how many of `Currency` one unit of the sheet's `Base` buys.
+public class RateQuote {
+  public string Currency = "";
+  public decimal Rate = 0;
+}
+
+/// A provider's rates for one day.
+public class RateSheet {
+  /// The currency every quote is against — "EUR" for the European Central Bank.
+  public string Base = "";
+  /// The day the rates are FOR, as the source dates them — not the moment they were fetched.
+  public DateTime Date;
+  public List<RateQuote> Quotes = [];
+}
+
+/// Asks the provider as soon as it has started (after the commit that made the watch), then every six hours: the source publishes once a working day (the ECB at about
+/// 16:00 CET), so a new day's rates land within hours of it, and a fetch that failed is tried again soon. Asking
+/// more often than the source changes costs one small request and changes nothing stored.
+public workflow ExchangeRateRefresh {
+  Tracks    = RateWatch.Status;
+  Autostart = true;
+  Initial   = Watching;
+
+  /// The shop stops showing other currencies (`RateWatch.Stop`).
+  event Stop();
+
+  // ⚑ THE FIRST FETCH IS ON A CLOCK DUE AT ONCE, NOT IN `enter`. The watch row is written by somebody's commit (the
+  //   desk's "Show other currencies", the app's data), and an autostarted run's `enter` is part of that commit: it
+  //   would wait on the provider — the ECB, over the network — and past five seconds the commit stops waiting
+  //   (`workflow-first-step-waits-on-a-slow-call`). The reminder that already polls every six hours
+  //   simply starts at zero: the same clock, due as the run parks, fired after the commit.
+  state Watching {
+    subscribe Stop() as StopAsking {
+      Finished {
+        Within = TimeSpan.FromDays(36500);
+        Remind Fetch(After = TimeSpan.Zero, ThenEvery = TimeSpan.FromHours(6)) { this.Item.FetchRates(); }
+        Unfinished { }
+      }
+    }
+    on StopAsking() { goto Stopped; }
+  }
+  terminal cancel Stopped { }
+}

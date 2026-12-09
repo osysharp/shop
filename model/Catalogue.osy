@@ -19,6 +19,9 @@
 
 namespace Osysharp.Shop;
 
+using Osysharp.Identity;
+using Osysharp.Seo;
+
 /// A shelf — "Women", "Women › Shoes", "Women › Shoes › Boots". `Parent` makes the tree; a top-level category has none.
 public entity Category {
   [Required, MaxLength(80), Translatable] string Name;
@@ -37,6 +40,27 @@ public entity Category {
   security {
     allow read when IsAnonymous || IsAuthenticated;
     allow create, update, delete when IsShopStaff;
+  }
+
+  /// "Women > Shoes > Boots" — the shop's own shelves, which is what `product_type` is for.
+  public string Path() {
+    var names = new List<string>();
+    var at = this;
+    var depth = 0;
+    while (at != null && depth < 8) { names.Insert(0, at.Name); at = at.Parent; depth = depth + 1; }
+    return string.Join(" > ", names);
+  }
+
+  /// The shelf's place in Google's product taxonomy — its own `GoogleCategory`, else the nearest parent's.
+  internal string? GoogleOf() {
+    var at = this;
+    var depth = 0;
+    while (at != null && depth < 8) {
+      if (at.GoogleCategory != null && at.GoogleCategory.Trim() != "") { return at.GoogleCategory.Trim(); }
+      at = at.Parent;
+      depth = depth + 1;
+    }
+    return null;
   }
 }
 
@@ -96,13 +120,13 @@ public entity Product {
 
   /// The cover photograph — the first by `Rank` — as a path in the file store, or "" when it has none.
   string Cover => Images.OrderBy(i => i.Rank).Select(i => i.Path).FirstOrDefault() ?? "";
-  /// Nothing left to buy right now, though some may only be held by an unpaid order (`SoldOut(variants)` below).
+  /// Nothing left to buy right now, though some may only be held by an unpaid order (`Variant.SoldOut(variants)` below).
   bool SoldOut => Variants.All(v => !v.Unlimited && v.Stock == 0);
-  /// An unpaid order is holding some of it — "reserved" rather than "sold" (`OnHold(variants)` below).
+  /// An unpaid order is holding some of it — "reserved" rather than "sold" (`Variant.OnHold(variants)` below).
   bool OnHold => Variants.Any(v => v.Reserved > 0);
 
   // A page that has the product's `Images` and `Variants` loaded already can ask them directly
-  // (`CoverPhoto(bike.Images)`, `SoldOut(bike.Variants)` — the functions at the foot of this file), without a read
+  // (`ProductImage.CoverPhoto(bike.Images)`, `Variant.SoldOut(bike.Variants)` — the functions at the foot of this file), without a read
   // of its own per product.
 
   security {
@@ -112,102 +136,297 @@ public entity Product {
     allow read when IsShopStaff;
     allow create, update, delete when IsShopStaff;
   }
-}
 
-/// One photograph of a product. `Colour`, when set, ties it to the variants of that colour, so choosing "Black" can
-/// show the black one.
-///
-/// ⚑ THE PHOTO IS A PATH in the app's public file store (`public/products/loafer-1.jpg`), shown with
-///   `Image(src: File.Url(image.Path))`. One representation for both ways a photo arrives: `osy import` carries the
-///   bytes of a data file's `"files": { "Path": "public/products" }` column, and a desk upload writes the file and
-///   stores its path. A public path is what an `<img>` can fetch — it sends no sign-in.
-public entity ProductImage {
-  [Required] Product Product;
-  [Required, MaxLength(300)] string Path;
-  /// What the photograph shows — read aloud to anyone who cannot see it.
-  [MaxLength(200), Translatable] string? Alt;
-  [MaxLength(40)] string? Colour;
-  int Rank = 0;
-  security {
-    allow read when IsAnonymous || IsAuthenticated;
-    allow create, update, delete when IsShopStaff;
+  /// An amount of an order in the SHOP's own currency, at the order's rate (its invoice's once it has one) — what the
+  /// figures and the books add up. The amount itself for an order in the shop's own currency.
+  public static decimal InShopMoney(decimal amount, Order order) {
+    if (order.Currency == null || order.Currency == "" || order.Rate <= 0 || order.Rate == 1m) { return amount; }
+    return Math.Round(amount / order.Rate, 2, MidpointRounding.AwayFromZero);
   }
-}
 
-/// One line of a product's spec sheet, shown in `Rank` order.
-public entity ProductSpec {
-  [Required] Product Product;
-  [Required, MaxLength(60), Translatable] string Name;
-  [Required, MaxLength(300), Translatable] string Value;
-  int Rank = 0;
-  security {
-    allow read when IsAnonymous || IsAuthenticated;
-    allow create, update, delete when IsShopStaff;
+  /// Have the writer draft a description of `product`, for whoever asks. It is offered in the product editor — never
+  /// saved onto the product. Answers the offer, or what stopped it.
+  [Authorize(IsShopStaff)]
+  [SuppressWarning("cost-unbounded-read")]   // the one offer a product holds
+  public DescriptionDraft DraftDescription() {
+    var w = ProductWriterState.Writer();
+    if (w == null) { return new DescriptionDraft { Problem = "This shop has no description writer." }; }
+    if (!w.IsOn()) {
+      return new DescriptionDraft { Problem = "The " + w.Name().ToLower() + " is off. Switch it on in the desk's Settings." };
+    }
+    var text = "";
+    try { text = w.Write(this).Trim(); }
+    catch (ValidationException ex) { return new DescriptionDraft { Problem = ex.Message }; }
+    if (text == "") {
+      return new DescriptionDraft { Problem = "The " + w.Name().ToLower() + " wrote nothing this time. Try again, or write it yourself." };
+    }
+    if (text.Length > 4000) { text = text.Substring(0, 4000); }
+    foreach (var old in OfferedDescription.Where(o => o.Product == this).ToList()) { old.Delete(); }
+    var asker = Session.CurrentUser == null ? null : Principal.FirstOrDefault(p => p.Id == Session.CurrentUser!.Id);
+    var offer = new OfferedDescription { Product = this, Text = text, PreparedBy = w.Name(), AskedBy = asker };
+    UnitOfWork.Commit();
+    return new DescriptionDraft { Offer = new DescriptionOffer { Id = offer.Id, Text = offer.Text, PreparedBy = offer.PreparedBy } };
   }
-}
 
+  /// The description on offer for `product`, or null.
+  [Authorize(IsShopStaff)]
+  public DescriptionOffer? OfferedDescriptionOf() {
+    var o = OfferedDescription.FirstOrDefault(x => x.Product == this);
+    return o == null ? null : new DescriptionOffer { Id = o.Id, Text = o.Text, PreparedBy = o.PreparedBy };
+  }
 
-/// What a customer actually buys: a product in one size and/or one colour, with its own stock.
-///
-/// ⚑ STOCK IS ONLY EVER TAKEN BY AN ORDER'S WORKFLOW (see Orders.osy), which writes as the system. A visitor cannot
-///   write it. Every move is `Stock -= n` / `+= n` through `MoveStockAt` — one statement held to `[Min(0)]`, so two
-///   orders racing for the last one cannot both have it — and is recorded as a `StockMove`.
-public entity Variant {
-  [Required] Product Product;
-  [MaxLength(40)] string? Size;
-  [MaxLength(40)] string? Colour;
-  [MaxLength(60)] string? Sku;
-  /// The barcode on the goods — a GTIN: an EAN-13 (most of Europe), a UPC-A (12), an EAN-8 or a GTIN-14. What a
-  /// scanner reads at the counter and what Google Shopping matches a product on. Its last digit is a check digit, so
-  /// a mistyped number is refused rather than stored.
-  [MaxLength(14)] string? Barcode;
-  /// What one unit costs the shop to buy in, without VAT — the figures' margin is the price without VAT, less this.
-  /// The desk's alone: a customer never sees it.
-  decimal? CostPrice;
-  /// A service or a digital good — a plan, a licence: never out of stock, nothing held or counted.
-  bool Unlimited = false;
-  /// On the shelf, across every location — the running total of its `StockMove`s.
-  [Min(0, "There are not that many in stock.")] int Stock = 0;
-  /// Units held by orders that are not paid yet — taken from `Stock`, and back in it if the order lapses. Written by
-  /// the order's workflow alone, like `Stock`.
-  [Min(0)] int Reserved = 0;
-  /// Moved with every change at the DEFAULT location of a shop that has others too (Locations.osy): that location's
-  /// share is the total less theirs, a floor no `[Min]` can state, so two changes there at once must meet. Never read.
-  [ConcurrencyCheck] int DefaultTurn = 0;
-  /// Overrides the product's price for this variant — a larger size that costs more.
-  decimal? Price;
-  /// Its own prices in the currencies the shop SELLS in (Currencies.osy) — the price list. Without one in a currency,
-  /// its price is converted at the day's rate and rounded by that currency's rule.
-  [ForeignKey(Variant)] VariantPrice[] Prices;
-  int Rank = 0;
-  /// Packed weight in grams — what a carrier or a weight-priced delivery (`ZoneRateDelivery`) prices a parcel by.
-  int WeightGrams = 0;
-  /// For a gift card: the buyer writes the amount (between the shop's `GiftCardMin` and `GiftCardMax`) instead of
-  /// paying the variant's price.
-  bool AnyAmount = false;
-  /// A FILE the customer downloads once the order is paid — a PDF, an audio file, a zip (Downloads.osy). Nothing is
-  /// packed, sent or counted: it is never out of stock. Set by `SetDownloadFile`, never by hand.
-  bool IsDownload = false;
-  /// Where the file is — uploaded PRIVATELY (`Upload(privately: true)`), outside public/, reachable only through a
-  /// signed link made for a buyer. The desk's to read.
-  [MaxLength(300)] string? DownloadPath;
-  /// The file's name as the customer sees it — "brewing-guide.pdf".
-  [MaxLength(160)] string? DownloadName;
+  // ── the contract's calls, inside the shop's own work ─────────────────────────────────────────────────────────────
 
-  /// What this variant costs.
-  decimal EffectivePrice => Price ?? Product.Price;
-  // The SHAPE on every write; the check digit (`IsGtin`) where staff enter one — an invariant cannot call a function.
-  invariant Barcode == null || Barcode.Length == 8 || Barcode.Length == 12 || Barcode.Length == 13 || Barcode.Length == 14
-    message "A barcode is 8, 12, 13 or 14 digits (an EAN or UPC).";
-  security {
-    allow read when IsAnonymous || IsAuthenticated;
-    allow create, update, delete when IsShopStaff;
-    // SECURITY-INVARIANT(a-cost-is-the-desks-alone): every visitor reads a variant, so its cost must be masked — a
-    // shop's buying prices are its most private numbers. Guarded by products-csv.test.osy
-    // the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone.
-    deny read CostPrice when !IsShopStaff;
-    // Where a file for sale is kept is the desk's — a buyer reaches it through the download made for their order.
-    deny read DownloadPath when !IsShopStaff;
+  internal static void AddOnFailed(IShopAddOn a, string what, Exception ex) {
+    Log.Warning($"The shop add-on '{a.Key()}' failed on {what}: {ex.Message}");
+  }
+
+  /// The rating the add-ons give `product` — the first that answers — or null.
+  internal SeoRating? AddOnRating() {
+    foreach (var a in ShopExtensions.Installed()) {
+      try {
+        var rating = a.Rating(this);
+        if (rating != null) { return rating; }
+      }
+      catch (Exception ex) { AddOnFailed(a, $"the rating of {this.Name}", ex); }
+    }
+    return null;
+  }
+
+  /// The whole feed for one channel.
+  internal static string Feed(FeedChannel channel) {
+    var shop = ShopSettings.TheShop();
+    var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel>"
+            + "<title>" + XmlText(shop.Name) + "</title>"
+            + "<link>" + XmlText(App.BaseUrl + "/") + "</link>"
+            + "<description>" + XmlText($"Every product {shop.Name} sells") + "</description>";
+    var products = Product.Include(p => p.Variants).Include(p => p.Images).Include(p => p.Category)
+      .Where(p => p.Status == ProductStatus.Listed).OrderBy(p => p.Slug).ToList();
+    var sales = Sale.Include(s => s.Sizes).Where(s => s.State == SaleState.Live).ToList();
+    foreach (var p in products) {
+      var images = p.Images.OrderBy(i => i.Rank).ToList();
+      var variants = p.Variants.OrderBy(v => v.Rank).ToList();
+      if (images.Count == 0 || variants.Count == 0) { continue; }
+      var sale = sales.FirstOrDefault(s => s.Product.Id == p.Id);
+      foreach (var v in variants) {
+        if (v.PriceOf() <= 0) { continue; }
+        xml = xml + FeedItem(channel, shop, p, v, variants.Count > 1, images, sale);
+      }
+    }
+    return xml + "</channel></rss>";
+  }
+
+  /// One variant as a feed item.
+  internal static string FeedItem(FeedChannel channel, ShopSettings shop, Product p, Variant v, bool grouped, List<ProductImage> images, Sale? sale) {
+    var google = channel == FeedChannel.Google;
+    var inStock = v.Unlimited || v.Stock > 0;
+    var title = p.FeedTitle(v);
+    var about = p.HeadDescription() ?? p.Name;
+    var item = "<item>"
+      + FeedField("id", v.FeedId())
+      + FeedField("title", title.Length <= 150 ? title : title.Substring(0, 149) + "…")
+      + FeedField("description", about)
+      + FeedField("link", p.Url())
+      + FeedField("image_link", App.BaseUrl + File.Url(images[0].Path));
+    var extra = images.Skip(1).Take(google ? 10 : 20).ToList();
+    foreach (var i in extra) { item = item + FeedField("additional_image_link", App.BaseUrl + File.Url(i.Path)); }
+    item = item
+      + FeedField("availability", google ? (inStock ? "in_stock" : "out_of_stock") : (inStock ? "in stock" : "out of stock"))
+      + FeedField("condition", "new");
+    // A markdown shows its regular price as `price` and what it costs now as `sale_price` — the channels strike through
+    // the first. Without one there is only `price`.
+    var regular = v.RegularPriceOf(sale);
+    if (regular != null && regular > v.PriceOf()) {
+      item = item + FeedField("price", FeedPrice(regular ?? 0m, shop.Currency)) + FeedField("sale_price", FeedPrice(v.PriceOf(), shop.Currency));
+    } else {
+      item = item + FeedField("price", FeedPrice(v.PriceOf(), shop.Currency));
+    }
+    var brand = p.Brand != null && p.Brand.Trim() != "" ? p.Brand.Trim() : (google ? null : shop.Name);
+    if (brand != null) { item = item + FeedField("brand", brand); }
+    // The barcode (a GTIN) is what both channels match a product on first; the shop's SKU is the part number. An item
+    // has an identifier when it has a GTIN, or a brand AND a part number — with neither, Google asks to be told so
+    // rather than left to guess.
+    if (v.Barcode != null && v.Barcode.Trim() != "") { item = item + FeedField("gtin", v.Barcode.Trim()); }
+    var sku = v.Sku != null && v.Sku.Trim() != "" ? v.Sku.Trim() : null;
+    if (sku != null) { item = item + FeedField("mpn", sku); }
+    var gtin = v.Barcode != null && v.Barcode.Trim() != "";
+    if (google && !gtin && (brand == null || sku == null)) { item = item + FeedField("identifier_exists", "no"); }
+    if (grouped) { item = item + FeedField("item_group_id", p.Id.ToString().Replace("-", "")); }
+    if (v.Size != null && v.Size != "") { item = item + FeedField("size", v.Size); }
+    if (v.Colour != null && v.Colour != "") { item = item + FeedField("color", v.Colour); }
+    if (p.Category != null) {
+      item = item + FeedField("product_type", p.Category.Path());
+      var taxonomy = p.Category.GoogleOf();
+      if (taxonomy != null) { item = item + FeedField("google_product_category", taxonomy); }
+    }
+    if (v.WeightGrams > 0) { item = item + FeedField("shipping_weight", $"{v.WeightGrams} g"); }
+    return item + "</item>";
+  }
+
+  internal static string FeedField(string name, string value) { return $"<g:{name}>" + XmlText(value) + $"</g:{name}>"; }
+
+  /// "Loafer (38)", "Merino jumper (Navy, M)" — a variant's name as a channel lists it.
+  internal string FeedTitle(Variant v) {
+    var parts = new List<string>();
+    if (v.Colour != null && v.Colour != "") { parts.Add(v.Colour); }
+    if (v.Size != null && v.Size != "") { parts.Add(v.Size); }
+    return parts.Count == 0 ? this.Name : $"{this.Name} ({string.Join(", ", parts)})";
+  }
+
+  /// A price as the channels read it: "165.00 SEK" — two decimals with a point, whatever the shop's own culture writes.
+  internal static string FeedPrice(decimal amount, string currency) {
+    var cents = (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+    var fraction = (cents % 100).ToString();
+    return $"{cents / 100}.{(fraction.Length == 1 ? "0" + fraction : fraction)} {currency}";
+  }
+
+  /// The best sellers over the last `days`, by units sold in paid orders — with each one's revenue, views and conversion.
+  [Authorize(IsShopStaff)]
+  public static List<ProductFigures> TopSellers(int days, int count) {
+    var figures = ProductDayViews.FiguresSince(DateTime.UtcNow.AddDays(-days));
+    return figures.Where(f => f.Units > 0).OrderByDescending(f => f.Units).ThenByDescending(f => f.Revenue).Take(count).ToList();
+  }
+
+  /// The most looked-at products over the last `days`, with how many of the looks became sales.
+  [Server, Authorize(IsShopStaff)]
+  public static List<ProductFigures> MostViewed(int days, int count) {
+    var figures = ProductDayViews.FiguresSince(DateTime.UtcNow.AddDays(-days));
+    return figures.Where(f => f.Views > 0).OrderByDescending(f => f.Views).Take(count).ToList();
+  }
+
+  /// Listed products with stock that have not sold in `days` — what to promote or mark down, longest-sitting first.
+  [Server, Authorize(IsShopStaff)]
+  public static List<Product> SlowMovers(int days, int count) {
+    var since = DateTime.UtcNow.AddDays(-days);
+    var sold = OrderLine.Where(l => l.Order.PaidAt != null && l.Order.PlacedAt >= since).Select(l => l.Variant.Product.Id).ToList();
+    return Product.Where(p => p.Status == ProductStatus.Listed && p.CreatedAt < since).OrderBy(p => p.CreatedAt).ToList()
+      .Where(p => !sold.Contains(p.Id) && p.Variants.ToList().Any(v => v.Stock > 0))
+      .Take(count).ToList();
+  }
+
+  /// Whether a customer could put some of `product` in their bag right now: listed, and a variant with stock (or one that
+  /// never runs out).
+  internal bool CanBuyNow(Variant[] variants) {
+    return this.Status == ProductStatus.Listed && variants.Any(v => v.Unlimited || v.Stock > 0);
+  }
+
+  /// Up to `count` products to show beside `product`: those bought together with it on paid orders — the most orders in
+  /// common first — then the rest of its category. Never the product itself, and only what is listed and can be bought
+  /// now. Loaded with their `Variants` and `Images`, ready for a card.
+  [AllowAnonymous]
+  public List<Product> Related(int count) {
+    if (count <= 0) { return []; }
+    var tally = BoughtTogether.Where(b => b.Product == this && b.Orders > 0).ToList();
+
+    List<Product> picked = [];
+    if (tally.Count > 0) {
+      var ids = tally.Select(b => b.With.Id).ToList();
+      var together = Product.Where(p => ids.Contains(p.Id)).Include(p => p.Variants).Include(p => p.Images).ToList()
+        .Where(p => p.CanBuyNow(p.Variants))
+        .OrderByDescending(p => tally.Where(b => b.With.Id == p.Id).Select(b => b.Orders).Sum())
+        .ThenBy(p => p.Rank).ThenBy(p => p.Name).ThenBy(p => p.Slug)
+        .ToList();
+      foreach (var p in together) { if (picked.Count < count) { picked.Add(p); } }
+    }
+
+    if (picked.Count < count && this.Category != null) {
+      var shelf = this.Category;
+      var taken = picked.Select(p => p.Id).ToList();
+      var same = Product.Where(p => p.Category == shelf && p.Id != this.Id).Include(p => p.Variants).Include(p => p.Images).ToList()
+        .Where(p => p.CanBuyNow(p.Variants) && !taken.Contains(p.Id))
+        .OrderBy(p => p.Rank).ThenBy(p => p.Name).ThenBy(p => p.Slug)
+        .ToList();
+      foreach (var p in same) { if (picked.Count < count) { picked.Add(p); } }
+    }
+    return picked;
+  }
+
+  /// A product's own address in this store, from `ShopSetup.ProductPath` — in the language it is being read in: a
+  /// Swedish page's structured data, a Swedish feed's links and a Swedish sitemap name `/sv/p/kiambu`, the shop's own
+  /// language the plain `/p/kiambu`. (A page's canonical is moved into the served language by the platform either way,
+  /// and every public page also names its address in each language.)
+  public string Url() {
+    return App.BaseUrl + InReadersLanguage(App.Setting<ShopSetup>().ProductPath.Replace("{slug}", this.Slug)
+      .Replace("{id}", this.Id.ToString()));
+  }
+
+  /// `path` as the address of that page in the language being read: unchanged in the shop's own language (the first of
+  /// `App.Languages`), under the language's code in any other — `/p/kiambu` → `/sv/p/kiambu`.
+  internal static string InReadersLanguage(string path) {
+    return Session.Language == App.Languages[0] ? path : $"/{Session.Language}{path}";
+  }
+
+  /// The words a search result shows for a product: its name and the shop's — and its summary, or the start of its story.
+  public string HeadTitle(ShopSettings shop) { return $"{this.Name} | {shop.Name}"; }
+
+  public string? HeadDescription() {
+    if (this.Summary != null && this.Summary.Trim() != "") { return this.Summary.Trim(); }
+    if (this.Description == null) { return null; }
+    var d = this.Description.Trim();
+    return d.Length <= 160 ? d : d.Substring(0, 157).TrimEnd() + "…";
+  }
+
+  /// The picture a shared link shows — the product's first photograph, at an address anyone can fetch.
+  public string? HeadImage() {
+    var cover = ProductImage.Where(i => i.Product == this).OrderBy(i => i.Rank).FirstOrDefault();
+    return cover == null ? null : App.BaseUrl + File.Url(cover.Path);
+  }
+
+  /// What a search engine shows beside a product — its price, whether it is in stock, its pictures and brand — as
+  /// schema.org Product data for `head { StructuredData = … }`. The price is the lowest a buyer can pay now; the rating
+  /// is the add-ons' (`IShopAddOn.Rating` — reviews), and absent when none gives one.
+  public SeoProduct StructuredData() {
+    var shop = ShopSettings.TheShop();
+    var variants = Variant.Where(v => v.Product == this).ToList();
+    var prices = variants.Select(v => v.PriceOf()).ToList();
+    var images = ProductImage.Where(i => i.Product == this).OrderBy(i => i.Rank).ToList()
+      .Select(i => App.BaseUrl + File.Url(i.Path)).ToList();
+    return new SeoProduct {
+      Name = this.Name,
+      Description = this.HeadDescription(),
+      Image = images.Count == 0 ? null : images,
+      Sku = variants.Select(v => v.Sku).FirstOrDefault(s => s != null && s != ""),
+      Brand = this.Brand == null ? null : new SeoBrand { Name = this.Brand },
+      Url = this.Url(),
+      Offers = new SeoOffer {
+        Price = prices.Count == 0 ? this.Price : prices.Min(),
+        Currency = shop.Currency,
+        Availability = variants.Any(v => v.Stock > 0) ? SeoAvailability.InStock : SeoAvailability.OutOfStock,
+        Url = this.Url(),
+      },
+      Rating = this.AddOnRating(),
+    };
+  }
+
+  internal static string XmlText(string s) { return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;"); }
+
+  /// Changes a product's address — the old one is kept and sent on to the new one.
+  [Authorize(IsShopStaff)]
+  public void SetSlug(string slug) {
+    var wanted = SlugOf(slug);
+    if (wanted == "") { throw new Exception("An address needs letters or digits."); }
+    if (wanted == this.Slug) { return; }
+    if (Product.Any(p => p.Slug == wanted && p.Id != this.Id)) { throw new Exception($"Another product already lives at '{wanted}'."); }
+    // An address this product (or another) used to have is taken over: it is a live address again.
+    foreach (var old in ProductOldSlug.Where(o => o.Slug == wanted).ToList()) { old.Delete(); }
+    if (!ProductOldSlug.Any(o => o.Slug == this.Slug)) { new ProductOldSlug { Product = this, Slug = this.Slug }; }
+    this.Slug = wanted;
+    UnitOfWork.Commit();
+  }
+
+  /// The rate a product's price includes when it goes to `country` ("" or a collection: the shop's own).
+  internal decimal VatRateFor(ShopSettings shop, string country) {
+    var code = country.Trim().ToUpper();
+    if (this.Vat == VatClass.Exempt || this.IsGiftCard) { return 0m; }
+    if (shop.OssRegistered && code.Length == 2 && code != shop.HomeCountry.ToUpper()) {
+      var destination = VatCountry.FirstOrDefault(v => v.Country == code);
+      if (destination != null) {
+        return this.Vat == VatClass.Reduced ? destination.Reduced
+             : this.Vat == VatClass.Lower ? destination.Lower
+             : destination.Standard;
+      }
+    }
+    return ShopCheckout.VatRate(this, shop);
   }
 }
 
@@ -217,119 +436,6 @@ public enum LineKind {
   [Label("Goods")] Goods,
   [Label("Gift card")] GiftCard,
   [Label("Download")] Download,
-}
-
-/// What buying `variant` is — goods, a gift card, or a download.
-public LineKind KindOf(Variant variant) {
-  if (variant.Product.IsGiftCard) { return LineKind.GiftCard; }
-  return variant.IsDownload ? LineKind.Download : LineKind.Goods;
-}
-
-/// Whether `code` is a GTIN — 8, 12, 13 or 14 digits whose last is the check digit (weights 3 and 1 alternating from
-/// the right, over the others).
-public bool IsGtin(string code) {
-  var c = code.Trim();
-  if (c.Length != 8 && c.Length != 12 && c.Length != 13 && c.Length != 14) { return false; }
-  var sum = 0;
-  for (var i = 0; i < c.Length - 1; i++) {
-    var d = "0123456789".IndexOf(c.Substring(i, 1));
-    if (d < 0) { return false; }
-    // Counted from the right of the digits BEFORE the check digit: the nearest one weighs 3.
-    sum = sum + d * ((c.Length - 1 - i) % 2 == 1 ? 3 : 1);
-  }
-  var check = "0123456789".IndexOf(c.Substring(c.Length - 1, 1));
-  return check >= 0 && (10 - sum % 10) % 10 == check;
-}
-
-/// What this variant costs — `variant.EffectivePrice`, as a function for server code that prefers one.
-public decimal PriceOf(Variant variant) {
-  return variant.Price ?? variant.Product.Price;
-}
-
-/// The category and every category under it, three levels deep — what "Women" should list.
-public bool IsUnder(Category? category, Category shelf) {
-  if (category == null) { return false; }
-  if (category == shelf) { return true; }
-  if (category.Parent == null) { return false; }
-  if (category.Parent == shelf) { return true; }
-  return category.Parent.Parent != null && category.Parent.Parent == shelf;
-}
-
-/// The value of one line of a product's spec sheet — `Spec(bike.Specs, "Frame size")` — or "" when it has none. A spec
-/// line is [Translatable], so in a language the app speaks the name is matched in THAT language ("Ramstorlek").
-///
-/// ⚑ THE READ HELPERS TAKE THE LOADED ROWS, NOT THE PRODUCT, so any page — the kit's, a look's or your app's — calls
-///   them while it renders, and they run in the browser with no round trip: a function that only reads what it is
-///   handed is sent to the browser with the page. Load the product with `.Include(p => p.Specs)` (and `Images`,
-///   `Variants`) and hand those in. (An entity cannot carry a method yet — `bike.Spec("Year")` is the shape this wants
-///   to become.)
-public string Spec(ProductSpec[] specs, string name) {
-  return specs.Where(s => s.Name == name).Select(s => s.Value).FirstOrDefault() ?? "";
-}
-
-/// "M", "Black", "Black / M" — or "" for a product with no options.
-public string VariantLabel(Variant variant) {
-  var size = variant.Size ?? "";
-  var colour = variant.Colour ?? "";
-  if (size != "" && colour != "") { return $"{colour} / {size}"; }
-  return size != "" ? size : colour;
-}
-
-/// The cover photograph — the first by `Rank` — as a path in the file store, or "" when it has none.
-public string CoverPhoto(ProductImage[] images) {
-  return images.OrderBy(i => i.Rank).Select(i => i.Path).FirstOrDefault() ?? "";
-}
-
-/// Whether an unpaid order is holding some of this product — "reserved" rather than "sold"; it comes back if the
-/// order lapses.
-public bool OnHold(Variant[] variants) {
-  return variants.Any(v => v.Reserved > 0);
-}
-
-/// Gone for good: nothing to buy and nothing merely reserved. A variant with no stock to run out of (a gift card, a
-/// file — `Unlimited`) is never sold.
-public bool Sold(Variant[] variants) {
-  return variants.All(v => !v.Unlimited && v.Stock == 0 && v.Reserved == 0);
-}
-
-/// Nothing left to buy right now, though some may only be held by an unpaid order — what a shelf of many of each
-/// ("Sold out") says, where `Sold` is a one-off piece gone for good. A gift card or a file never runs out.
-public bool SoldOut(Variant[] variants) {
-  return variants.All(v => !v.Unlimited && v.Stock == 0);
-}
-
-/// How many of a product can be bought now, over all its variants — null when one of them never runs out (a gift card,
-/// a file).
-public int? LeftOf(Variant[] variants) {
-  if (variants.Any(v => v.Unlimited)) { return null; }
-  return variants.Sum(v => v.Stock);
-}
-
-/// What a listing says about how much of a product is left: "Sold out", "Only one left", "3 left" — or "" when there
-/// are more than `showUnder`, or it never runs out. `showUnder: 0` says only "Sold out".
-public string StockNote(Variant[] variants, int showUnder = 5) {
-  var left = LeftOf(variants);
-  if (left == null) { return ""; }
-  if (left <= 0) { return "Sold out"; }
-  if (left > showUnder) { return ""; }
-  return left == 1 ? "Only one left" : $"{left} left";
-}
-
-/// The lowest price among a product's variants — what a card says it starts at ("from 129 kr") — or `price`, the
-/// product's own, when it has none. A variant with no price of its own costs the product's.
-public decimal FromPrice(Variant[] variants, decimal price) {
-  return variants.Count() == 0 ? price : variants.Min(v => v.Price ?? price);
-}
-
-/// The cover photograph of `product` among photographs read on their own — `ProductImage.Where(i => …)` for a bag or a
-/// checkout, whose lines reach their product through two references — or "".
-public string CoverPhotoFor(List<ProductImage> photos, Guid product) {
-  return photos.Where(c => c.Product.Id == product).OrderBy(c => c.Rank).Select(c => c.Path).FirstOrDefault() ?? "";
-}
-
-/// One spec line of `product` among spec lines read on their own, or "" — `SpecFor(specs, line.ProductId, "Year")`.
-public string SpecFor(List<ProductSpec> specs, Guid product, string name) {
-  return specs.Where(s => s.Product.Id == product && s.Name == name).Select(s => s.Value).FirstOrDefault() ?? "";
 }
 
 /// How a list of products is ordered on the search and sale pages.

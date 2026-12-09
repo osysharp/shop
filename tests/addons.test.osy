@@ -7,8 +7,8 @@ using Osysharp.Workflow;
 void an_add_on_takes_its_share_off_and_the_order_keeps_the_line() {
   runas (new Visitor { Id = "v-promo-1" }) {
     Bag("v-promo-1", "Loafer", "38", 2);
-    Assert.Equal(24m, BagAdjustments("SE").Single().Amount);
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    Assert.Equal(24m, ShopCheckout.Quote("courier", "SE").Adjustments.Single().Amount);
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE");
     Assert.Equal(24m, receipt.Discount);
     Assert.Equal(240m - 24m + 50m, receipt.Total);
@@ -27,8 +27,8 @@ void an_add_on_takes_its_share_off_and_the_order_keeps_the_line() {
 void an_add_on_can_make_delivery_free() {
   runas (new Visitor { Id = "v-freeship-1" }) {
     Bag("v-freeship-1", "Loafer", "38", 1);
-    Assert.True(DeliveryChoices("SE").All(d => d.Price == 0m));
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    Assert.True(StockLocation.DeliveryChoices("SE").All(d => d.Price == 0m));
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE");
     Assert.Equal(120m, receipt.Total);
   }
@@ -55,7 +55,7 @@ void an_add_on_hears_the_order_placed_paid_and_sent_and_a_cancellation() {
 void a_failing_add_on_takes_nothing_off_and_does_not_stop_the_order() {
   runas (new Visitor { Id = "v-broken-1" }) {
     Bag("v-broken-1", "Loafer", "38", 1);
-    Assert.Empty(BagAdjustments("SE"));
+    Assert.Empty(ShopCheckout.Quote("courier", "SE").Adjustments);
     var receipt = Checkout("v-broken-1");
     Assert.Equal(0m, receipt.Discount);
     Assert.Equal(OrderStatus.Reserved, receipt.Status);
@@ -70,10 +70,10 @@ void a_return_from_a_discounted_order_refunds_what_was_paid_for_those_lines() {
     reference = Checkout("v-promo-ret").Reference;
   }
   runas (Desk) { PayAndSend(reference); }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     Assert.Equal(108m, ret.Amount);                 // 120 less its 10%
     Assert.True(AddOnHeard.Any(h => h.What == "return " + reference));

@@ -1,0 +1,44 @@
+// A gift card an order bought, until the cards are issued.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// A gift card line of an order: who it is for, copied from the bag when the order is placed. The desk's, and the
+/// buyer's (a recipient's address says who they are giving to).
+public entity GiftCardOrderLine {
+  [Required, Unique] OrderLine Line;
+  decimal Amount;
+  [MaxLength(120)] string? FromName;
+  [MaxLength(120)] string? ToName;
+  [MaxLength(200)] string? ToEmail;
+  [MaxLength(500)] string? Message;
+  DateOnly? SendOn;
+  security {
+    allow create when IsAnonymous || IsAuthenticated
+      where Line.Order.Status == OrderStatus.Placed && (Line.Order.Account == null || Line.Order.Account == user);
+    allow create when IsShopStaff;
+    allow read when IsAuthenticated where Line.Order.Account == user;
+    allow read when IsShopStaff;
+    allow update when IsShopStaff;
+  }
+
+  /// Issues the cards an order paid for — one per unit of each gift card line, to whom its buyer said. Called by the
+  /// order's workflow when it is paid.
+  internal static void IssueCards(Order order) {
+    var contact = order.Contact.FirstOrDefault();
+    foreach (var line in order.Lines.Where(l => l.Kind == LineKind.GiftCard).ToList()) {
+      var given = GiftCardOrderLine.FirstOrDefault(g => g.Line == line);
+      var to = given != null && (given.ToEmail ?? "").Contains("@") ? given.ToEmail! : contact?.Email ?? "";
+      if (!to.Contains("@")) { Log.Warning($"Order {order.Reference}: a gift card has nowhere to be mailed."); continue; }
+      for (var n = 0; n < line.Quantity; n = n + 1) {
+        var card = GiftCard.Mint(line.Price, GiftCardEntryKind.Sold, null, order, line, order.Account, null, to,
+                               given?.ToName, given?.FromName ?? contact?.Name, given?.Message, given?.SendOn, null, null);
+        // The kind it was SOLD as — the line carried VAT exactly when it was sold as a single-purpose voucher.
+        card.SinglePurpose = line.VatPercent > 0;
+        card.VatPercent = line.VatPercent;
+      }
+    }
+  }
+}

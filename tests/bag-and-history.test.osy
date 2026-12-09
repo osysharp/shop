@@ -11,25 +11,25 @@ using Osysharp.Workflow;
 void a_guest_cannot_read_or_write_another_guests_bag() {
   Bag("v-mine", "Loafer", "38", 1);
   runas (new Visitor { Id = "v-mine" }) {
-    SetBirthDate(DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-30));
-    Assert.Equal(1, BagCount());
+    MyBag.SetBirthDate(DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-30));
+    Assert.Equal(1, MyBag.Quantity());
     Assert.Equal(1, Bag.Count(b => b.VisitId == "v-mine"));
   }
   runas (new Visitor { Id = "v-snoop" }) {
-    Assert.Equal(0, BagCount());
+    Assert.Equal(0, MyBag.Quantity());
     Assert.Equal(0, Bag.Count(b => b.VisitId == "v-mine"));
     Assert.Equal(0, BagLine.Count(l => l.Bag.VisitId == "v-mine"));
     Assert.Empty(Bag.Where(b => b.BuyerBornOn != null).ToList());
     // …and cannot make a bag under the other visit, for its owner to find there.
     Assert.Throws<Exception>(() => { new Bag { VisitId = "v-mine", PickupPointName = "Somewhere else" }; UnitOfWork.Commit(); });
     // What the snoop does is its own visit's: its bag, beside the other, not in it.
-    Assert.Equal("", AddToBag(Pick("Chelsea", "38"), 1));
-    Assert.Equal(1, BagCount());
+    Assert.Equal("", MyBag.Put(Pick("Chelsea", "38"), 1));
+    Assert.Equal(1, MyBag.Quantity());
   }
   runas (new Visitor { Id = "v-mine" }) {
-    Assert.Equal(1, BagCount());                                   // still only the Loafer
+    Assert.Equal(1, MyBag.Quantity());                                   // still only the Loafer
     Assert.Equal(1, Bag.Count(b => b.VisitId == "v-mine"));
-    Assert.Null(BagFor(false)!.PickupPointName);
+    Assert.Null(MyBag.Current(false)!.PickupPointName);
   }
   // Staff see both — the rule is the visit's floor, not a wall around the shop.
   runas (Desk) { Assert.Equal(2, Bag.Count(b => b.VisitId == "v-mine" || b.VisitId == "v-snoop")); }
@@ -40,11 +40,11 @@ void a_visit_bag_joins_the_account_on_sign_in() {
   runas (new Visitor { Id = "v-join" }) {
     Bag("v-join", "Loafer", "38", 1);                  // shopping signed out…
     runas (Maja) {
-      Assert.Equal(1, BagCount());            // …and it is there once signed in
-      runas (new Visitor { Id = "v-other-device" }) { Assert.Equal("", AddToBag(Pick("Chelsea", "38"), 1)); }
-      runas (new Visitor { Id = "v-other-device" }) { Assert.Equal(2, BagCount()); }    // one bag, on any device
+      Assert.Equal(1, MyBag.Quantity());            // …and it is there once signed in
+      runas (new Visitor { Id = "v-other-device" }) { Assert.Equal("", MyBag.Put(Pick("Chelsea", "38"), 1)); }
+      runas (new Visitor { Id = "v-other-device" }) { Assert.Equal(2, MyBag.Quantity()); }    // one bag, on any device
     }
-    Assert.Equal(0, BagCount());              // the visit's own bag is gone
+    Assert.Equal(0, MyBag.Quantity());              // the visit's own bag is gone
   }
 }
 
@@ -59,19 +59,19 @@ void a_saved_bag_says_what_went_stale_and_checkout_waits_for_it() {
       UnitOfWork.Commit();
     }
     runas (Maja) {
-      var lines = BagFor(false).Lines.ToList();
-      Assert.Equal("Only one is left.", LineProblem(lines.Single(l => l.Variant.Product.Name == "Loafer")));
-      Assert.Equal("Sold out since you added it.", LineProblem(lines.Single(l => l.Variant.Product.Name == "Chelsea")));
-      Assert.True(BagNeedsFixing());
+      var lines = MyBag.Current(false).Lines.ToList();
+      Assert.Equal("Only one is left.", lines.Single(l => l.Variant.Product.Name == "Loafer").Problem());
+      Assert.Equal("Sold out since you added it.", lines.Single(l => l.Variant.Product.Name == "Chelsea").Problem());
+      Assert.True(MyBag.NeedsFixing());
 
       // The checkout refuses a bag the customer has not seen as it now is — and makes it true, saying what changed.
       var refused = Assert.Throws<Exception>(() => Checkout("v-stale"));
       Assert.Contains("Chelsea (38) has sold out", refused.Message);
       Assert.Contains("only one Loafer (38) is left", refused.Message);
       Assert.Contains("Loafer (38) is now €99", refused.Message);
-      Assert.False(BagNeedsFixing());
-      Assert.Equal("", FixBag());             // nothing left to change
-      Assert.Equal(1, BagCount());
+      Assert.False(MyBag.NeedsFixing());
+      Assert.Equal("", MyBag.Fix());             // nothing left to change
+      Assert.Equal(1, MyBag.Quantity());
       Assert.Equal(99m, Checkout("v-stale").Total);
     }
   }
@@ -83,7 +83,7 @@ void a_moved_price_is_pointed_out() {
     runas (Maja) { Bag("v-price", "Super", "", 1); }
     runas (Desk) { Product.Single(p => p.Name == "Super").Price = 1900m; UnitOfWork.Commit(); }
     runas (Maja) {
-      Assert.Equal("Now €1,900 — down from €2,100.", LineProblem(BagFor(false).Lines.Single()));
+      Assert.Equal("Now €1,900 — down from €2,100.", MyBag.Current(false).Lines.Single().Problem());
     }
   }
 }
@@ -93,12 +93,12 @@ void an_account_sees_its_own_orders_and_their_address_and_nobody_else_does() {
   var reference = "";
   runas (Maja) {
     reference = Buy("v-hist", "Loafer", "39", 1);
-    Assert.Equal(1, MyOrders().Count);
-    Assert.Equal(reference, MyOrders()[0].Reference);
+    Assert.Equal(1, OrderHistory.Mine().Count);
+    Assert.Equal(reference, OrderHistory.Mine()[0].Reference);
     Assert.Equal("Maja Berg", OrderContact.Single().Name);
   }
   runas (Olle) {
-    Assert.Equal(0, MyOrders().Count);
+    Assert.Equal(0, OrderHistory.Mine().Count);
     Assert.Equal(0, OrderContact.Count());
   }
   Assert.Equal(0, OrderContact.Count());            // nor a visitor
@@ -106,7 +106,7 @@ void an_account_sees_its_own_orders_and_their_address_and_nobody_else_does() {
 
 [Test(Floor)]
 void an_order_is_confirmed_by_mail_with_its_lines_and_vat() {
-  runas (Desk) { var shop = TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
+  runas (Desk) { var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
   var reference = Buy("v-mail", "Loafer", "38", 1);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -126,11 +126,11 @@ void a_customer_cancels_an_unpaid_order_and_not_someone_elses() {
   runas (Desk) { hers = Order.Single(o => o.Reference == reference); }
   runas (Olle) {
     Assert.Null(Order.SingleOrDefault(o => o.Reference == reference));   // not his to read…
-    Assert.Throws<Exception>(() => CancelMyOrder(hers!));                   // …nor, named by its id, to cancel
+    Assert.Throws<Exception>(() => ShopAccount.CancelMyOrder(hers!));                   // …nor, named by its id, to cancel
   }
   runas (Maja) {
     var order = Order.Single(o => o.Reference == reference);
-    CancelMyOrder(order);
+    ShopAccount.CancelMyOrder(order);
   }
   runas (Desk) { Workflow.Settle(Order.Single(o => o.Reference == reference)); }
   Assert.Equal(1, Pick("Chelsea", "38").Stock);

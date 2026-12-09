@@ -64,7 +64,7 @@ public component ShopSearchPage(string productPrefix = "/p/", bool linkById = fa
   string query = "";
   string size = "";
   ProductSort sort = ProductSort.Newest;
-  live var onSale = allSales.Where(s => SaleOn(s, at)).Select(s => s.Product.Id).ToList();
+  live var onSale = allSales.Where(s => s.IsOn(at)).Select(s => s.Product.Id).ToList();
 
   // THE SEARCH IS THE DATABASE'S: what was typed, the size and the sale shelf narrow the read itself, so a shop of ten
   // thousand pieces sends the two hundred newest that match — never the catalogue for the browser to sift.
@@ -87,7 +87,7 @@ public component ShopSearchPage(string productPrefix = "/p/", bool linkById = fa
   action PickSize(string s) { size = size == s ? "" : s; }
 
   render {
-    var sales = allSales.Where(s => SaleOn(s, at)).ToList();
+    var sales = allSales.Where(s => s.IsOn(at)).ToList();
     Stack(gap: 6, w: "100%") {
       if (!onlySale) {
         Field("Search", value: query, placeholder: "A name, a brand, a colour", type: "search");
@@ -114,18 +114,18 @@ public component ShopSearchPage(string productPrefix = "/p/", bool linkById = fa
       // Two cards across on a phone, more as there is room.
       Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(min(100%, 160px), 1fr))", gap: 5) {
         foreach (var p in products
-            .OrderBy(p => sort == ProductSort.PriceLow ? PriceAt(p, allSales, at).Price : sort == ProductSort.PriceHigh ? -PriceAt(p, allSales, at).Price : 0)
+            .OrderBy(p => sort == ProductSort.PriceLow ? Sale.PriceAt(p, allSales, at).Price : sort == ProductSort.PriceHigh ? -Sale.PriceAt(p, allSales, at).Price : 0)
             .ThenBy(p => sort == ProductSort.Name ? p.Name : "")
             .ToList()) {
-          var price = PriceAt(p, allSales, at);
+          var price = Sale.PriceAt(p, allSales, at);
           var cover = covers.FirstOrDefault(c => c.Product == p);
           var mine = variants.Where(v => v.Product == p).ToArray();
           var card = new ShopCard {
             Product = p, Name = p.Name, Href = linkById ? productPrefix + p.Id.ToString() : productPrefix + p.Slug,
             Photo = cover == null ? "" : File.Url(cover.Path), PhotoAlt = cover == null || (cover.Alt ?? "") == "" ? p.Name : cover.Alt!,
-            Price = Money(ShownPrice(price.Price, p.Vat, shop), shop),
-            WasPrice = price.WasPrice == null ? "" : Money(ShownPrice(price.WasPrice.Value, p.Vat, shop), shop),
-            PriceNote = PriceNote(shop), Left = LeftOf(mine), SoldOut = SoldOut(mine), Stock = StockNote(mine, showStockUnder),
+            Price = ShopSettings.Money(ShopSettings.ShownPrice(price.Price, p.Vat, shop), shop),
+            WasPrice = price.WasPrice == null ? "" : ShopSettings.Money(ShopSettings.ShownPrice(price.WasPrice.Value, p.Vat, shop), shop),
+            PriceNote = shop.PriceNote(), Left = Variant.LeftOf(mine), SoldOut = Variant.SoldOut(mine), Stock = Variant.StockNote(mine, showStockUnder),
           };
           // The store's own card when it gave one; otherwise this one.
           Slot("card", card) {

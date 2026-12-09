@@ -17,7 +17,7 @@
 //   `Adjust` runs as whoever is pricing the basket — the shopper at checkout — so what it reads, they may read.
 //
 // ⚑ AN ADD-ON THAT FAILS DOES NOT STOP THE SHOP. An `Adjust` that throws takes nothing off, a rating that throws gives
-//   none. The one exception is erasing a customer, which fails whole (`TellErased`).
+//   none. The one exception is erasing a customer, which fails whole (`ShopExtensions.TellErased`).
 
 namespace Osysharp.Shop;
 
@@ -99,9 +99,6 @@ public interface IShopAddOn {
   string CounterCode(Bag bag, string code) { return ""; }
 }
 
-/// Every add-on in the app — every kit's and the app's own — in the composition's order.
-public List<IShopAddOn> ShopAddOns() { return App.Implementations<IShopAddOn>(); }
-
 /// One adjustment as the order keeps it.
 public entity OrderAdjustment {
   [Required] Order Order;
@@ -126,76 +123,3 @@ public entity OrderAdjustment {
   }
 }
 
-/// The basket a bag makes, for `country` ("" when not yet known).
-public Basket BasketOf(Bag bag, string country) {
-  var sale = SaleRate(bag.Currency);
-  var basket = new Basket { Bag = bag, Customer = bag.Owner, Email = bag.Owner == null ? "" : bag.Owner.Email,
-                           Currency = sale == null ? TheShop().Currency : sale.Currency, PerShopUnit = sale == null ? 1m : sale.PerUnit,
-                           Country = country.Trim() == "" ? "" : CountryCode(country) };
-  // A gift card is no goods: nothing comes off it, and it counts toward no discount's spend.
-  foreach (var l in bag.Lines.Where(x => !x.Variant.Product.IsGiftCard)) {
-    basket.Items.Add(new BasketItem { Variant = l.Variant, Quantity = l.Quantity, Price = LinePrice(l) });
-  }
-  basket.Subtotal = BagGoodsSubtotal(bag);
-  return basket;
-}
-
-/// Everything the add-ons take off `basket`: each add-on's lines in the app's order, a line worth nothing dropped, and
-/// the amounts together never more than the goods cost — the last line that would pass it is cut to what is left.
-public List<Adjustment> AdjustmentsFor(Basket basket) {
-  List<Adjustment> all = [];
-  var left = basket.Subtotal;
-  foreach (var a in ShopAddOns()) {
-    List<Adjustment> given = [];
-    try { given = a.Adjust(basket); }
-    catch (Exception ex) { Log.Warning($"The shop add-on '{a.Key()}' could not price a basket: {ex.Message}"); }
-    foreach (var adj in given) {
-      adj.Source = a.Key();
-      adj.Amount = Math.Min(Math.Max(adj.Amount, 0m), left);
-      left = left - adj.Amount;
-      if (adj.Amount > 0 || adj.FreeDelivery) { all.Add(adj); }
-    }
-  }
-  return all;
-}
-
-/// What comes off the caller's bag right now — for the checkout's summary. `country` as in `DeliveryChoices`.
-[AllowAnonymous]
-public List<Adjustment> BagAdjustments(string country) {
-  var bag = BagFor(false);
-  return bag == null ? [] : AdjustmentsFor(BasketOf(bag, country));
-}
-
-// ── the contract's calls, inside the shop's own work ─────────────────────────────────────────────────────────────
-
-void AddOnFailed(IShopAddOn a, string what, Exception ex) {
-  Log.Warning($"The shop add-on '{a.Key()}' failed on {what}: {ex.Message}");
-}
-
-// SECURITY-INVARIANT(shop-an-add-on-that-cannot-erase-fails-the-erasure): an add-on that throws while erasing a customer
-// fails the WHOLE erasure, naming the add-on — it runs FIRST (`Erase`), so the shop has blanked nothing; the erasure is
-// left `Failed` with the sentence, the caller is shown it, and asking again retries it. It is never logged and passed
-// over like the other hooks: a review the Reviews add-on failed to delete would otherwise
-// survive an erasure the shop recorded as done. Guarded by tests/privacy.test.osy
-// `an_add_on_that_cannot_erase_the_customer_fails_the_erasure_and_says_which`.
-void TellErased(ShopAccount account) {
-  foreach (var a in ShopAddOns()) {
-    try { a.CustomerErased(account); }
-    catch (Exception ex) {
-      throw new Exception($"The erasure did not run: the shop add-on '{a.Key()}' could not erase what it keeps of the "
-        + $"customer ({ex.Message}). Nothing was erased — try again once it can.");
-    }
-  }
-}
-
-/// The rating the add-ons give `product` — the first that answers — or null.
-public SeoRating? AddOnRating(Product product) {
-  foreach (var a in ShopAddOns()) {
-    try {
-      var rating = a.Rating(product);
-      if (rating != null) { return rating; }
-    }
-    catch (Exception ex) { AddOnFailed(a, $"the rating of {product.Name}", ex); }
-  }
-  return null;
-}

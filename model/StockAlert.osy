@@ -1,0 +1,66 @@
+// Someone waiting for a variant to be back in stock.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+/// Somebody waiting for a variant to come back.
+public entity StockAlert {
+  [Required] Variant Variant;
+  [Required, MaxLength(255)] string Email;
+  DateTime? SentAt;
+  security {
+    allow create when IsAnonymous || IsAuthenticated;
+    allow read when IsAuthenticated where Email == user.Email;
+    allow read when IsShopStaff;
+    allow update, delete when IsShopStaff;
+  }
+
+  /// A variant is back: asks to be mailed when it is. Answers the sentence to show.
+  [Server, AllowAnonymous]
+  public static string NotifyMe(Osysharp.Shop.Variant variant, string email) {
+    var address = email.Trim().ToLower();
+    if (!address.Contains("@")) { return "We need an email address to tell you."; }
+    if (variant.Stock > 0) { return "It is in stock now."; }
+    // No check for an alert already waiting: a visitor may not read the alerts, and the mail goes once per address.
+    new StockAlert { Variant = variant, Email = address };
+    UnitOfWork.Commit();
+    return "We will mail you when it is back.";
+  }
+
+  /// A whole product is gone: waits for ANY of its sizes to come back, one alert per sold-out size. Answers the sentence
+  /// to show.
+  [Server, AllowAnonymous]
+  public static string NotifyWhenBack(Product product, string email) {
+    var address = email.Trim().ToLower();
+    if (!address.Contains("@")) { return "We need an email address to tell you."; }
+    var gone = product.Variants.ToList().Where(v => v.Stock == 0).ToList();
+    if (gone.Count == 0) { return "It is in stock now."; }
+    foreach (var v in gone) { new StockAlert { Variant = v, Email = address }; }
+    UnitOfWork.Commit();
+    return "We will mail you when it is back.";
+  }
+
+  /// Mails everybody waiting for a variant that is back in stock, once per address. Runs as whoever raised the stock —
+  /// staff restocking, or an order's workflow giving goods back.
+  internal static void SendWhenBack(Osysharp.Shop.Variant variant) {
+    if (variant.Stock <= 0) { return; }
+    var waiting = StockAlert.Where(a => a.Variant == variant && a.SentAt == null).ToList();
+    if (waiting.Count == 0) { return; }
+    // One mail per LANGUAGE — it says the same thing to each of them, in the language of their account when they have one.
+    var mails = new Dictionary<string, RenderedEmail>();
+    var mailed = new List<string>();
+    foreach (var a in waiting) {
+      if (!mailed.Contains(a.Email)) {
+        var language = ShopAccount.LanguageOf(a.Email);
+        var key = language ?? "";
+        if (!mails.ContainsKey(key)) { mails[key] = App.Setting<ShopSetup>().Mails.BackInStock(variant, language); }
+        ShopMail.Send(a.Email, mails[key]);
+        mailed.Add(a.Email);
+      }
+      a.SentAt = DateTime.UtcNow;
+    }
+  }
+}

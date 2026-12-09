@@ -20,7 +20,7 @@ void a_search_finds_by_name_and_narrows_by_size() {
 
 [Test(Floor)]
 void the_sale_page_shows_only_what_is_marked_down() {
-  runas (Desk) { Workflow.Settle(MarkDown(Product.Single(p => p.Name == "Chelsea"), 20, 5)); }
+  runas (Desk) { Workflow.Settle(Sale.MarkDown(Product.Single(p => p.Name == "Chelsea"), 20, 5)); }
   Ui.Visit("/sale");
   Assert.Visible("Chelsea");
   Assert.Hidden("Loafer");
@@ -67,7 +67,7 @@ void a_store_draws_its_own_card_and_keeps_the_search_and_the_sorting() {
     ALoaferPhotograph();
     Pick("Chelsea", "38").Stock = 0;
     UnitOfWork.Commit();
-    Workflow.Settle(MarkDown(Product.Single(p => p.Name == "Super"), 50, 5));
+    Workflow.Settle(Sale.MarkDown(Product.Single(p => p.Name == "Super"), 50, 5));
   }
   Ui.Visit("/search-own-card");
   // Its own card, for every product — and nothing of the kit's card beside it.

@@ -10,14 +10,14 @@ using Osysharp.Workflow;
 [Test(Floor)]
 void a_spreadsheet_is_checked_then_imported_changing_only_what_it_says() {
   runas (Desk) {
-    SetVariantDetails(Pick("Loafer", "38"), "LOAF-38", "", "");
-    SetVariantDetails(Pick("Loafer", "39"), "LOAF-39", "", "");
+    Pick("Loafer", "38").SetDetails("LOAF-38", "", "");
+    Pick("Loafer", "39").SetDetails("LOAF-39", "", "");
     var file = "SKU;Product;Size;Price;Cost price;Stock;Barcode\r\n"
              + "LOAF-38;Loafer;38;;60,00;5;4006381333931\r\n"
              + "LOAF-39;;;;;;\r\n"
              + "ESP-37;Espadrille;37;89;35;3;\r\n";
 
-    var check = ImportProductsCsv(file, false);
+    var check = ProductSheet.Import(file, false);
     Assert.Equal(0, check.Problems.Count);
     Assert.False(check.Applied);
     Assert.Equal(1, check.NewProducts);
@@ -27,7 +27,7 @@ void a_spreadsheet_is_checked_then_imported_changing_only_what_it_says() {
     Assert.Equal(2, Pick("Loafer", "38").Stock);
     Assert.False(Product.Any(p => p.Name == "Espadrille"));
 
-    var done = ImportProductsCsv(file, true);
+    var done = ProductSheet.Import(file, true);
     Assert.True(done.Applied);
     var l38 = Pick("Loafer", "38");
     Assert.Equal(5, l38.Stock);
@@ -49,14 +49,14 @@ void a_spreadsheet_is_checked_then_imported_changing_only_what_it_says() {
 [Test(Floor)]
 void a_file_with_a_mistake_names_its_lines_and_writes_nothing() {
   runas (Desk) {
-    SetVariantDetails(Pick("Loafer", "38"), "LOAF-38", "", "");
+    Pick("Loafer", "38").SetDetails("LOAF-38", "", "");
     var file = "SKU,Stock,Barcode,Status,Category\n"
              + "LOAF-38,9,,,\n"
              + "LOAF-38,4,,,\n"
              + ",,,,\n"
              + "NOPE-1,3,,,\n"
              + "LOAF-38,x,4006381333932,Sold,Hats\n";
-    var r = ImportProductsCsv(file, true);
+    var r = ProductSheet.Import(file, true);
     Assert.False(r.Applied);
     Assert.Equal(3, r.Problems.Count);
     Assert.Equal(3, r.Problems[0].Line);
@@ -73,11 +73,11 @@ void a_file_with_a_mistake_names_its_lines_and_writes_nothing() {
 [Test(Floor)]
 void an_export_imported_back_unedited_changes_nothing() {
   runas (Desk) {
-    SetVariantDetails(Pick("Chelsea", "38"), "CH-38", "4006381333931", "95,50");
-    var text = ProductsCsv();
+    Pick("Chelsea", "38").SetDetails("CH-38", "4006381333931", "95,50");
+    var text = ProductSheet.Export();
     Assert.True(text.StartsWith("﻿SKU,Product,Slug,Size,Colour,Barcode,Price,Was price,Cost price,Stock,Weight (g),Status,Category\r\n"));
     Assert.Contains("CH-38,Chelsea,chelsea,38,,4006381333931,190.00,,95.50,1,0,Listed,Boots", text);
-    var r = ImportProductsCsv(text, true);
+    var r = ProductSheet.Import(text, true);
     Assert.Equal(0, r.Problems.Count);
     Assert.Equal(0, r.Changed);
     Assert.Equal(0, r.NewSizes);
@@ -90,9 +90,9 @@ void an_export_imported_back_unedited_changes_nothing() {
 [Test(Floor)]
 void a_barcode_with_a_wrong_digit_is_refused() {
   runas (Desk) {
-    var refused = Assert.Throws<Exception>(() => SetVariantDetails(Pick("Loafer", "38"), "", "4006381333932", ""));
+    var refused = Assert.Throws<Exception>(() => Pick("Loafer", "38").SetDetails("", "4006381333932", ""));
     Assert.Contains("not a valid EAN", refused.Message);
-    SetVariantDetails(Pick("Loafer", "38"), "", "4006381333931", "");
+    Pick("Loafer", "38").SetDetails("", "4006381333931", "");
     Assert.Equal("4006381333931", Pick("Loafer", "38").Barcode);
   }
 }
@@ -101,7 +101,7 @@ void a_barcode_with_a_wrong_digit_is_refused() {
 /// placed, so changing it afterwards does not rewrite the past. And a customer never sees a cost.
 [Test(Floor)]
 void the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone() {
-  runas (Desk) { SetVariantDetails(Pick("Loafer", "38"), "", "", "50"); }
+  runas (Desk) { Pick("Loafer", "38").SetDetails("", "", "50"); }
   var reference = Buy("v-margin", "Loafer", "38", 2);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -109,9 +109,9 @@ void the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone() {
     Workflow.Settle(order);
     var line = OrderLine.Single(l => l.Order == order);
     Assert.Equal(50m, line.UnitCost);
-    SetVariantDetails(Pick("Loafer", "38"), "", "", "70");
+    Pick("Loafer", "38").SetDetails("", "", "70");
 
-    var totals = TotalsFor(30);
+    var totals = ShopTotals.OverDays(30);
     var net = 240m / (1m + line.VatPercent / 100m);
     Assert.Equal(Math.Round(net - 100m, 2), totals.Margin);
     Assert.Equal(100m, totals.CostedPercent);

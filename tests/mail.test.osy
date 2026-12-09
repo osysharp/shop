@@ -38,7 +38,7 @@ void the_shipped_mail_has_a_button_to_follow_the_parcel() {
   runas (new Visitor { Id = "v-mail-track" }) {
     runas (Desk) { Pick("Loafer", "39").WeightGrams = 900; UnitOfWork.Commit(); }
     Bag("v-mail-track", "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
@@ -60,7 +60,7 @@ void the_shipped_mail_has_a_button_to_follow_the_parcel() {
 [Test(Floor)]
 void a_store_can_send_its_own_template_for_one_kind_of_mail() {
   Buy("v-own", "Chelsea", "38", 1);
-  NotifyMe(Pick("Chelsea", "38"), "own@example.test");
+  StockAlert.NotifyMe(Pick("Chelsea", "38"), "own@example.test");
   runas (Desk) {
     AdjustStock(Pick("Chelsea", "38"), 2, StockReason.Received, "");
     var back = ShopMail.Single(m => m.To == "own@example.test");
@@ -79,13 +79,13 @@ void the_return_code_mail_carries_its_qr_code_inside_itself() {
     var reference = "";
     runas (Maja) {
       Bag("v-mail-qr", "Loafer", "39", 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
     runas (Desk) { PayAndSend(reference); }
     runas (Maja) {
-      var ret = ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big");
-      SendItBack(ret);
+      var ret = ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big");
+      ret.SendItBack();
     }
     runas (Desk) {
       var mail = ShopMail.Single(m => m.Subject.StartsWith("Sending back your return"));
@@ -96,7 +96,7 @@ void the_return_code_mail_carries_its_qr_code_inside_itself() {
       Assert.Contains("CODE-" + reference, mail.Text);
       Assert.DoesNotContain("cid:", mail.Text);
       // What the provider is handed: the file's bytes, under the id the HTML names.
-      var files = InlineAttachments(mail);
+      var files = mail.InlineAttachments();
       Assert.Equal(1, files.Count);
       Assert.Equal(image.ContentId, files[0].ContentId);
       Assert.True(files[0].Content.Length > 0);
@@ -167,7 +167,7 @@ void staff_place_a_quote_beside_the_order_and_cannot_take_the_order_out() {
     var quote = AddBlock(draft, "Osysharp.EmailTemplates.EmailQuote", 2);
     Assert.Equal("", SaveBlockValue(quote, "en", new BlockValue { Name = "quote", Text = "Worn every day since, {customer.firstname}?" }));
     Assert.Equal("", PublishRegion(draft));
-    var text = ShopMailPreview("confirmation", Order.Single(o => o.Reference == reference).Id).Text;
+    var text = ShopMailPreviews.Render("confirmation", Order.Single(o => o.Reference == reference).Id).Text;
     Assert.Contains("Worn every day since, Maja?", text);
     Assert.True(text.IndexOf("1 × Loafer (38)") < text.IndexOf("Worn every day since"));
     Assert.Contains("right of withdrawal", text);
@@ -194,7 +194,7 @@ void a_swedish_order_says_the_swedish_words_and_an_english_order_the_english() {
     Assert.Equal("", PublishRegion(draft));
 
     // Each order's own mail — the recipient's language, with no language named.
-    var toSwede = ShopMailPreview("confirmation", sv.Id);
+    var toSwede = ShopMailPreviews.Render("confirmation", sv.Id);
     Assert.Contains($"Tack! Order {swedish} packas nu.", toSwede.Text);
     Assert.DoesNotContain("ours to pack", toSwede.Text);
     Assert.StartsWith($"Din order {swedish}", toSwede.Subject);
@@ -202,13 +202,13 @@ void a_swedish_order_says_the_swedish_words_and_an_english_order_the_english() {
     Assert.Contains("Din ångerrätt", toSwede.Text);
     Assert.DoesNotContain("right of withdrawal", toSwede.Text);
     Assert.DoesNotContain("Of which VAT", toSwede.Text);
-    var toBrit = ShopMailPreview("confirmation", en.Id);
+    var toBrit = ShopMailPreviews.Render("confirmation", en.Id);
     Assert.Contains($"Thanks! Order {english} is ours to pack.", toBrit.Text);
     Assert.DoesNotContain("packas", toBrit.Text);
 
     // Back to the code's own: a Swedish order says the template's words, in Swedish.
     ResetRegion(MainVersion().Id, "shop-order-confirmation", "");
-    var reset = ShopMailPreview("confirmation", sv.Id);
+    var reset = ShopMailPreviews.Render("confirmation", sv.Id);
     Assert.Contains($"Din order {swedish} är reserverad åt dig.", reset.Text);
     Assert.DoesNotContain("packas nu", reset.Text);
   }
@@ -251,7 +251,7 @@ void a_mail_rendered_while_staff_preview_is_never_sent() {
     Assert.True(previewed.IsPreview);
     Assert.Contains("A Christmas draft for Maja.", previewed.Text);
     var before = ShopMail.Count();
-    Assert.Throws(() => Mail("maja@example.test", previewed));
+    Assert.Throws(() => ShopMail.Send("maja@example.test", previewed));
     Assert.Equal(before, ShopMail.Count());
     StopSitePreview();
     var live = ShopOrderConfirmation(order);
@@ -279,17 +279,17 @@ void the_words_staff_wrote_before_the_regions_move_onto_them() {
     unfinished.Body = "Sorry, {customer.firstname} — here is your money.";
     UnitOfWork.Commit();
 
-    Assert.Equal(3, MoveShopMailWordsOntoBlocks());
+    Assert.Equal(3, ShopMailWords.MoveOntoBlocks());
     Assert.Equal(0, ShopMailWords.Count());
     Assert.Equal(0, ShopMailDraft.Count());
-    Assert.Equal(0, MoveShopMailWordsOntoBlocks());
+    Assert.Equal(0, ShopMailWords.MoveOntoBlocks());
 
     var order = Order.Single(o => o.Reference == reference);
-    Assert.Contains($"Thanks, Maja! Order {reference} is ours to pack.", ShopMailPreview("confirmation", order.Id).Text);
-    Assert.Contains($"Tack, Maja! Order {reference} packas nu.", ShopMailPreview("confirmation", order.Id, "sv").Text);
-    Assert.Contains("Collected — brew well!", ShopMailPreview("shipped", order.Id).Text);
+    Assert.Contains($"Thanks, Maja! Order {reference} is ours to pack.", ShopMailPreviews.Render("confirmation", order.Id).Text);
+    Assert.Contains($"Tack, Maja! Order {reference} packas nu.", ShopMailPreviews.Render("confirmation", order.Id, "sv").Text);
+    Assert.Contains("Collected — brew well!", ShopMailPreviews.Render("shipped", order.Id).Text);
     // The unfinished words wait in a draft — not in what a customer is sent.
-    Assert.DoesNotContain("here is your money", ShopMailPreview("refunded", order.Id).Text);
+    Assert.DoesNotContain("here is your money", ShopMailPreviews.Render("refunded", order.Id).Text);
     var draft = RegionArrangement.Single(a => a.Region == "shop-refunded" && a.Stage == ArrangementStage.Draft);
     Assert.Contains("here is your money", string.Join(" ", DraftOf(draft.Id, "en").Blocks.SelectMany(b => b.Values).Select(v => v.Text ?? "")));
   }

@@ -1,0 +1,73 @@
+// One line of an order being returned.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public entity ReturnLine {
+  [Required] ReturnRequest Return;
+  [Required] OrderLine Line;
+  int Quantity = 1;
+  [MaxLength(300)] string? Reason;
+  security {
+    allow read when IsAnonymous || IsAuthenticated
+      where Return.Order.Account == user
+         || Return.Order == OrderLink.Row;
+    allow read when IsShopCounter where SellsAt(Return.Order.Location) && Return.Order.Fulfilment == Fulfilment.Collect;
+    allow read when IsShopStaff;
+    allow create, delete when IsAuthenticated where Return.Order.Account == user;
+    allow create, delete when IsShopStaff;
+    allow update when IsShopStaff;
+  }
+
+  /// Whether a line may go back now, and how many — the checks a return and an exchange share. `anyTime`: staff are
+  /// not held to the return window. Throws the sentence to show.
+  internal static void CheckReturnable(OrderLine line, int quantity, bool anyTime) {
+    var order = line.Order;
+    // Nothing was sent to send back: a file was the customer's the moment it was paid (with their consent to lose the
+    // right to withdraw), and an unused gift card is refunded by the shop, which voids it.
+    if (line.Kind == LineKind.Download) {
+      throw new Exception("A download cannot be sent back — you agreed to have it at once. Write to us if something is wrong with it.");
+    }
+    if (line.Kind == LineKind.GiftCard) {
+      throw new Exception("A gift card is not sent back — write to us while it is unused and we will refund it.");
+    }
+    if (!order.IsSent() || order.FulfilledAt == null) {
+      throw new Exception(order.IsBeingPrepared()
+        ? "It has not been sent yet — write to the shop to call it off."
+        : $"Order {order.Reference} is {order.Status.Label}, so nothing in it can be returned.");
+    }
+    var shop = ShopSettings.TheShop();
+    // The window runs from when it ARRIVED where the carrier says so — the law's measure — else from when it was sent.
+    if (!anyTime && (order.DeliveredAt ?? order.FulfilledAt.Value).AddDays(shop.ReturnDays) < DateTime.UtcNow) {
+      throw new Exception($"Returns are open for {shop.ReturnDays} days after an order is sent, and that has passed.");
+    }
+    if (quantity < 1) { throw new Exception("Choose how many to return."); }
+    var already = ReturnLine.Where(r => r.Line == line && r.Return.Status != ReturnStatus.Declined).Sum(r => r.Quantity);
+    if (already + quantity > line.Quantity) {
+      throw new Exception(line.Quantity - already <= 0 ? "That is already on its way back." : $"You can return {line.Quantity - already} more of that.");
+    }
+  }
+
+  /// Takes a line back out of a return that is still waiting for the parcel. The line of an exchange takes the exchange
+  /// with it: the replacement is called off, and its goods go back on sale.
+  public void Undo() {
+    var ret = this.Return;
+    if (ret.Status != ReturnStatus.Requested) { throw new Exception("That return has already been received."); }
+    var replacement = ret.Replacement;
+    this.Delete();
+    UnitOfWork.Commit();
+    if (replacement != null && replacement.Status == OrderStatus.Reserved && ret.Lines.Count() == 0) {
+      OrderLifecycle.RaiseCancel(replacement, "The exchange was called off");
+    }
+  }
+
+  /// How many of a line can still be given back — what was bought, less what is already on its way back or refunded.
+  public static int RefundableOf(OrderLine line) {
+    var back = ReturnLine.Where(r => r.Line == line && r.Return.Status != ReturnStatus.Declined).Sum(r => r.Quantity);
+    return line.Quantity - back;
+  }
+}

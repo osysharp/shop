@@ -6,14 +6,14 @@ using Osysharp.Workflow;
 [Test(Floor)]
 void the_checkout_quote_is_what_the_order_charges() {
   runas (new Visitor { Id = "v-promo-quote" }) {
-    runas (Desk) { var shop = TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
+    runas (Desk) { var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
     Bag("v-promo-quote", "Loafer", "38", 2);          // the test add-on takes 10 % off a v-promo visit
-    var quote = CheckoutQuote("courier", "SE");
+    var quote = ShopCheckout.Quote("courier", "SE");
     Assert.Equal(240m, quote.Goods);
     Assert.Equal(24m, quote.Discount);
     Assert.Equal(50m, quote.Delivery);
     Assert.Equal(266m, quote.Total);
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE");
     Assert.Equal(quote.Total, receipt.Total);
     runas (Desk) { Assert.Equal(quote.Vat, Order.Single(o => o.Reference == receipt.Reference).Vat); }
@@ -23,16 +23,16 @@ void the_checkout_quote_is_what_the_order_charges() {
 [Test(Floor)]
 void a_shop_with_terms_takes_no_order_until_they_are_accepted_and_keeps_which_ones() {
   runas (new Visitor { Id = "v-terms" }) {
-    runas (Desk) { var shop = TheShop(); shop.Terms = "Goods are sold as described."; UnitOfWork.Commit(); }
+    runas (Desk) { var shop = ShopSettings.TheShop(); shop.Terms = "Goods are sold as described."; UnitOfWork.Commit(); }
     Bag("v-terms", "Loafer", "38", 1);
     var refused = Assert.Throws<Exception>(() => Checkout("v-terms"));
     Assert.Contains("Accept the terms", refused.Message);
-    AcceptTerms(true);
+    ShopCheckout.AcceptTerms(true);
     var reference = Checkout("v-terms").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
       Assert.NotNull(order.TermsAcceptedAt);
-      Assert.Equal(TermsVersion(TheShop()), order.TermsVersion);
+      Assert.Equal(ShopCheckout.TermsVersion(ShopSettings.TheShop()), order.TermsVersion);
     }
   }
 }
@@ -54,7 +54,7 @@ void the_confirmation_hands_over_the_right_of_withdrawal_and_its_form() {
 [Test(Floor)]
 void the_withdrawal_form_names_the_seller_once() {
   runas (Desk) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     shop.CompanyAddress = null;
     shop.CollectionAddress = "Kit Test Shop, Storgatan 1, Stockholm";
     UnitOfWork.Commit();
@@ -64,7 +64,7 @@ void the_withdrawal_form_names_the_seller_once() {
     var text = ShopMail.Single(m => m.Subject.StartsWith($"Your order {first}")).Text;
     Assert.Contains("To: Kit Test Shop, Storgatan 1, Stockholm", text);
     Assert.DoesNotContain("Kit Test Shop, Kit Test Shop", text);
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     shop.CompanyAddress = "Kit Test Shop AB, Box 12, 111 22 Stockholm";
     UnitOfWork.Commit();
   }

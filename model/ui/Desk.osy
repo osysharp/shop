@@ -19,7 +19,7 @@ public component ShopDesk() {
     staff = IsStaffMember();
     // The words staff wrote into the mails before they held regions move onto the regions the first time a member of
     // staff opens the desk — nothing after that (mail/Words.osy).
-    if (staff) { MoveShopMailWordsOntoBlocks(); }
+    if (staff) { ShopMailWords.MoveOntoBlocks(); }
   }
   action Show(string which) { tab = which; }
 
@@ -103,7 +103,7 @@ public component DeskOrders() {
       if (orders.Count == 0) { EmptyState("No orders yet", body: "An order appears here the moment it is placed."); }
       foreach (var order in orders) {
         if (InOrderStage(order, stage) || kept.Contains(order.Id)) {
-        Card(order.Reference, subtitle: $"{order.PlacedAt.ToString("d MMM, HH:mm")} · {StatusText(order)}") {
+        Card(order.Reference, subtitle: $"{order.PlacedAt.ToString("d MMM, HH:mm")} · {order.StatusText()}") {
           Stack(gap: 3) {
             foreach (var c in order.Contact) { Text($"{c.Name} · {c.Email}", color: Colors.TextMuted); }
             // Where it is picked, for a shop with more than one place (Locations.osy).
@@ -112,14 +112,14 @@ public component DeskOrders() {
             foreach (var line in order.Lines) {
               Row(justify: Justify.Between, gap: 3) {
                 Text($"{line.Quantity} × {line.ProductName}{(line.VariantLabel == null ? "" : " (" + line.VariantLabel + ")")}");
-                Text(MoneyIn(line.Price * line.Quantity, order.Currency, shop), color: Colors.TextMuted);
+                Text(ShopSettings.MoneyIn(line.Price * line.Quantity, order.Currency, shop), color: Colors.TextMuted);
               }
             }
             Divider();
             Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
               Text($"{order.PaymentLabel ?? order.PaymentMethod} · {order.DeliveryLabel ?? order.Fulfilment.Label}"
                    + (order.Tracking == null ? "" : $" · {order.Tracking}"), color: Colors.TextMuted);
-              Strong(MoneyIn(order.Total, order.Currency, shop));
+              Strong(ShopSettings.MoneyIn(order.Total, order.Currency, shop));
             }
             DeskOrderActions(order, stage: stage);
           }
@@ -152,7 +152,7 @@ public component DeskAgeLine(Order order) {
 /// Whether an order has no move left for this person — what Details says instead of an empty row.
 public bool NothingToDo(Order order, bool staff) {
   if (staff && (order.Status == OrderStatus.Reserved || order.Status == OrderStatus.RefundRequested)) { return false; }
-  return !(IsBeingPrepared(order) || IsSent(order));
+  return !(order.IsBeingPrepared() || order.IsSent());
 }
 
 /// The carrier's pickups: those coming, and asking one to come for today's parcels. Shown only when a carrier the
@@ -361,7 +361,7 @@ public component DeskOrderActions(Order order, string stage = "all") {
   action Received() { MarkPaid(order, ""); }
   action Send() {
     // Sent: the order's details open on its label and tracking, which is what the packer reaches for next.
-    try { label = MarkSent(order, tracking); packing = PackingList(order); packed = []; slip = ""; asking = "details"; }
+    try { label = MarkSent(order, tracking); packing = order.PackingList(); packed = []; slip = ""; asking = "details"; }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Collected() { MarkSent(order, ""); }
@@ -377,19 +377,19 @@ public component DeskOrderActions(Order order, string stage = "all") {
     catch (Exception ex) { problem = ex.Message; }
   }
   action Label() { label = LabelLink(order); }
-  action Details() { packing = PackingList(order); packed = []; slip = ""; asking = "details"; }
+  action Details() { packing = order.PackingList(); packed = []; slip = ""; asking = "details"; }
   action Tick(string id) {
     if (packed.Contains(id)) { packed.Remove(id); } else { packed.Add(id); }
   }
-  action Slip() { slip = PackingSlipLink(order); }
+  action Slip() { slip = order.PackingSlipLink(); }
   action RefundSome() {
     problem = "";
     partNote = "";
     if (partLine == null) { problem = "Choose what to refund."; return; }
     try {
-      RefundPart(partLine, partQty, partReason, partRestock);
+      ReturnRequest.RefundPart(partLine, partQty, partReason, partRestock);
       partNote = $"Refunded {partQty} × {partLine.ProductName}.";
-      packing = PackingList(order);
+      packing = order.PackingList();
       partLine = null; partQty = 1; partReason = "";
     }
     catch (Exception ex) { problem = ex.Message; }
@@ -408,8 +408,8 @@ public component DeskOrderActions(Order order, string stage = "all") {
         Button(collect ? "Ready to collect" : "Packed", onPress: Packed, disabled: order.Status != OrderStatus.Picking);
       }
       if (stage == "paid" || stage == "picking" || stage == "packed") {
-        if (collect) { Button("Collected", onPress: Collected, tone: Tone.Primary, disabled: !IsBeingPrepared(order)); }
-        else { Button("Send…", onPress: () => Ask("send"), tone: Tone.Primary, disabled: !IsBeingPrepared(order)); }
+        if (collect) { Button("Collected", onPress: Collected, tone: Tone.Primary, disabled: !order.IsBeingPrepared()); }
+        else { Button("Send…", onPress: () => Ask("send"), tone: Tone.Primary, disabled: !order.IsBeingPrepared()); }
       }
       if (stage == "sent") {
         Button("Delivered", onPress: Arrived, disabled: !(order.Status == OrderStatus.Fulfilled && !collect));
@@ -417,14 +417,14 @@ public component DeskOrderActions(Order order, string stage = "all") {
       // A refund that was requested but never reached the provider can be pressed again — it refunds once.
       if (staff && stage != "all" && stage != "waiting") {
         Button("Refund…", onPress: () => Ask("refund"),
-               disabled: !(IsBeingPrepared(order) || IsSent(order) || order.Status == OrderStatus.RefundRequested));
+               disabled: !(order.IsBeingPrepared() || order.IsSent() || order.Status == OrderStatus.RefundRequested));
       }
       // Every row ends in the same button.
       Button("Details", onPress: Details, tone: Tone.Ghost);
     }
     if (asking == "details") {
       Dialog($"{order.Reference}", onDismiss: Close,
-             subtitle: $"{StatusText(order)} · placed {order.PlacedAt.ToString("d MMM, HH:mm")} · {order.DeliveryLabel ?? order.Fulfilment.Label}") {
+             subtitle: $"{order.StatusText()} · placed {order.PlacedAt.ToString("d MMM, HH:mm")} · {order.DeliveryLabel ?? order.Fulfilment.Label}") {
         Stack(gap: 5) {
           Stack(gap: 2) {
             SectionLabel($"To pack — {packing.Sum(l => l.Quantity)} item(s)");
@@ -452,17 +452,17 @@ public component DeskOrderActions(Order order, string stage = "all") {
               if (order.Status == OrderStatus.Picking) {
                 Button(order.Fulfilment == Fulfilment.Collect ? "Ready to collect" : "Packed", onPress: Packed);
               }
-              if (IsBeingPrepared(order)) {
+              if (order.IsBeingPrepared()) {
                 if (order.Fulfilment == Fulfilment.Collect) { Button("Collected", onPress: Collected, tone: Tone.Primary); }
                 else { Button("Send…", onPress: () => Ask("send"), tone: Tone.Primary); }
               }
               if (order.Status == OrderStatus.Fulfilled && order.Fulfilment == Fulfilment.Deliver) {
                 Button("Delivered", onPress: Arrived);
               }
-              if (staff && (IsBeingPrepared(order) || IsSent(order) || order.Status == OrderStatus.RefundRequested)) {
+              if (staff && (order.IsBeingPrepared() || order.IsSent() || order.Status == OrderStatus.RefundRequested)) {
                 Button("Refund…", onPress: () => Ask("refund"));
               }
-              if (IsSent(order)) {
+              if (order.IsSent()) {
                 if (order.TrackingUrl != null) { TextLink("Track", to: order.TrackingUrl); }
                 if (label != "") { TextLink("Label (PDF)", to: label); }
                 else if (order.LabelPath != null) { Button("Label", onPress: Label, tone: Tone.Ghost); }
@@ -483,17 +483,17 @@ public component DeskOrderActions(Order order, string stage = "all") {
           DeskOrderHistory(order);
           // Part of it back: returned at the counter or by post — or, before it goes out, a piece that turned out
           // not to be there. The rest of the order carries on.
-          if (staff && (IsBeingPrepared(order) || IsSent(order))) {
+          if (staff && (order.IsBeingPrepared() || order.IsSent())) {
             Stack(gap: 2) {
-              SectionLabel(IsSent(order) ? "Refund part of it — a return" : "Refund part of it — not in stock after all");
+              SectionLabel(order.IsSent() ? "Refund part of it — a return" : "Refund part of it — not in stock after all");
               Dropdown("Item", value: partLine, options: order.Lines.ToList(), placeholder: "Choose") {
                 l => Text($"{l.Quantity} × {l.ProductName}{(l.VariantLabel == null ? "" : " — " + l.VariantLabel)}");
               }
               Row(gap: 3, align: Align.End, wrap: Wrapping.Wrap) {
                 Box(w: "120px") { NumberField("How many", value: partQty, min: 1); }
-                Box(grow: 1) { Field("Why", value: partReason, placeholder: IsSent(order) ? "Too small" : "Not on the shelf"); }
+                Box(grow: 1) { Field("Why", value: partReason, placeholder: order.IsSent() ? "Too small" : "Not on the shelf"); }
               }
-              if (IsSent(order)) { Checkbox("It goes back in stock", value: partRestock); }
+              if (order.IsSent()) { Checkbox("It goes back in stock", value: partRestock); }
               if (problem != "") { Alert(problem, tone: Tone.Danger); }
               if (partNote != "") { Alert(partNote, tone: Tone.Success); }
               Row(justify: Justify.End) { Button("Refund these", onPress: RefundSome, tone: Tone.Danger); }
@@ -569,18 +569,18 @@ public component DeskFigures() {
 
   on mount { Load(); }
   action Load() {
-    totals = TotalsFor(30);
-    top = TopSellers(30, 8);
-    viewed = MostViewed(30, 8);
-    slow = SlowMovers(60, 8);
+    totals = ShopTotals.OverDays(30);
+    top = Product.TopSellers(30, 8);
+    viewed = Product.MostViewed(30, 8);
+    slow = Product.SlowMovers(60, 8);
   }
   action AskMarkDown(Product p) { marking = p; percent = 30; days = 14; problem = ""; }
   action Close() { marking = null; }
   action ConfirmMarkDown() {
-    try { MarkDown(marking, percent, days); marking = null; slow = SlowMovers(60, 8); }
+    try { Sale.MarkDown(marking, percent, days); marking = null; slow = Product.SlowMovers(60, 8); }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action End(Sale s) { EndMarkdown(s.Product); }
+  action End(Sale s) { Sale.EndMarkdown(s.Product); }
 
   render {
     Stack(gap: 8) {
@@ -588,11 +588,11 @@ public component DeskFigures() {
       if (totals != null) {
         Box(display: Display.Grid, cols: "repeat(auto-fit, minmax(160px, 1fr))", gap: 4) {
           Metric("Orders, 30 days", text: $"{totals.Orders}");
-          Metric("Revenue", text: Money(totals.Revenue, shop));
-          Metric("Average order", text: Money(totals.AverageOrder, shop));
-          Metric("Returns", text: $"{totals.Returns} · {Money(totals.Refunded, shop)} back");
+          Metric("Revenue", text: ShopSettings.Money(totals.Revenue, shop));
+          Metric("Average order", text: ShopSettings.Money(totals.AverageOrder, shop));
+          Metric("Returns", text: $"{totals.Returns} · {ShopSettings.Money(totals.Refunded, shop)} back");
           if (totals.CostedPercent == 0) { Metric("Margin", text: "—"); }
-          else { Metric($"Margin · {Math.Round(totals.MarginPercent, 0)}% of sales", text: Money(Math.Round(totals.Margin, 0), shop)); }
+          else { Metric($"Margin · {Math.Round(totals.MarginPercent, 0)}% of sales", text: ShopSettings.Money(Math.Round(totals.Margin, 0), shop)); }
         }
         if (totals.CostedPercent == 0) {
           Text("The margin appears once the sizes you sell have a cost price — on each product, or imported from a spreadsheet.",
@@ -610,7 +610,7 @@ public component DeskFigures() {
             foreach (var f in top) {
               Row(justify: Justify.Between, gap: 3) {
                 Text(f.Product.Name);
-                Text($"{f.Units} · {Money(f.Revenue, shop)}", color: Colors.TextMuted);
+                Text($"{f.Units} · {ShopSettings.Money(f.Revenue, shop)}", color: Colors.TextMuted);
               }
             }
           }
@@ -632,7 +632,7 @@ public component DeskFigures() {
           if (slow.Count == 0) { Text("Everything is moving.", color: Colors.TextMuted); }
           foreach (var p in slow) {
             Row(justify: Justify.Between, align: Align.Center, gap: 3) {
-              Text($"{p.Name} · {Money(p.Price, shop)}");
+              Text($"{p.Name} · {ShopSettings.Money(p.Price, shop)}");
               Button("Mark down…", onPress: () => AskMarkDown(p), size: Size.Sm);
             }
           }
@@ -688,8 +688,8 @@ public component DeskStock() {
   StockLocation? to = null;
   int quantity = 1;
 
-  on mount { rows = StockByLocation(); }
-  action Refresh() { rows = StockByLocation(); }
+  on mount { rows = Variant.StockByLocation(); }
+  action Refresh() { rows = Variant.StockByLocation(); }
 
   action Ask(StockRow r) {
     adjusting = r; change = 1; reason = StockReason.Received; note = ""; problem = "";
@@ -699,9 +699,9 @@ public component DeskStock() {
   action Confirm() {
     try {
       if (locations.Count == 0) { AdjustStock(adjusting!.Variant!, change, reason, note); }
-      else { AdjustStockAt(at, adjusting!.Variant!, change, reason, note); }
+      else { StockLocation.AdjustStockAt(at, adjusting!.Variant!, change, reason, note); }
       adjusting = null;
-      rows = StockByLocation();
+      rows = Variant.StockByLocation();
     }
     catch (Exception ex) { problem = ex.Message; }
   }
@@ -712,7 +712,7 @@ public component DeskStock() {
   }
   action ConfirmMove() {
     if (from == null || to == null) { problem = "Choose where it goes from and to."; return; }
-    try { SendTransfer(moving1!.Variant!, from!, to!, quantity, note); moving1 = null; rows = StockByLocation(); }
+    try { moving1!.Variant!.SendTransfer(from!, to!, quantity, note); moving1 = null; rows = Variant.StockByLocation(); }
     catch (Exception ex) { problem = ex.Message; }
   }
 
@@ -789,8 +789,8 @@ public component DeskTransfers(Action onChange) {
   live var open = StockTransfer.Include(t => t.Variant.Product).Include(t => t.From).Include(t => t.To)
     .Where(t => t.Status == TransferStatus.InTransit).OrderBy(t => t.SentAt).Take(200).ToList();
   string problem = "";
-  action Receive(StockTransfer t) { problem = ""; try { ReceiveTransfer(t); onChange(); } catch (Exception ex) { problem = ex.Message; } }
-  action CallOff(StockTransfer t) { problem = ""; try { CancelTransfer(t); onChange(); } catch (Exception ex) { problem = ex.Message; } }
+  action Receive(StockTransfer t) { problem = ""; try { t.Receive(); onChange(); } catch (Exception ex) { problem = ex.Message; } }
+  action CallOff(StockTransfer t) { problem = ""; try { t.Cancel(); onChange(); } catch (Exception ex) { problem = ex.Message; } }
   render {
     if (open.Count > 0) {
       Stack(gap: 2, label: "On the way") {
@@ -799,7 +799,7 @@ public component DeskTransfers(Action onChange) {
         foreach (var t in open) {
           Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap) {
             Stack(gap: 0, minW: "0") {
-              Text($"{t.Quantity} × {VariantName(t.Variant)}");
+              Text($"{t.Quantity} × {BagLine.VariantName(t.Variant)}");
               Text($"{t.From.Name} to {t.To.Name}, sent {t.SentAt.ToString("d MMM")}{(t.Note == null ? "" : ". " + t.Note)}",
                    color: Colors.TextMuted, fontSize: FontSize.Label);
             }
@@ -845,18 +845,18 @@ public component DeskLocations(Action onChange) {
   action Save() {
     problem = "";
     try {
-      if (adding) { AddLocation(name, code, street, postCode, city, "", ships, collects); }
-      else { UpdateLocation(editing!, name, street, postCode, city, hours, ships, collects, active); }
+      if (adding) { StockLocation.Open(name, code, street, postCode, city, "", ships, collects); }
+      else { editing!.Revise(name, street, postCode, city, hours, ships, collects, active); }
       editing = null; adding = false;
       onChange();
     }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action Up(StockLocation l) { MoveLocation(l, -1); onChange(); }
-  action Down(StockLocation l) { MoveLocation(l, 1); onChange(); }
+  action Up(StockLocation l) { l.Move(-1); onChange(); }
+  action Down(StockLocation l) { l.Move(1); onChange(); }
   action Limit(RoleGrant g, StockLocation? l) {
     problem = "";
-    try { LimitPacker(g.Member, l); } catch (Exception ex) { problem = ex.Message; }
+    try { StockLocation.LimitPacker(g.Member, l); } catch (Exception ex) { problem = ex.Message; }
   }
   action LimitClerk(RoleGrant g, StockLocation? l) {
     problem = "";
@@ -881,7 +881,7 @@ public component DeskLocations(Action onChange) {
               if (l.IsDefault) { Badge("Default"); }
               if (!l.Active) { Badge("Not in use"); }
             }
-            Text(LocationDoes(l) + " · " + LocationLine(l), color: Colors.TextMuted, fontSize: FontSize.Label);
+            Text(LocationDoes(l) + " · " + l.Line(), color: Colors.TextMuted, fontSize: FontSize.Label);
           }
           Row(gap: 2) {
             Button("Up", onPress: () => Up(l), size: Size.Sm);
@@ -986,24 +986,24 @@ public component DeskReturns() {
   action Receive(ReturnRequest r, bool restock) {
     problem = "";
     try {
-      if (backTo == null) { ReceiveReturn(r, restock); } else { ReceiveReturnAt(r, restock, backTo); }
+      if (backTo == null) { r.Receive(restock); } else { r.ReceiveAt(restock, backTo); }
     }
     catch (Exception ex) { problem = ex.Message; }
   }
   action ReceiveAsCredit(ReturnRequest r) {
     problem = "";
-    try { ReceiveReturnAsCredit(r, true); }
+    try { r.ReceiveAsCredit(true); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Accept(ReturnRequest r) {
     problem = "";
-    try { AcceptReturn(r); labelFor = r.Id.ToString(); label = ReturnLabelOf(r, false); }
+    try { r.Accept(); labelFor = r.Id.ToString(); label = r.Label(false); }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action WhereIsIt(ReturnRequest r) { labelFor = r.Id.ToString(); label = ReturnLabelOf(r, true); }
+  action WhereIsIt(ReturnRequest r) { labelFor = r.Id.ToString(); label = r.Label(true); }
   action AskDecline(ReturnRequest r) { declining = r; reason = ""; }
   action Close() { declining = null; }
-  action ConfirmDecline() { DeclineReturn(declining, reason); declining = null; }
+  action ConfirmDecline() { declining.Decline(reason); declining = null; }
 
   render {
     Stack(gap: 4) {
@@ -1021,7 +1021,7 @@ public component DeskReturns() {
               Text($"{l.Quantity} × {l.Line.ProductName}{(l.Line.VariantLabel == null ? "" : " (" + l.Line.VariantLabel + ")")}{(l.Reason == null ? "" : ": " + l.Reason)}");
             }
             if (r.Replacement != null) {
-              Text($"Instead: {string.Join(", ", r.Replacement!.Lines.ToList().Select(x => $"{x.Quantity} × {x.ProductName}{(x.VariantLabel == null ? "" : " (" + x.VariantLabel + ")")}"))}, order {r.Replacement!.Reference} ({StatusText(r.Replacement!).ToLower()})",
+              Text($"Instead: {string.Join(", ", r.Replacement!.Lines.ToList().Select(x => $"{x.Quantity} × {x.ProductName}{(x.VariantLabel == null ? "" : " (" + x.VariantLabel + ")")}"))}, order {r.Replacement!.Reference} ({r.Replacement!.StatusText().ToLower()})",
                    color: Colors.TextSecondary);
             }
             if (r.Status == ReturnStatus.Requested) { Text(ReturnLabelLine(r), color: Colors.TextMuted, fontSize: FontSize.Label); }
@@ -1095,14 +1095,14 @@ public string ReturnLabelLine(ReturnRequest r) {
 
 /// What came of a settled return, for the desk.
 public string DeskReturnOutcome(ReturnRequest r, ShopSettings? shop) {
-  var credit = r.CreditAmount > 0 ? $"{MoneyIn(r.CreditAmount, r.Order.Currency, shop)} to store credit" : "";
+  var credit = r.CreditAmount > 0 ? $"{ShopSettings.MoneyIn(r.CreditAmount, r.Order.Currency, shop)} to store credit" : "";
   if (r.Replacement != null && r.Replacement!.ExchangeCredit > 0) {
-    var due = AmountDue(r.Replacement!);
-    return $"{MoneyIn(r.Replacement!.ExchangeCredit, r.Order.Currency, shop)} set against {r.Replacement!.Reference}"
-      + (due > 0 ? $", {MoneyIn(due, r.Order.Currency, shop)} to pay" : "") + (credit == "" ? "" : $", {credit}");
+    var due = ReturnRequest.AmountDue(r.Replacement!);
+    return $"{ShopSettings.MoneyIn(r.Replacement!.ExchangeCredit, r.Order.Currency, shop)} set against {r.Replacement!.Reference}"
+      + (due > 0 ? $", {ShopSettings.MoneyIn(due, r.Order.Currency, shop)} to pay" : "") + (credit == "" ? "" : $", {credit}");
   }
   if (r.CreditAmount >= r.Amount && r.Amount > 0) { return $"Given as {credit}"; }
-  return $"Refunded {MoneyIn(r.Amount - r.CreditAmount, r.Order.Currency, shop)}" + (credit == "" ? "" : $", {credit}");
+  return $"Refunded {ShopSettings.MoneyIn(r.Amount - r.CreditAmount, r.Order.Currency, shop)}" + (credit == "" ? "" : $", {credit}");
 }
 
 /// The shop's customers — who they are and what they have bought — and one customer's orders.
@@ -1116,10 +1116,10 @@ public component DeskCustomers() {
   List<Order> orders = [];
 
   on mount { Find(); }
-  action Find() { rows = Customers(search); }
+  action Find() { rows = ShopAccount.Customers(search); }
   action Show(ShopAccount a) {
-    showing = a; orders = OrdersOf(a); dataLink = ""; problem = ""; confirming = false;
-    credit = CreditOf(a); granting = false; grantAmount = 0; grantReason = "";
+    showing = a; orders = a.PlacedOrders(); dataLink = ""; problem = ""; confirming = false;
+    credit = a.Credit(); granting = false; grantAmount = 0; grantReason = "";
   }
   // Their store credit, and giving them some — with the reason they are mailed.
   StoreCreditView credit = new StoreCreditView();
@@ -1129,17 +1129,17 @@ public component DeskCustomers() {
   action AskGrant() { granting = true; problem = ""; }
   action Grant() {
     problem = "";
-    try { GrantCredit(showing, grantAmount, grantReason); credit = CreditOf(showing); granting = false; }
+    try { showing.GrantCredit(grantAmount, grantReason); credit = showing.Credit(); granting = false; }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Close() { showing = null; }
   string dataLink = "";
   string problem = "";
   bool confirming = false;
-  action Copy() { dataLink = CustomerDataLink(showing); }
+  action Copy() { dataLink = showing.CustomerDataLink(); }
   action AskErase() { confirming = true; problem = ""; }
   action Erase() {
-    try { EraseCustomer(showing); confirming = false; showing = null; Find(); }
+    try { showing.EraseCustomer(); confirming = false; showing = null; Find(); }
     catch (Exception ex) { problem = ex.Message; }
   }
 
@@ -1153,30 +1153,30 @@ public component DeskCustomers() {
       foreach (var c in rows) {
         Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: c.Account.Email) {
           Stack(gap: 0, minW: "0") {
-            Text(ShopNameOf(c.Account));
-            Text($"{c.Account.Email} · {c.Orders} orders · {Money(c.Spent, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
+            Text(ShopAccount.NameOf(c.Account));
+            Text($"{c.Account.Email} · {c.Orders} orders · {ShopSettings.Money(c.Spent, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
           }
           Button("Orders", onPress: () => Show(c.Account), size: Size.Sm);
         }
       }
     }
     if (showing != null) {
-      Dialog(ShopNameOf(showing), onDismiss: Close,
+      Dialog(ShopAccount.NameOf(showing), onDismiss: Close,
              subtitle: $"{showing.Email}{(showing.City == null ? "" : " · " + showing.City)}") {
         Stack(gap: 2) {
           if (orders.Count == 0) { Text("No orders.", color: Colors.TextMuted); }
           foreach (var o in orders) {
             Row(justify: Justify.Between, gap: 3) {
               Text($"{o.Reference} · {o.PlacedAt.ToString("d MMM yyyy")} · {o.Status.Label}");
-              Text(MoneyIn(o.Total, o.Currency, shop), color: Colors.TextMuted);
+              Text(ShopSettings.MoneyIn(o.Total, o.Currency, shop), color: Colors.TextMuted);
             }
           }
           Row(justify: Justify.Between, align: Align.Center, gap: 3, pt: 3, borderTW: 1, border: Colors.Border, label: "Store credit") {
-            Text($"Store credit: {Money(credit.Balance, shop)}", fontWeight: FontWeight.Semibold);
+            Text($"Store credit: {ShopSettings.Money(credit.Balance, shop)}", fontWeight: FontWeight.Semibold);
             if (!granting) { Button("Give store credit…", onPress: AskGrant, size: Size.Sm); }
           }
           foreach (var l in credit.Lines.Take(5)) {
-            Text($"{l.At.ToString("d MMM yyyy")} · {l.What} {(l.Amount > 0 ? "+" : "−")}{Money(Math.Abs(l.Amount), shop)}{(l.Note == "" ? "" : " · " + l.Note)}",
+            Text($"{l.At.ToString("d MMM yyyy")} · {l.What} {(l.Amount > 0 ? "+" : "−")}{ShopSettings.Money(Math.Abs(l.Amount), shop)}{(l.Note == "" ? "" : " · " + l.Note)}",
                  color: Colors.TextMuted, fontSize: FontSize.Label);
           }
           if (granting) {
@@ -1267,7 +1267,7 @@ public component DeskMailPreview() {
 
   action Render() {
     if (picked == null) { return; }
-    var mail = ShopMailPreview(kind, picked.Value, language);
+    var mail = ShopMailPreviews.Render(kind, picked.Value, language);
     html = mail.Html;
     subject = mail.Subject;
   }
@@ -1290,7 +1290,7 @@ public component DeskMailPreview() {
       Text("The words each mail says around the order — and a picture, a quote or a button beside them — are arranged where the site's pages are, in each language.",
            color: Colors.TextMuted, fontSize: FontSize.Label);
       Tabs() {
-        foreach (var k in ShopMailPreviewKinds()) {
+        foreach (var k in ShopMailPreviews.Kinds()) {
           Tab(k.Label, selected: kind == k.Key, onPress: () => Show(k.Key));
         }
       }
@@ -1327,7 +1327,7 @@ public component DeskCampaigns() {
   string newSubject = "";
 
   action Create() {
-    var id = NewShopCampaign(newSubject);
+    var id = ShopCampaign.Start(newSubject);
     newSubject = "";
     Write(ShopCampaign.Single(c => c.Id == id));
   }
@@ -1369,10 +1369,10 @@ public component DeskCampaignEditor(ShopCampaign campaign) {
 
   action Refresh() {
     // The preview greets a reader with a first and a last name, so `{subscriber.firstname}` shows what it does.
-    var mail = ShopCampaignPreview(campaign.Id, "Alex Reader");
+    var mail = ShopCampaign.PreviewMail(campaign.Id, "Alex Reader");
     html = mail.Html;
     offered = mail.Placeholders;
-    refusal = ShopCampaignRefusal(campaign);
+    refusal = campaign.Refusal();
   }
   action Saved(int updated, int created, int deleted) { Refresh(); }
   action Save() {
@@ -1382,7 +1382,7 @@ public component DeskCampaignEditor(ShopCampaign campaign) {
   }
   action SendTest() {
     UnitOfWork.Commit();
-    var why = SendShopCampaignTest(campaign.Id, testTo);
+    var why = ShopCampaign.SendTest(campaign.Id, testTo);
     Refresh();
     if (why != "") { refusal = why; note = ""; return; }
     note = $"A test is on its way to {testTo.Trim()} — it waits in the outbox, on the Mail tab.";
@@ -1392,7 +1392,7 @@ public component DeskCampaignEditor(ShopCampaign campaign) {
   action SendToList() {
     if (sending == "") { return; }
     UnitOfWork.Commit();
-    var report = SendShopCampaign(campaign.Id, sending);
+    var report = ShopCampaign.SendToList(campaign.Id, sending);
     sending = "";
     Refresh();
     if (report.Problem != "") { refusal = report.Problem; note = ""; return; }
@@ -1475,7 +1475,7 @@ component DeskFirstSettings() {
   string note = "";
   action SetUp() {
     if (name.Trim() == "") { note = "Give the shop a name."; return; }
-    SetUpTheShop(name.Trim());
+    ShopSettings.SetUpTheShop(name.Trim());
   }
   render {
     Stack(gap: 3, maxW: "640px") {
@@ -1495,13 +1495,13 @@ component DeskShopSettings() {
   string note = "";
   List<string> cardWarnings = [];
 
-  on mount { cardWarnings = GiftCardKindWarnings(); }
-  action Save() { UnitOfWork.Commit(); note = "Saved."; cardWarnings = GiftCardKindWarnings(); }
+  on mount { cardWarnings = GiftCard.KindWarnings(); }
+  action Save() { UnitOfWork.Commit(); note = "Saved."; cardWarnings = GiftCard.KindWarnings(); }
   List<ProviderRow> providers = [];
-  on mount { providers = Providers(); }
-  action Offer(ProviderRow r) { OfferProvider(r.Kind, r.Key, !r.Offered); providers = Providers(); }
-  action Move(ProviderRow r, int by) { MoveProvider(r.Kind, r.Key, by); providers = Providers(); }
-  action LoadEuRates() { var added = SeedEuVatRates(); note = $"Added {added} countries' rates — check them against your tax authority's."; }
+  on mount { providers = ProviderChoice.Providers(); }
+  action Offer(ProviderRow r) { ProviderChoice.Offer(r.Kind, r.Key, !r.Offered); providers = ProviderChoice.Providers(); }
+  action Move(ProviderRow r, int by) { ProviderChoice.Move(r.Kind, r.Key, by); providers = ProviderChoice.Providers(); }
+  action LoadEuRates() { var added = VatCountry.SeedEu(); note = $"Added {added} countries' rates — check them against your tax authority's."; }
 
   render {
     Stack(gap: 4, maxW: "640px") {
@@ -1601,12 +1601,12 @@ public component DeskExchangeRates() {
   decimal freeFrom = 0;
   List<string> deliveryPrices = [];
   string problem = "";
-  on mount { view = ExchangeRatesOnTheDesk(); sold = SoldCurrenciesOnTheDesk(); }
+  on mount { view = RatesOnTheDesk.Current(); sold = ExchangeRate.SoldCurrenciesOnTheDesk(); }
   action Sell(string code, bool yes) {
     problem = "";
     try {
-      SellInCurrency(code, yes);
-      sold = SoldCurrenciesOnTheDesk(); view = ExchangeRatesOnTheDesk();
+      ExchangeRate.SellInCurrency(code, yes);
+      sold = ExchangeRate.SoldCurrenciesOnTheDesk(); view = RatesOnTheDesk.Current();
       // Stopping a sale moves what was agreed in it: say where it went.
       note = yes ? "" : $"{code} is only shown now. Anything agreed in {code} moves to {view!.Own}: a subscription at today's rate, its subscriber told first; a gift card in {code} can be reissued in {view!.Own} on the Gift cards tab.";
     }
@@ -1620,17 +1620,17 @@ public component DeskExchangeRates() {
   action SaveEdit() {
     problem = "";
     try {
-      SetCurrencySale(editing!.Currency, rounding, freeFrom);
-      for (var i = 0; i < editing!.Delivery.Count; i = i + 1) { SetSoldDeliveryPrice(editing!.Currency, editing!.Delivery[i].Id, deliveryPrices[i]); }
-      editing = null; sold = SoldCurrenciesOnTheDesk();
+      ExchangeRate.SetCurrencySale(editing!.Currency, rounding, freeFrom);
+      for (var i = 0; i < editing!.Delivery.Count; i = i + 1) { SoldDeliveryPrice.Set(editing!.Currency, editing!.Delivery[i].Id, deliveryPrices[i]); }
+      editing = null; sold = ExchangeRate.SoldCurrenciesOnTheDesk();
     }
     catch (Exception ex) { problem = ex.Message; }
   }
   // Starts the job AND asks now: staff pressed a button and read the rates on the next line, while the job's own
   // first fetch runs on a clock after its commit (ExchangeRateRefresh).
-  action Start() { note = FetchExchangeRatesNow(); view = ExchangeRatesOnTheDesk(); }
-  action Fetch() { note = FetchExchangeRatesNow(); view = ExchangeRatesOnTheDesk(); if (note == "") { note = "Fetched."; } }
-  action Stop() { StopExchangeRates(); view = ExchangeRatesOnTheDesk(); note = "Prices are shown in the shop's own currency only."; }
+  action Start() { note = RateWatch.FetchNow(); view = RatesOnTheDesk.Current(); }
+  action Fetch() { note = RateWatch.FetchNow(); view = RatesOnTheDesk.Current(); if (note == "") { note = "Fetched."; } }
+  action Stop() { RateWatch.Stop(); view = RatesOnTheDesk.Current(); note = "Prices are shown in the shop's own currency only."; }
 
   render {
     if (view != null && view!.Listed) {
@@ -1718,16 +1718,16 @@ public component DeskProducts() {
   string importProblem = "";
 
   action Edit(Product p) { editing = p; }
-  action Export() { exportLink = ProductsCsvLink(); }
+  action Export() { exportLink = ProductSheet.Link(); }
   action AskImport() { importing = true; importPath = ""; report = null; importProblem = ""; }
   action CloseImport() { importing = false; }
   action Uploaded(UploadedFile f) {
     importPath = f.Path;
-    try { report = ImportProductsFile(f.Path, false); importProblem = ""; }
+    try { report = ProductSheet.ImportFile(f.Path, false); importProblem = ""; }
     catch (Exception ex) { report = null; importProblem = ex.Message; }
   }
   action ApplyImport() {
-    try { report = ImportProductsFile(importPath, true); importProblem = ""; }
+    try { report = ProductSheet.ImportFile(importPath, true); importProblem = ""; }
     catch (Exception ex) { importProblem = ex.Message; }
   }
   action Back() { editing = null; }
@@ -1760,7 +1760,7 @@ public component DeskProducts() {
           Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, label: p.Name) {
             Stack(gap: 0, minW: "0") {
               Text(p.Name);
-              Text($"{p.Status.Label} · {Money(p.Price, shop)} · {allVariants.Where(v => v.Product == p).Sum(v => v.Stock)} in stock",
+              Text($"{p.Status.Label} · {ShopSettings.Money(p.Price, shop)} · {allVariants.Where(v => v.Product == p).Sum(v => v.Stock)} in stock",
                    color: Colors.TextMuted, fontSize: FontSize.Label);
             }
             Button("Edit", onPress: () => Edit(p), size: Size.Sm);
@@ -1861,8 +1861,8 @@ public component DeskProductEditor(Product product) {
   action CloseDetail() { detailing = null; }
   action SaveDetail() {
     try {
-      SetVariantDetails(detailing!, vSku, vBarcode, vCost);
-      for (var i = 0; i < soldIn.Count; i = i + 1) { SetVariantPrice(detailing!, soldIn[i].Currency, vPrices[i]); }
+      detailing!.SetDetails(vSku, vBarcode, vCost);
+      for (var i = 0; i < soldIn.Count; i = i + 1) { detailing!.SetPrice(soldIn[i].Currency, vPrices[i]); }
       detailing = null;
     }
     catch (Exception ex) { vProblem = ex.Message; }
@@ -1870,7 +1870,7 @@ public component DeskProductEditor(Product product) {
   action Save() {
     try {
       UpdateProduct(product, name, brand, summary, description, price, status, category);
-      SetProductSlug(product, slug);
+      product.SetSlug(slug);
       SetProductVat(product, vat);
       SetProductGiftCard(product, giftCard);
       SetProductCustoms(product, hsCode, customsName, origin);
@@ -1889,21 +1889,21 @@ public component DeskProductEditor(Product product) {
   DescriptionOffer? offer = null;
   bool drafting = false;
   string draftProblem = "";
-  on mount { writerOn = ProductWriterIsOn(); offer = OfferedDescriptionOf(product); }
+  on mount { writerOn = ProductWriterState.IsOn(); offer = product.OfferedDescriptionOf(); }
   action Draft() {
     drafting = true; draftProblem = "";
     try {
-      var d = DraftDescription(product);
+      var d = product.DraftDescription();
       if (d.Offer != null) { offer = d.Offer; } else { draftProblem = d.Problem; }
     }
     catch (Exception ex) { draftProblem = ex.Message; }
     drafting = false;
   }
   action UseOffer() {
-    try { description = TakeOfferedDescription(offer!.Id); offer = null; failed = false; note = "Put in the description — save the product to keep it."; }
+    try { description = OfferedDescription.Adopt(offer!.Id); offer = null; failed = false; note = "Put in the description — save the product to keep it."; }
     catch (Exception ex) { offer = null; draftProblem = ex.Message; }
   }
-  action DiscardOffer() { DiscardOfferedDescription(offer!.Id); offer = null; }
+  action DiscardOffer() { OfferedDescription.Discard(offer!.Id); offer = null; }
   action Earlier(ProductImage i) { MovePhoto(i, -1); }
   action Later(ProductImage i) { MovePhoto(i, 1); }
   action Remove(ProductImage i) { RemovePhoto(i); }
@@ -1958,8 +1958,8 @@ public component DeskProductEditor(Product product) {
           foreach (var v in variants) {
             Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 1, borderTW: 1, border: Colors.Border) {
               Stack(gap: 0, minW: "0") {
-                Text(VariantLabel(v) == "" ? "One size" : VariantLabel(v));
-                Text(string.Join(" · ", new List<string> { v.Sku ?? "", v.Barcode ?? "", v.CostPrice == null ? "" : "cost " + Money(v.CostPrice!.Value, null) }
+                Text(v.Label() == "" ? "One size" : v.Label());
+                Text(string.Join(" · ", new List<string> { v.Sku ?? "", v.Barcode ?? "", v.CostPrice == null ? "" : "cost " + ShopSettings.Money(v.CostPrice!.Value, null) }
                        .Where(x => x != "").ToList()), color: Colors.TextMuted, fontSize: FontSize.Label);
               }
               Row(gap: 2, align: Align.Center) {
@@ -1999,7 +1999,7 @@ public component DeskProductEditor(Product product) {
       }
     }
     if (detailing != null) {
-      Dialog(VariantLabel(detailing!) == "" ? "One size" : VariantLabel(detailing!), onDismiss: CloseDetail,
+      Dialog(detailing!.Label() == "" ? "One size" : detailing!.Label(), onDismiss: CloseDetail,
              subtitle: "The cost is the desk's alone — it gives the figures their margin.") {
         Stack(gap: 4) {
           Field("SKU", value: vSku);
@@ -2008,7 +2008,7 @@ public component DeskProductEditor(Product product) {
           foreach (var at in Enumerable.Range(0, soldIn.Count)) {
             var r = soldIn[at];
             Field($"Price in {r.Currency}", value: vPrices[at],
-                  placeholder: $"{NicePrice((detailing!.Price ?? product.Price) * r.PerUnit, r.Rounding):0.00}",
+                  placeholder: $"{ExchangeRate.NicePrice((detailing!.Price ?? product.Price) * r.PerUnit, r.Rounding):0.00}",
                   hint: "Empty: its price converted at the day's rate and rounded.");
           }
           if (vProblem != "") { Alert(vProblem, tone: Tone.Danger); }
@@ -2031,14 +2031,14 @@ component DeskProductWriterSettings() {
   string problem = "";
   on mount { Load(); }
   action Load() {
-    try { now = ProductWriterNow(); } catch (Exception ex) { problem = ex.Message; }
+    try { now = ProductWriterState.Now(); } catch (Exception ex) { problem = ex.Message; }
   }
   action TurnOn() {
-    try { TurnProductWriterOn(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
+    try { ProductWriterState.TurnOn(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
     Load();
   }
   action TurnOff() {
-    try { TurnProductWriterOff(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
+    try { ProductWriterState.TurnOff(); problem = ""; } catch (Exception ex) { problem = ex.Message; }
     Load();
   }
   render {

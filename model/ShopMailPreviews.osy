@@ -1,0 +1,26 @@
+// The shop's mails as the desk previews them: each kind, with a sample order.
+namespace Osysharp.Shop;
+
+public static class ShopMailPreviews {
+  /// The mails the desk previews for a real order — the ones a template fills from the order alone.
+  internal static List<MailPreviewKind> Kinds() {
+    return [
+      new MailPreviewKind { Key = "confirmation", Label = "Order confirmation" },
+      new MailPreviewKind { Key = "shipped", Label = "On its way" },
+      new MailPreviewKind { Key = "refunded", Label = "Refunded" },
+    ];
+  }
+
+  /// One mail rendered for a real order, exactly as the customer would get it — through the store's own `ShopMails`, so
+  /// an overridden template previews as itself. Nothing is sent. Staff only: a mail carries the order's contact.
+  /// `language` renders it in that language instead of the order's — the desk previews each language's words on any
+  /// order; null is the order's own, what the customer got.
+  [Authorize(IsShopStaff)]
+  public static RenderedEmail Render(string kind, Guid orderId, string? language = null) {
+    var order = Order.Single(o => o.Id == orderId);
+    var mails = App.Setting<ShopSetup>().Mails;
+    if (kind == "shipped") { return mails.Shipped(order, language); }
+    if (kind == "refunded") { return mails.Refunded(order, language); }
+    return mails.OrderConfirmation(order, language);
+  }
+}

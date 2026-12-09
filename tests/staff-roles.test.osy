@@ -7,7 +7,7 @@ using Osysharp.Workflow;
 void a_packer_gets_an_order_out_of_the_door_and_touches_no_money() {
   runas (new Visitor { Id = "v-pack" }) {
     Bag("v-pack", "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Packer) {
       var order = Order.Single(o => o.Reference == reference);
@@ -33,7 +33,7 @@ void a_packer_gets_an_order_out_of_the_door_and_touches_no_money() {
 
 [Test(Floor)]
 void the_shop_is_told_of_a_new_order_and_again_when_it_is_paid() {
-  runas (Desk) { var shop = TheShop(); shop.OrderAlertEmail = "orders@shop.test"; UnitOfWork.Commit(); }
+  runas (Desk) { var shop = ShopSettings.TheShop(); shop.OrderAlertEmail = "orders@shop.test"; UnitOfWork.Commit(); }
   var reference = Buy("v-alert", "Loafer", "38", 1);
   runas (Desk) {
     Assert.True(ShopMail.Any(m => m.To == "orders@shop.test" && m.Subject.StartsWith($"New order {reference}")));

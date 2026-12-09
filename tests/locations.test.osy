@@ -10,22 +10,22 @@ using Osysharp.Workflow;
 /// warehouse, first in the desk's order, sends parcels. Nothing has moved yet: all of it is at the counter.
 StockLocation Warehouse() {
   runas (Desk) {
-    var counter = EnsureDefaultLocation();
-    UpdateLocation(counter, "The counter", "Storgatan 1", "11122", "Stockholm", "Weekdays 10–18", false, true, true);
-    var w = AddLocation("The warehouse", "warehouse", "Lagergatan 5", "12030", "Stockholm", "SE", true, false);
-    MoveLocation(w, -1);
+    var counter = StockLocation.EnsureDefault();
+    counter.Revise("The counter", "Storgatan 1", "11122", "Stockholm", "Weekdays 10–18", false, true, true);
+    var w = StockLocation.Open("The warehouse", "warehouse", "Lagergatan 5", "12030", "Stockholm", "SE", true, false);
+    w.Move(-1);
     return w;
   }
 }
 
 StockLocation Counter() {
-  runas (Desk) { return DefaultLocation()!; }
+  runas (Desk) { return StockLocation.ShopDefault()!; }
 }
 
 /// As staff: `quantity` of a variant sent from the counter to `to`, and received there.
 void Move(string product, string size, StockLocation to, int quantity) {
   runas (Desk) {
-    ReceiveTransfer(SendTransfer(Pick(product, size), Counter(), to, quantity, ""));
+    Pick(product, size).SendTransfer(Counter(), to, quantity, "").Receive();
   }
 }
 
@@ -33,7 +33,7 @@ void Move(string product, string size, StockLocation to, int quantity) {
 Order PlaceTo(string visit, string delivery) {
   runas (new Visitor { Id = visit }) {
     var home = delivery.StartsWith("collect");
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", delivery, "banktransfer",
                                home ? "" : "Storgatan 1", home ? "" : "11122", home ? "" : "Stockholm", home ? "" : "SE").Reference;
     runas (Desk) { return Order.Single(o => o.Reference == reference); }
   }
@@ -44,10 +44,10 @@ void a_shop_with_one_place_has_no_locations_and_nothing_changes() {
   Bag("v-one", "Loafer", "38", 2);
   runas (new Visitor { Id = "v-one" }) {
     // The choices are what the providers quote, named as they always were.
-    var ids = DeliveryChoices("SE").Select(d => d.Id).ToList();
+    var ids = StockLocation.DeliveryChoices("SE").Select(d => d.Id).ToList();
     Assert.Contains("collect", ids);
     Assert.Contains("courier", ids);
-    Assert.True(DeliveryChoices("SE").All(d => d.Problem == ""));
+    Assert.True(StockLocation.DeliveryChoices("SE").All(d => d.Problem == ""));
   }
   var order = PlaceTo("v-one", "collect");
   runas (Desk) {
@@ -55,7 +55,7 @@ void a_shop_with_one_place_has_no_locations_and_nothing_changes() {
     Assert.Equal(0, Pick("Loafer", "38").Stock);
     Assert.Equal(2, Pick("Loafer", "38").Reserved);
     Assert.Equal(0, StockLevel.Count());
-    Assert.True(StockByLocation().All(r => r.At.Count == 0));
+    Assert.True(Variant.StockByLocation().All(r => r.At.Count == 0));
   }
 }
 
@@ -65,12 +65,12 @@ void a_second_location_keeps_the_shops_stock_where_it_was() {
   runas (Desk) {
     var counter = Counter();
     Assert.True(counter.IsDefault);
-    Assert.Equal(2, StockAt(counter, Pick("Loafer", "38")));
-    Assert.Equal(0, StockAt(w, Pick("Loafer", "38")));
+    Assert.Equal(2, StockLocation.StockHeldAt(counter, Pick("Loafer", "38")));
+    Assert.Equal(0, StockLocation.StockHeldAt(w, Pick("Loafer", "38")));
     // Nothing moved: the shop still holds what it held, at its default.
     Assert.Equal(2, Pick("Loafer", "38").Stock);
     Assert.Equal(0, StockLevel.Count());
-    var row = StockByLocation().Single(r => r.Name == "Loafer (38)");
+    var row = Variant.StockByLocation().Single(r => r.Name == "Loafer (38)");
     Assert.Equal(new List<string> { "The warehouse 0", "The counter 2" }, row.At.Select(a => $"{a.Name} {a.Stock}").ToList());
   }
 }
@@ -87,8 +87,8 @@ void a_collection_is_picked_at_its_counter_and_a_parcel_from_the_warehouse() {
     Assert.Equal("The counter", collected.Location!.Name);
     Assert.Equal("The warehouse", sent.Location!.Name);
     // Each holds its order's unit, where it was taken.
-    Assert.Equal(0, StockAt(Counter(), Pick("Loafer", "38")));
-    Assert.Equal(0, StockAt(w, Pick("Loafer", "38")));
+    Assert.Equal(0, StockLocation.StockHeldAt(Counter(), Pick("Loafer", "38")));
+    Assert.Equal(0, StockLocation.StockHeldAt(w, Pick("Loafer", "38")));
     Assert.Equal(1, StockLevel.Single(s => s.Location == w).Reserved);
     Assert.Equal(2, Pick("Loafer", "38").Reserved);
     // Paid: the hold at the warehouse is sold, the counter's still held.
@@ -110,31 +110,31 @@ void a_delivery_that_no_one_place_can_fill_says_why_and_is_not_placed() {
   Bag("v-split", "Loafer", "38", 1);
   Bag("v-split", "Loafer", "39", 1);
   runas (new Visitor { Id = "v-split" }) {
-    var ways = DeliveryChoices("SE");
+    var ways = StockLocation.DeliveryChoices("SE");
     // The counter has the 38, not the 39; only the warehouse sends, and it has the 39, not the 38.
     Assert.Equal("Loafer (39) is not in stock there", ways.Single(d => d.Id == "collect").Problem);
     Assert.Equal("Loafer (38) is not in stock to send", ways.Single(d => d.Id == "courier").Problem);
     Assert.Contains("Loafer (38) is not in stock to send",
-      Assert.Throws<Exception>(() => PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE")).Message);
+      Assert.Throws<Exception>(() => Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer", "Storgatan 1", "11122", "Stockholm", "SE")).Message);
   }
   runas (Desk) {
     Assert.Equal(0, Order.Count());
     // Both places send now: each holds one of them — still not one parcel.
     var counter = Counter();
-    UpdateLocation(counter, counter.Name, "Storgatan 1", "11122", "Stockholm", "", true, true, true);
+    counter.Revise(counter.Name, "Storgatan 1", "11122", "Stockholm", "", true, true, true);
   }
   runas (new Visitor { Id = "v-split" }) {
-    Assert.StartsWith("No one place has all of it together", DeliveryChoices("SE").Single(d => d.Id == "courier").Problem);
+    Assert.StartsWith("No one place has all of it together", StockLocation.DeliveryChoices("SE").Single(d => d.Id == "courier").Problem);
   }
 }
 
 [Test(Floor)]
 void each_counter_that_hands_orders_over_is_its_own_choice() {
   Warehouse();
-  runas (Desk) { AddLocation("The pop-up", "popup", "Torget 2", "11130", "Stockholm", "SE", false, true); }
+  runas (Desk) { StockLocation.Open("The pop-up", "popup", "Torget 2", "11130", "Stockholm", "SE", false, true); }
   Bag("v-two-counters", "Super", "", 1);
   runas (new Visitor { Id = "v-two-counters" }) {
-    var ways = DeliveryChoices("");
+    var ways = StockLocation.DeliveryChoices("");
     Assert.Equal(new List<string> { "collect@shop", "collect@popup" },
                  ways.Where(d => d.Id.StartsWith("collect")).Select(d => d.Id).ToList());
     Assert.Contains("Storgatan 1, 11122 Stockholm. Weekdays 10–18", ways.Single(d => d.Id == "collect@shop").Description);
@@ -153,12 +153,12 @@ void a_lapsed_order_puts_its_goods_back_where_they_were_taken() {
   Bag("v-lapse-at", "Loafer", "38", 2);
   var order = PlaceTo("v-lapse-at", "courier");
   runas (Desk) {
-    Assert.Equal(0, StockAt(w, Pick("Loafer", "38")));
+    Assert.Equal(0, StockLocation.StockHeldAt(w, Pick("Loafer", "38")));
     TestClock.Advance(TimeSpan.FromDays(4));
     Workflow.Settle(order);
     Assert.Equal(OrderStatus.Lapsed, order.Status);
-    Assert.Equal(2, StockAt(w, Pick("Loafer", "38")));
-    Assert.Equal(0, StockAt(Counter(), Pick("Loafer", "38")));
+    Assert.Equal(2, StockLocation.StockHeldAt(w, Pick("Loafer", "38")));
+    Assert.Equal(0, StockLocation.StockHeldAt(Counter(), Pick("Loafer", "38")));
     Assert.Equal(0, StockLevel.Single(s => s.Location == w).Reserved);
     Assert.Equal(0, Pick("Loafer", "38").Reserved);
   }
@@ -169,44 +169,44 @@ void a_transfer_is_on_the_road_until_it_is_received_and_every_step_is_recorded()
   var w = Warehouse();
   runas (Desk) {
     var v = Pick("Loafer", "38");
-    var t = SendTransfer(v, Counter(), w, 2, "Van on Tuesday");
+    var t = v.SendTransfer(Counter(), w, 2, "Van on Tuesday");
     // On the road: out of the counter, in no location, sold from nowhere.
     Assert.Equal(TransferStatus.InTransit, t.Status);
     Assert.Equal(0, v.Stock);
-    Assert.Equal(0, Buyable(v));
-    Assert.Equal(2, StockByLocation().Single(r => r.Name == "Loafer (38)").InTransit);
-    Assert.Throws<Exception>(() => SendTransfer(v, Counter(), w, 1, ""));   // nothing left to send
-    ReceiveTransfer(t);
-    Assert.Equal(2, StockAt(w, v));
+    Assert.Equal(0, v.Buyable());
+    Assert.Equal(2, Variant.StockByLocation().Single(r => r.Name == "Loafer (38)").InTransit);
+    Assert.Throws<Exception>(() => v.SendTransfer(Counter(), w, 1, ""));   // nothing left to send
+    t.Receive();
+    Assert.Equal(2, StockLocation.StockHeldAt(w, v));
     Assert.Equal(2, v.Stock);
-    Assert.Throws<Exception>(() => ReceiveTransfer(t));
+    Assert.Throws<Exception>(() => t.Receive());
     Assert.Equal(new List<string> { "The counter -2 TransferOut", "The warehouse 2 TransferIn" },
       StockMove.Where(m => m.Variant == v).OrderBy(m => m.Change).ToList().Select(m => $"{m.Location!.Name} {m.Change} {m.Reason}").ToList());
     // Called off: back where it left.
-    var back = SendTransfer(v, w, Counter(), 1, "");
-    CancelTransfer(back);
+    var back = v.SendTransfer(w, Counter(), 1, "");
+    back.Cancel();
     Assert.Equal(TransferStatus.Cancelled, back.Status);
-    Assert.Equal(2, StockAt(w, v));
+    Assert.Equal(2, StockLocation.StockHeldAt(w, v));
   }
   // Only staff move stock between places.
-  runas (Packer) { Assert.Throws<Exception>(() => SendTransfer(Pick("Loafer", "38"), w, Counter(), 1, "")); }
+  runas (Packer) { Assert.Throws<Exception>(() => Pick("Loafer", "38").SendTransfer(w, Counter(), 1, "")); }
 }
 
 [Test(Floor)]
 void stock_is_counted_and_corrected_per_location_and_alerts_follow_the_whole_shop() {
   var w = Warehouse();
   Buy("v-last-chelsea", "Chelsea", "38", 1);
-  Assert.Equal("We will mail you when it is back.", NotifyMe(Pick("Chelsea", "38"), "wait@example.test"));
+  Assert.Equal("We will mail you when it is back.", StockAlert.NotifyMe(Pick("Chelsea", "38"), "wait@example.test"));
   runas (Desk) {
     var v = Pick("Chelsea", "38");
-    Assert.Contains("The warehouse has only 0", Assert.Throws<Exception>(() => AdjustStockAt(w, v, -1, StockReason.Damaged, "")).Message);
-    Assert.Equal(3, AdjustStockAt(w, v, 3, StockReason.Received, "Delivery 14"));
+    Assert.Contains("The warehouse has only 0", Assert.Throws<Exception>(() => StockLocation.AdjustStockAt(w, v, -1, StockReason.Damaged, "")).Message);
+    Assert.Equal(3, StockLocation.AdjustStockAt(w, v, 3, StockReason.Received, "Delivery 14"));
     Assert.Equal(3, v.Stock);
     Assert.Equal("The warehouse", StockMove.Single(m => m.Note == "Delivery 14").Location!.Name);
     // Back in the shop — anywhere — is back for whoever waited.
     Assert.Equal(1, ShopMail.Count(m => m.To == "wait@example.test"));
     // A spreadsheet's count is the whole shop's, and the difference is the default's; it cannot count below the rest.
-    Assert.Equal(0, StockAt(Counter(), v));
+    Assert.Equal(0, StockLocation.StockHeldAt(Counter(), v));
   }
 }
 
@@ -219,13 +219,13 @@ void a_return_goes_back_to_the_location_staff_choose() {
     reference = Checkout("v-ret-at").Reference;
   }
   runas (Desk) { PayAndSend(reference); }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, ""); }
   runas (Desk) {
     var ret = ReturnRequest.Single();
     // Handed in at the counter it was collected from, and put in the van for the warehouse.
-    ReceiveReturnAt(ret, true, w);
-    Assert.Equal(1, StockAt(w, Pick("Loafer", "39")));
-    Assert.Equal(0, StockAt(Counter(), Pick("Loafer", "39")));
+    ret.ReceiveAt(true, w);
+    Assert.Equal(1, StockLocation.StockHeldAt(w, Pick("Loafer", "39")));
+    Assert.Equal(0, StockLocation.StockHeldAt(Counter(), Pick("Loafer", "39")));
     Assert.Equal("The warehouse", StockMove.Single(m => m.Reason == StockReason.Returned).Location!.Name);
   }
 }
@@ -241,7 +241,7 @@ void a_packer_limited_to_a_location_sees_only_its_orders() {
   Bag("v-pack-post", "Loafer", "38", 1);
   var byPost = PlaceTo("v-pack-post", "courier");
   runas (Desk) {
-    LimitPacker(ShopAccount.Single(a => a.Email == "pia@shop.test"), w);
+    StockLocation.LimitPacker(ShopAccount.Single(a => a.Email == "pia@shop.test"), w);
   }
   runas (Packer) {
     Assert.Equal(new List<string> { byPost.Reference }, Order.ToList().Select(o => o.Reference).ToList());
@@ -250,7 +250,7 @@ void a_packer_limited_to_a_location_sees_only_its_orders() {
   }
   // A packer for every location, as before, sees both.
   runas (Desk) {
-    LimitPacker(ShopAccount.Single(a => a.Email == "pia@shop.test"), null);
+    StockLocation.LimitPacker(ShopAccount.Single(a => a.Email == "pia@shop.test"), null);
   }
   runas (Packer) { Assert.Equal(2, Order.Count()); }
 }

@@ -28,7 +28,7 @@ void the_desk_opens_on_the_orders_and_sends_one_with_its_carrier() {
   runas (new Visitor { Id = "v-desk-send" }) {
     runas (Desk) { Pick("Loafer", "39").WeightGrams = 900; UnitOfWork.Commit(); }
     Bag("v-desk-send", "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     SignInAsStaff();
     Assert.Hidden("Payment received");                      // "All" shows each order's Details only
@@ -55,7 +55,7 @@ void the_packer_sends_the_packed_parcels_and_prints_the_days_labels_together() {
   foreach (var visit in new List<string> { "v-print-1", "v-print-2" }) {
     Bag(visit, "Loafer", "39", 1);
     runas (new Visitor { Id = visit }) {
-      references.Add(PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      references.Add(Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                 "Storgatan 1", "11122", "Stockholm", "SE").Reference);
     }
   }
@@ -103,7 +103,7 @@ void a_return_is_received_from_the_desk() {
   var reference = "";
   runas (Maja) { reference = Buy("v-desk-ret", "Loafer", "39", 1); }
   runas (Desk) { PayAndSend(reference); }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
   SignInAsStaff();
   Ui.Click("Returns");
   Assert.Visible("Too big");
@@ -117,7 +117,7 @@ void a_return_is_received_from_the_desk() {
 
 [Test(Floor)]
 void the_customers_and_the_mail_are_on_the_desk() {
-  runas (Desk) { GrantCredit(ShopAccount.Single(a => a.Email == "olle@example.test"), 5m, "A late parcel."); }
+  runas (Desk) { ShopAccount.Single(a => a.Email == "olle@example.test").GrantCredit(5m, "A late parcel."); }
   SignInAsStaff();
   Ui.Click("Customers");
   Assert.Visible("Maja Berg");
@@ -137,9 +137,9 @@ void the_shops_settings_are_saved_from_the_desk() {
   Ui.Click("Save settings");
   Assert.Visible("Saved.");
   runas (Desk) {
-    Assert.Equal("Kit Shop Renamed", TheShop().Name);
-    Assert.Equal("hello@kit.test", TheShop().ContactEmail);
-    Assert.Equal("IBAN SE99 1234", TheShop().BankDetails);
+    Assert.Equal("Kit Shop Renamed", ShopSettings.TheShop().Name);
+    Assert.Equal("hello@kit.test", ShopSettings.TheShop().ContactEmail);
+    Assert.Equal("IBAN SE99 1234", ShopSettings.TheShop().BankDetails);
   }
 }
 
@@ -162,7 +162,7 @@ void a_product_is_created_from_the_desk() {
 void a_packer_sees_the_orders_and_nothing_about_money() {
   runas (new Visitor { Id = "v-pack-ui" }) {
     Bag("v-pack-ui", "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) { var o = Order.Single(x => x.Reference == reference); MarkPaid(o, ""); Workflow.Settle(o); }
     Ui.Visit("/login");
@@ -183,7 +183,7 @@ void staff_open_an_order_to_see_what_to_pack_and_filter_by_stage() {
   runas (new Visitor { Id = "v-pack-list" }) {
     Bag("v-pack-list", "Loafer", "38", 2);
     Bag("v-pack-list", "Chelsea", "38", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) { var o = Order.Single(x => x.Reference == reference); MarkPaid(o, ""); Workflow.Settle(o); }
     SignInAsStaff();

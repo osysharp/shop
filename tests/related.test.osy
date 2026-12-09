@@ -47,12 +47,12 @@ void what_was_paid_for_with_a_product_comes_first_then_its_shelf() {
   Checkout("v-c");                                                             // reserved, never paid: says nothing
 
   var loafer = Product.Single(p => p.Name == "Loafer");
-  var names = RelatedProducts(loafer, 6).Select(p => p.Name).ToList();
+  var names = loafer.Related(6).Select(p => p.Name).ToList();
   // Socks were in two of its orders, Polish in one; Laces sold out with that order; Chelsea was never paid for.
   // Then the shoe shelf by the shop's rank: the Mule is sold out, the Clog never runs out.
   Assert.Equal("Socks, Polish, Sandal, Clog", string.Join(", ", names));
-  Assert.Equal("Socks, Polish", string.Join(", ", RelatedProducts(loafer, 2).Select(p => p.Name).ToList()));
-  Assert.Equal(0, RelatedProducts(loafer, 0).Count);
+  Assert.Equal("Socks, Polish", string.Join(", ", loafer.Related(2).Select(p => p.Name).ToList()));
+  Assert.Equal(0, loafer.Related(0).Count);
 }
 
 [Test(Floor)]
@@ -65,21 +65,21 @@ void a_product_nobody_has_bought_offers_its_shelf_and_never_itself_or_a_draft() 
     UnitOfWork.Commit();
   }
   // A visitor, signed out, gets listed things only — and so do staff, who could read the draft.
-  Assert.Equal("Loafer, Clog", string.Join(", ", RelatedProducts(Product.Single(p => p.Name == "Sandal"), 4).Select(p => p.Name).ToList()));
+  Assert.Equal("Loafer, Clog", string.Join(", ", Product.Single(p => p.Name == "Sandal").Related(4).Select(p => p.Name).ToList()));
   runas (Desk) {
-    Assert.Equal("Loafer, Clog", string.Join(", ", RelatedProducts(Product.Single(p => p.Name == "Sandal"), 4).Select(p => p.Name).ToList()));
+    Assert.Equal("Loafer, Clog", string.Join(", ", Product.Single(p => p.Name == "Sandal").Related(4).Select(p => p.Name).ToList()));
   }
   // A product on no shelf that nobody has bought: nothing to offer.
-  Assert.Equal(0, RelatedProducts(Product.Single(p => p.Name == "Socks"), 4).Count);
+  Assert.Equal(0, Product.Single(p => p.Name == "Socks").Related(4).Count);
 }
 
 [Test(Floor)]
 void an_add_ons_rating_goes_into_the_structured_data_and_only_where_it_gives_one() {
-  var bike = ProductStructuredData(Product.Single(p => p.Name == "Super")).ToJson();
+  var bike = Product.Single(p => p.Name == "Super").StructuredData().ToJson();
   Assert.Contains("\"aggregateRating\"", bike);
   Assert.Contains("\"ratingValue\":4.5", bike);
   Assert.Contains("\"reviewCount\":2", bike);
-  var loafer = ProductStructuredData(Product.Single(p => p.Name == "Loafer")).ToJson();
+  var loafer = Product.Single(p => p.Name == "Loafer").StructuredData().ToJson();
   Assert.DoesNotContain("AggregateRating", loafer);
 }
 
@@ -87,7 +87,7 @@ void an_add_ons_rating_goes_into_the_structured_data_and_only_where_it_gives_one
 void an_add_on_hears_that_a_customer_was_erased() {
   var olle = "";
   runas (Desk) { olle = ShopAccount.Single(a => a.Email == "olle@example.test").Id.ToString(); }
-  runas (Olle) { EraseMyAccount(); }
+  runas (Olle) { ShopAccount.EraseMine(); }
   runas (Desk) {
     Workflow.Settle(ShopErasure.Single());
     Assert.Equal(1, AddOnHeard.Count(h => h.What == "erased " + olle));
@@ -117,8 +117,8 @@ void PaidBeforeTheTally() {
 
 /// One of each of `variants`, ordered for collection and paid by transfer.
 void PaidLongAgo(List<Variant> variants) {
-  foreach (var v in variants) { AddToBag(v, 1); }
-  var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
+  foreach (var v in variants) { MyBag.Put(v, 1); }
+  var reference = Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
   // Paid as the desk marks a transfer paid — the order's own event, raised here where no member of staff is signed in.
   OrderLifecycle.CorrelatePaymentReceived(reference, "Bank transfer", "", "", "");
   Workflow.Settle(Order.Single(o => o.Reference == reference));
@@ -134,17 +134,17 @@ int Together(string product, string with) {
 void a_recount_counts_the_orders_paid_before_the_tally_and_a_second_changes_nothing() {
   var loafer = Product.Single(p => p.Name == "Loafer");
   Assert.Equal(0, BoughtTogether.Count());
-  Assert.Equal(0, RelatedProducts(loafer, 6).Count);                           // nothing, and nobody else on its shelf
+  Assert.Equal(0, loafer.Related(6).Count);                           // nothing, and nobody else on its shelf
   runas (Desk) {
-    Assert.Equal(2, RecountBoughtTogether());
+    Assert.Equal(2, BoughtTogetherRecount.Start());
     Workflow.Settle(BoughtTogetherRecount.Single());
   }
   Assert.Equal(2, Together("Loafer", "Socks"));
   Assert.Equal(2, Together("Socks", "Loafer"));
   Assert.Equal(1, Together("Loafer", "Polish"));
-  Assert.Equal("Socks, Polish", string.Join(", ", RelatedProducts(loafer, 6).Select(p => p.Name).ToList()));
+  Assert.Equal("Socks, Polish", string.Join(", ", loafer.Related(6).Select(p => p.Name).ToList()));
   // Again — from the desk, or a store's data listing the one-off once more: the same tally, never double.
-  runas (Desk) { Assert.Equal(2, RecountBoughtTogether()); }
+  runas (Desk) { Assert.Equal(2, BoughtTogetherRecount.Start()); }
   Assert.Equal(2, Together("Loafer", "Socks"));
   Assert.Equal(1, Together("Loafer", "Polish"));
   // An order paid after it counts once, and comes off once when it is refunded.
@@ -157,7 +157,7 @@ void a_recount_counts_the_orders_paid_before_the_tally_and_a_second_changes_noth
     Workflow.Settle(order);
     Assert.Equal(1, Together("Loafer", "Polish"));
     // …and a recount after it agrees: a refunded order is not bought.
-    RecountBoughtTogether();
+    BoughtTogetherRecount.Start();
   }
   Assert.Equal(1, Together("Loafer", "Polish"));
   Assert.Equal(2, Together("Loafer", "Socks"));
@@ -166,7 +166,7 @@ void a_recount_counts_the_orders_paid_before_the_tally_and_a_second_changes_noth
 // Nobody but the shop recounts: a customer cannot move what a product page offers.
 [Test(PaidBeforeTheTally)]
 void only_staff_ask_for_a_recount() {
-  runas (Maja) { Assert.Throws<NotAuthorized>(() => RecountBoughtTogether()); }
-  Assert.Throws<NotAuthorized>(() => RecountBoughtTogether());
+  runas (Maja) { Assert.Throws<NotAuthorized>(() => BoughtTogetherRecount.Start()); }
+  Assert.Throws<NotAuthorized>(() => BoughtTogetherRecount.Start());
   Assert.Equal(0, BoughtTogether.Count());
 }

@@ -128,7 +128,7 @@ void a_customer_joins_a_sale_only_with_the_code_mailed_to_them() {
   ShopAccount? maja = null;
   runas (Desk) {
     maja = ShopAccount.Single(a => a.Email == "maja@example.test");
-    GrantCredit(maja!, 50m, "For the wait");
+    maja!.GrantCredit(50m, "For the wait");
   }
   Bag? bag = null;
   runas (Clerk) {
@@ -171,7 +171,7 @@ void a_customer_joins_a_sale_only_with_the_code_mailed_to_them() {
     // Her account — put on the order by its workflow, never by the clerk — her credit spent, and her receipt mailed.
     Assert.Equal("maja@example.test", o.Account!.Email);
     Assert.Equal(50m, o.CreditUsed);
-    Assert.Equal(0m, CreditBalanceOf(maja));
+    Assert.Equal(0m, StoreCredit.BalanceOf(maja));
     Assert.Equal(CounterCustomerStatus.Closed, CounterCustomer.Single().Status);
     Assert.Equal(1, ShopMail.Count(m => m.To == "maja@example.test" && m.Subject.StartsWith($"Collected — order {reference}")));
   }

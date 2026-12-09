@@ -1,0 +1,47 @@
+// One change to a gift card's balance, as its ledger keeps it.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// One change to a card's balance — added, never edited. The desk's to read.
+public entity GiftCardEntry {
+  [Required] GiftCard Card;
+  /// Signed: what was added, or (negative) taken.
+  decimal Amount;
+  decimal BalanceAfter;
+  [Required] GiftCardEntryKind Kind;
+  /// The reason staff gave, as they gave it — never a sentence the shop writes: what the shop did is said from the
+  /// facts below when the ledger is read (`GiftCardEntry.LedgerNote`), in the reader's language.
+  [MaxLength(300)] string? Note;
+  Order? Order;
+  ReturnRequest? Return;
+  /// Why it was given back, for a `Refunded` entry — and whether onto a NEW card (the one it was paid with had ended).
+  GiveBackCause? Cause;
+  bool OntoNewCard;
+  /// Staff who made the change, for an issue, an adjustment or a void.
+  Principal? By;
+  DateTime At;
+  invariant BalanceAfter >= 0 message "A gift card cannot go below nothing.";
+  security {
+    allow read when IsShopStaff;
+  }
+
+  /// What a card's entry says to whoever reads it — the reason staff gave, as they gave it; else said from its facts, in
+  /// the reader's language: "Refunded — order GG-1043", "Reissued in SEK as …ABCD". A sale or a spend says nothing more:
+  /// the line shows its order beside it.
+  internal string LedgerNote() {
+    if (this.Note != null && this.Note != "") { return this.Note!; }
+    var order = this.Order == null ? "" : this.Order!.Reference;
+    if (this.Kind == GiftCardEntryKind.Refunded && this.Cause != null) { return StoreCredit.GiveBackWords(this.Cause.Value, order, this.OntoNewCard); }
+    if (this.Kind == GiftCardEntryKind.Reissued) {
+      var card = GiftCard.Include(c => c.ReissuedAs).Include(c => c.ReissuedFrom).Single(c => c.Id == this.Card.Id);
+      if (this.Amount < 0 && card.ReissuedAs != null) { return $"Reissued in {ShopSettings.TheShop().Currency} as …{card.ReissuedAs!.Last4}"; }
+      if (card.ReissuedFrom != null) {
+        return $"Reissued from …{card.ReissuedFrom!.Last4} at the rate it was sold at, {card.ReissuedFrom!.RateAsSold()}";
+      }
+    }
+    return "";
+  }
+}

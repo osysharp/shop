@@ -1,0 +1,80 @@
+// A shop's payments: a returning customer's payment checked, a provider's events applied, a refund's state in words.
+namespace Osysharp.Shop;
+
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+public static class ShopPayments {
+  /// An amount in minor units, as every provider counts.
+  public static long MinorUnits(decimal amount) {
+    return (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+  }
+
+  /// The page a provider sends the customer back to calls this with the order's link (`OrderLink` — the return address
+  /// carries it, so the page opens the order for whoever comes back, in whatever browser) and what came back in the
+  /// address: `{provider key}-{the provider's token}`, or `cancelled`.
+  [AllowAnonymous]
+  public static PaymentOutcome Check(OrderLink link, string token) {
+    var dash = token.IndexOf("-");
+    if (token == "cancelled" || dash <= 0) { return new PaymentOutcome { Paid = false, Message = "The payment was not completed." }; }
+    var key = token.Substring(0, dash);
+    var order = link.Row;
+    var reference = order.Reference;
+    if (order.PaymentMethod != key) { return new PaymentOutcome { Paid = false, Message = "That payment is not for this order." }; }
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == key);
+    if (provider == null) { return new PaymentOutcome { Paid = false, Message = "This shop no longer takes that payment." }; }
+    // A second visit to the return page (a reload, the back button) answers from the shop's own record: the provider
+    // may have nothing left to say — Klarna's session is spent once its order is placed, and would read as "not paid".
+    if (order.PaidAt != null) { return new PaymentOutcome { Paid = true, Message = "Paid." }; }
+    var check = provider.Check(reference, MinorUnits(ReturnRequest.AmountDue(order)), token.Substring(dash + 1));
+    if (check.State == PaymentState.Paid || check.State == PaymentState.Authorized) {
+      if (order.Status == OrderStatus.Reserved) {
+        OrderLifecycle.CorrelatePaymentReceived(reference, provider.Label, check.ProviderRef, check.SavedMethod, check.SavedMethodLabel);
+      }
+      return new PaymentOutcome { Paid = true, Message = "Paid." };
+    }
+    return new PaymentOutcome { Paid = false, Pending = check.State == PaymentState.Pending,
+                                Message = check.Message == "" ? "The payment has not gone through." : check.Message };
+  }
+
+  /// The endpoint every payment provider posts its events to (`/api/rest/v1/payments/{provider}/events`). The provider verifies its
+  /// own event — a signature, or asking its API — so nothing past `HandleEvent` runs for a request it did not send.
+  [AllowAnonymous]
+  public static string ReceiveEvents(string provider) {
+    var p = App.Setting<ShopSetup>().Payments.FirstOrDefault(x => x.Key == provider);
+    if (p == null) { throw new ValidationException($"This shop has no payment provider '{provider}'."); }
+    var headers = new Dictionary<string, string>();
+    foreach (var h in p.EventHeaders) { headers.Add(h, Request.Header(h) ?? ""); }
+    return ApplyEvents(p.HandleEvent(Request.RawBody ?? "", headers));
+  }
+
+  /// What a provider's events mean for the shop's orders and returns — apart from how they arrived, so a test can hand
+  /// in events it built.
+  public static string ApplyEvents(List<PaymentEvent> events) {
+    var outcome = "ignored";
+    foreach (var e in events) {
+      if (e.Kind == PaymentEventKind.Paid && (e.State == PaymentState.Paid || e.State == PaymentState.Authorized)) {
+        // Handed to the order's own run, which checks it as the shop: whoever posts a provider's event may not read
+        // orders (an order is read through its link), and needs to know nothing about one.
+        var found = OrderLifecycle.CorrelatePaymentReported(e.Reference, e.Amount, e.ProviderRef, e.SavedMethod, e.SavedMethodLabel);
+        // Not yet committed: ask the provider to try again rather than lose the payment.
+        if (found == CorrelationOutcome.NoSuchKey) { throw new ConflictException($"No order {e.Reference} yet."); }
+        outcome = "ok";
+      }
+      if (e.Kind == PaymentEventKind.Refund && e.ProviderRef != "") {
+        // One refund is either an order's (the desk refunded all of it) or a return's (part of it) — each answers only
+        // the one it is, and ignores the other.
+        var status = RefundStatus(e.RefundState);
+        OrderLifecycle.CorrelateRefundUpdate(e.ProviderRef, status, e.RefundRef);
+        ReturnLifecycle.CorrelateRefundUpdate(e.RefundRef, status);
+        outcome = "ok";
+      }
+    }
+    return outcome;
+  }
+
+  /// A provider's refund state as the order's and the return's workflows count it.
+  internal static string RefundStatus(RefundState state) {
+    return state == RefundState.Succeeded ? "succeeded" : state == RefundState.Failed ? "failed" : "pending";
+  }
+}

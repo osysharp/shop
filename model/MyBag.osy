@@ -1,0 +1,181 @@
+// The bag of whoever is looking at the shop: finding it, what it holds, and what it needs before checkout.
+namespace Osysharp.Shop;
+
+public static class MyBag {
+  /// The buyer gives their date of birth — asked only when the bag holds goods with an age.
+  [AllowAnonymous]
+  public static void SetBirthDate(DateOnly bornOn) {
+    var bag = Current(true)!;
+    bag.BuyerBornOn = bornOn;
+    UnitOfWork.Commit();
+  }
+
+  /// The bag this caller is filling: the account's when signed in (taking over the visit's, once), else the visit's —
+  /// the visit being the caller's own (`Visitor.Id`), never one it names. Null when there is none yet and `create` is
+  /// false.
+  [AllowAnonymous]
+  public static Bag? Current(bool create) {
+    var me = ShopAccount.Mine();
+    var visitId = Visitor.Id;
+    // ⚑ ONE BAG, HOWEVER MANY REQUESTS ASK AT ONCE. A page mounts several checkout parts together and each asks for the
+    //   bag; two that both found none each made one. So the oldest is THE bag, and any other the same asking finds joins
+    //   it — the bag converges however the requests interleaved.
+    var visitBags = Bag.Include(b => b.Lines).Where(b => b.VisitId == visitId && b.Owner == null).OrderBy(b => b.CreatedAt).ToList();
+    var visitBag = visitBags.FirstOrDefault();
+    foreach (var extra in visitBags.Skip(1)) { extra.MergeInto(visitBag!); }
+    if (me == null) {
+      if (visitBag == null && create) { visitBag = new Bag { VisitId = visitId, Currency = VisitCurrency.SaleCurrency(visitId) }; }
+      return visitBag;
+    }
+    // An exchange's replacement is placed from a bag of the customer's own that the shop fills and places at once
+    // (Returns.osy) — it is never the bag they shop in.
+    var mines = Bag.Include(b => b.Lines).Where(b => b.Owner == me && (b.VisitId == null || !b.VisitId.StartsWith("exchange-")))
+      .OrderBy(b => b.CreatedAt).ToList();
+    var mine = mines.FirstOrDefault();
+    foreach (var extra in mines.Skip(1)) { extra.MergeInto(mine!); }
+    if (mine == null && visitBag == null && !create) { return null; }
+    if (mine == null && visitBag != null) {
+      // Signed in with no bag of their own yet: the visit's bag BECOMES theirs — claimed where it is, not copied, so
+      // requests arriving together all claim the one row rather than each making an account bag of their own. An age
+      // verified for it was verified on this visit before anybody was signed in (AgeChecks.osy): it does not carry over.
+      AgeCheck.Forget(visitBag!);
+      visitBag!.Owner = me;
+      UnitOfWork.Commit();
+      return visitBag;
+    }
+    if (mine == null) { mine = new Bag { Owner = me, VisitId = visitId, Currency = VisitCurrency.SaleCurrency(visitId) }; }
+    // Signed in with things already in the visit's bag: they join the account's, never more than there are — in the
+    // currency this visit chose, since that is what its prices were just shown in.
+    if (visitBag != null) {
+      ExchangeRate.SwitchBagCurrency(mine!, visitBag!.Currency);
+      visitBag!.MergeInto(mine!);
+    }
+    mine!.VisitId = visitId;
+    UnitOfWork.Commit();
+    return mine;
+  }
+
+  /// Puts `quantity` of a variant in the caller's bag, or adds to what is there. Answers "" when it went in, or the
+  /// sentence to show when it did not — sold out, not that many left, not on sale.
+  [AllowAnonymous]
+  public static string Put(Variant variant, int quantity) {
+    if (quantity < 1) { return "Choose how many."; }
+    if (variant.Product.Status != ProductStatus.Listed) { return "That is no longer for sale."; }
+    // A gift card is bought for somebody — `GiftCardChoice.PutInBag`, with who it is for.
+    if (variant.Product.IsGiftCard) { return "Choose who the gift card is for."; }
+    // What one order can have: what the fullest location that sells holds (Locations.osy) — for a shop with one place,
+    // its stock.
+    var have = variant.Buyable();
+    if (!variant.Unlimited && have == 0) { return "Sold out."; }
+    var bag = Current(true);
+    var line = bag.Lines.FirstOrDefault(l => l.Variant == variant);
+    var wanted = (line == null ? 0 : line.Quantity) + quantity;
+    if (!variant.Unlimited && wanted > have) {
+      return have == 1 ? "There is only one." : $"There are only {have}.";
+    }
+    if (line == null) {
+      var added = new BagLine { Bag = bag, Variant = variant, Quantity = quantity };
+      added.PriceWhenAdded = added.UnitPrice();
+    }
+    else { line.Quantity = wanted; }
+    bag.ArmReminder();
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// Whether anything in the bag needs the customer's attention before it can be bought.
+  [AllowAnonymous]
+  public static bool NeedsFixing() {
+    var bag = Current(false);
+    return bag != null && bag.Lines.ToList().Any(l => l.Problem() != "");
+  }
+
+  /// Makes the bag true: what sold out or left sale leaves it, what ran short drops to what is left, and a moved price
+  /// is accepted. Answers what it changed — "Loafer (38) has sold out; only one Chelsea (38) is left" — or "".
+  [AllowAnonymous]
+  public static string Fix() {
+    var bag = Current(false);
+    if (bag == null) { return ""; }
+    var changes = new List<string>();
+    foreach (var l in bag.Lines.ToList()) {
+      var v = l.Variant;
+      var what = v.Label() == "" ? v.Product.Name : $"{v.Product.Name} ({v.Label()})";
+      var have = v.Unlimited ? 0 : v.Buyable();
+      if (v.Product.Status != ProductStatus.Listed || (!v.Unlimited && have == 0)) {
+        changes.Add($"{what} has sold out");
+        l.Delete();
+      } else {
+        if (!v.Unlimited && l.Quantity > have) {
+          changes.Add(have == 1 ? $"only one {what} is left" : $"only {have} of {what} are left");
+          l.Quantity = have;
+        }
+        var now = l.UnitPrice();
+        if (l.PriceWhenAdded > 0 && now != l.PriceWhenAdded) { changes.Add($"{what} is now {ShopSettings.MoneyIn(now, ExchangeRate.BagCurrency(bag), ShopSettings.TheShop())}"); }
+        l.PriceWhenAdded = now;
+      }
+    }
+    UnitOfWork.Commit();
+    bag.EndLinksIfEmpty();
+    return string.Join("; ", changes);
+  }
+
+  /// The bag a link opens, as its page shows it: what is in it at today's prices, and what can no longer be had.
+  [AllowAnonymous]
+  public static ResumeBagView Resumable(ResumeBag link) {
+    var bag = link.Row;
+    var view = new ResumeBagView { BagPath = App.Setting<ShopSetup>().BagPath };
+    var me = Session.CurrentUser;
+    view.Yours = me != null && bag.Owner != null && bag.Owner!.Id == me!.Id;
+    foreach (var l in bag.Lines) {
+      var v = l.Variant;
+      var line = new ResumeBagLine { Product = v.Product.Id, Variant = v.Id, Name = v.Product.Name, Size = v.Label(),
+                                     Quantity = l.Quantity, Price = v.PriceOf() };
+      // How many can come along is decided WITH the problem, never read back from its words — they are the reader's
+      // language, so "Only 2 left" may be "Bara 2 kvar".
+      var coming = l.Quantity;
+      if (v.Product.Status != ProductStatus.Listed) { line.Problem = "No longer for sale"; coming = 0; }
+      else if (!v.Unlimited) {
+        var buyable = v.Buyable();
+        if (buyable == 0) { line.Problem = "Sold out"; coming = 0; }
+        else if (l.Quantity > buyable) { line.Problem = buyable == 1 ? "Only one left" : $"Only {buyable} left"; coming = buyable; }
+      }
+      line.Amount = line.Price * coming;
+      view.Total = view.Total + line.Amount;
+      view.Lines.Add(line);
+    }
+    return view;
+  }
+
+  /// Brings the bag a link opens into THIS device's bag (the caller's own visit) — each thing through `Put`, so it is priced,
+  /// stock-checked and put on sale exactly as though the visitor had added it here; the old bag's prices count for
+  /// nothing. Pressed twice, nothing doubles: a thing already in the bag is topped up to what the link's bag held, never
+  /// added again. Signed in as the bag's owner there is nothing to bring. Answers "" or what could not come along.
+  [AllowAnonymous]
+  public static string BringHere(ResumeBag link) {
+    var from = link.Row;
+    var me = Session.CurrentUser;
+    if (me != null && from.Owner != null && from.Owner!.Id == me!.Id) { return ""; }
+    List<string> missed = [];
+    foreach (var l in from.Lines.ToList()) {
+      var v = l.Variant;
+      var name = BagLine.VariantName(v);
+      // What is in this device's bag already — asked again each time, as each `Put` commits.
+      var here = Current(false);
+      var have = here == null ? 0 : here.Lines.Where(x => x.Variant == v).Sum(x => x.Quantity);
+      var wanted = v.Unlimited ? l.Quantity : Math.Min(l.Quantity, v.Buyable());
+      if (wanted > have) {
+        var problem = Put(v, wanted - have);
+        if (problem != "") { missed.Add($"{name}: {problem.TrimEnd('.').ToLower()}"); continue; }
+      }
+      if (wanted < l.Quantity) { missed.Add(wanted == 0 ? $"{name}: sold out" : $"{name}: only {wanted} left"); }
+    }
+    return missed.Count == 0 ? "" : $"Not everything could come along. {string.Join("; ", missed)}.";
+  }
+
+  /// How many things are in the bag — what the bag icon's badge says.
+  [AllowAnonymous]
+  public static int Quantity() {
+    var bag = Current(false);
+    return bag == null ? 0 : bag.Lines.Sum(l => l.Quantity);
+  }
+}

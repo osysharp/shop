@@ -122,8 +122,16 @@ void the_meta_feed_speaks_metas_words_and_always_names_a_brand() {
 
 [Test(Floor)]
 void a_price_is_written_the_way_the_channels_read_it() {
-  Assert.Equal("165.00 SEK", FeedPrice(165m, "SEK"));
-  Assert.Equal("24.50 EUR", FeedPrice(24.5m, "EUR"));
-  Assert.Equal("0.05 EUR", FeedPrice(0.05m, "EUR"));
-  Assert.Equal("1200.99 USD", FeedPrice(1200.99m, "USD"));
+  Photograph();
+  runas (Desk) {
+    var loafer = Product.Single(p => p.Slug == "loafer");
+    Variant.Single(v => v.Product == loafer && v.Size == "38").Price = 24.5m;
+    Variant.Single(v => v.Product == loafer && v.Size == "39").Price = 0.05m;
+    Product.Single(p => p.Slug == "super").Price = 1200.99m;
+    UnitOfWork.Commit();
+  }
+  var xml = GoogleProductFeed();
+  Assert.Contains("<g:price>24.50 EUR</g:price>", xml);                   // two decimals, a point, the code after
+  Assert.Contains("<g:price>0.05 EUR</g:price>", xml);
+  Assert.Contains("<g:price>1200.99 EUR</g:price>", xml);                 // no thousands separator
 }

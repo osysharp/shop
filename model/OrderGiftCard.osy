@@ -1,0 +1,47 @@
+// A gift card an order pays with.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// A card paid an order: which, and how much — written by the order's workflow as it takes the money. The customer
+/// reads their own order's, without which card it was.
+public entity OrderGiftCard {
+  [Required] Order Order;
+  [Required] GiftCard Card;
+  [Required, MaxLength(4)] string Last4;
+  decimal Amount;
+  /// Of `Amount`, what has gone back on the card (or onto a new one).
+  decimal Returned = 0;
+  security {
+    // SECURITY-INVARIANT(an-order-reads-through-its-link): its order's readers, and nobody else.
+    allow read when IsAnonymous || IsAuthenticated
+      where Order.Account == user
+         || Order.VisitId == Visitor.Id
+         || Order == OrderLink.Row
+         || Order == Pay.Row;
+    allow read when IsShopPacker where PacksAt(Order.Location);
+    allow read when IsShopCounter where SellsAt(Order.Location) && Order.Fulfilment == Fulfilment.Collect;
+    deny read Card when !IsShopStaff;
+  }
+
+  /// Takes what an order asked of its gift cards — called by the order's workflow once `GiftCard.OrderProblem` said yes.
+  internal static void Charge(Osysharp.Shop.Order order) {
+    if (order.GiftCardUsed <= 0 || order.PlacedFrom == null) { return; }
+    // Single-purpose cards pay exactly the part the order's VAT was worked out for; multi-purpose ones the rest.
+    var singleLeft = order.SinglePurposeUsed;
+    var multiLeft = order.GiftCardUsed - order.SinglePurposeUsed;
+    foreach (var card in GiftCard.Usable(order.PlacedFrom!)) {
+      var left = card.SinglePurpose ? singleLeft : multiLeft;
+      if (left <= 0) { continue; }
+      var take = Math.Min(card.Balance, left);
+      card.Post(-take, GiftCardEntryKind.Spent, null, order, null, null);
+      new OrderGiftCard { Order = order, Card = card, Last4 = card.Last4, Amount = take };
+      if (card.SinglePurpose) { singleLeft = singleLeft - take; } else { multiLeft = multiLeft - take; }
+    }
+    order.GiftCardTaken = true;
+  }
+}
+
+// ⚠ Appended, never inserted: an enum is stored by position.

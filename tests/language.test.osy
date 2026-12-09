@@ -35,16 +35,16 @@ void signing_up_in_swedish_keeps_swedish_on_the_account_and_a_reset_mail_is_swed
 [Test(Floor)]
 void a_signed_in_customer_who_switches_language_keeps_it_on_their_account() {
   runas (Maja) {
-    Assert.Null(MyShopAccount().Language);
-    RememberMyLanguage("sv");
-    Assert.Equal("sv-SE", MyShopAccount().Language);
-    Assert.Equal("sv", ShopSpokenLanguage(MyShopAccount().Language!));
-    RememberMyLanguage("tlh");
-    Assert.Equal("sv-SE", MyShopAccount().Language);
-    RememberMyLanguage("en");
-    Assert.Equal("en", ShopSpokenLanguage(MyShopAccount().Language!));
+    Assert.Null(ShopAccount.Mine().Language);
+    ShopAccount.RememberMyLanguage("sv");
+    Assert.Equal("sv-SE", ShopAccount.Mine().Language);
+    Assert.Equal("sv", ShopAccount.SpokenLanguage(ShopAccount.Mine().Language!));
+    ShopAccount.RememberMyLanguage("tlh");
+    Assert.Equal("sv-SE", ShopAccount.Mine().Language);
+    ShopAccount.RememberMyLanguage("en");
+    Assert.Equal("en", ShopAccount.SpokenLanguage(ShopAccount.Mine().Language!));
   }
-  RememberMyLanguage("sv");                            // a visitor: nothing to keep it on
+  ShopAccount.RememberMyLanguage("sv");                            // a visitor: nothing to keep it on
   runas (Desk) { Assert.Null(ShopAccount.Single(a => a.Email == "olle@example.test").Language); }
 }
 
@@ -63,9 +63,9 @@ void the_culture_of_a_language_is_the_one_its_readers_format_in() {
 /// with its money written the Swedish way, while an ORDER's mail to the same customer stays in the order's language.
 [Test(Floor)]
 void mail_about_the_account_is_in_its_language_and_an_orders_mail_in_the_orders() {
-  runas (Maja) { RememberMyLanguage("sv"); }
+  runas (Maja) { ShopAccount.RememberMyLanguage("sv"); }
   runas (Desk) {
-    GrantCredit(ShopAccount.Single(a => a.Email == "maja@example.test"), 12.5m, "Paketet kom en vecka sent.");
+    ShopAccount.Single(a => a.Email == "maja@example.test").GrantCredit(12.5m, "Paketet kom en vecka sent.");
     Workflow.Settle(StoreCreditGrant.Single());
     var credit = ShopMail.Single(m => m.To == "maja@example.test");
     Assert.StartsWith("€12,50 i tillgodo", credit.Subject);
@@ -75,8 +75,8 @@ void mail_about_the_account_is_in_its_language_and_an_orders_mail_in_the_orders(
 
   // A restock alert: one mail per language — Maja's Swedish, a stranger's in the language of whoever restocks.
   Buy("v-lang-stock", "Chelsea", "38", 1);             // the last one goes — and two people ask to be told
-  NotifyMe(Pick("Chelsea", "38"), "maja@example.test");
-  NotifyMe(Pick("Chelsea", "38"), "stranger@example.test");
+  StockAlert.NotifyMe(Pick("Chelsea", "38"), "maja@example.test");
+  StockAlert.NotifyMe(Pick("Chelsea", "38"), "stranger@example.test");
   runas (Desk) {
     AdjustStock(Pick("Chelsea", "38"), 2, StockReason.Received, "");
     Assert.StartsWith("Tillbaka hos Kit Test Shop", ShopMail.Single(m => m.To == "maja@example.test" && m.Subject.Contains("Chelsea")).Subject);
@@ -88,7 +88,7 @@ void mail_about_the_account_is_in_its_language_and_an_orders_mail_in_the_orders(
     Session.SetLanguage("en");
     runas (new Visitor { Id = "v-lang-order" }) {
       Bag("v-lang-order", "Loafer", "38", 1);
-      PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                  "Storgatan 1", "11122", "Stockholm", "SE");
     }
   }

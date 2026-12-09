@@ -26,9 +26,9 @@ public component ShopFooterWords(string words) : FooterWords {
 /// One link in the footer — a page of the shop, or an address outside it, marked as one.
 public component ShopFooterLink(string words, PageLink link = "/") : FooterLink {
   render {
-    Link(href: link, label: ShopOutside(link) ? $"{words} (another site)" : words, color: Colors.TextSecondary) {
+    Link(href: link, label: ShopBlocks.IsOutside(link) ? $"{words} (another site)" : words, color: Colors.TextSecondary) {
       Text(words, fontSize: FontSize.Body);
-      if (ShopOutside(link)) { Icon(Icons.ExternalLink, size: 14); }
+      if (ShopBlocks.IsOutside(link)) { Icon(Icons.ExternalLink, size: 14); }
     }
   }
 }
@@ -51,9 +51,9 @@ public component ShopAddress(string heading = "Find us", string street = "", str
       if (street != "") { Text(street, color: Colors.TextMuted); }
       if (town != "") { Text(town, color: Colors.TextMuted); }
       if (map != "") {
-        Link(href: map, label: ShopOutside(map) ? "On the map (another site)" : "On the map", color: Colors.TextSecondary) {
+        Link(href: map, label: ShopBlocks.IsOutside(map) ? "On the map (another site)" : "On the map", color: Colors.TextSecondary) {
           Text("On the map", textDecoration: TextDecoration.Underline);
-          if (ShopOutside(map)) { Icon(Icons.ExternalLink, size: 14); }
+          if (ShopBlocks.IsOutside(map)) { Icon(Icons.ExternalLink, size: 14); }
         }
       }
     }
@@ -64,7 +64,7 @@ public component ShopAddress(string heading = "Find us", string street = "", str
 public component ShopFooterSignup(string heading = "The newsletter", string words = "What is new, once in a while.", string button = "Sign up") : FooterSignUp {
   string list = "";
   string consent = "";
-  on mount { list = NewsletterListKey(); consent = NewsletterWords(); }
+  on mount { list = ShopBlocks.NewsletterListKey(); consent = ShopCheckout.NewsletterWords(); }
   render {
     if (list != "" && consent != "") {
       Stack(gap: 2, label: "Newsletter sign-up") {
@@ -76,7 +76,3 @@ public component ShopFooterSignup(string heading = "The newsletter", string word
   }
 }
 
-/// An address outside the shop — http or https.
-public bool ShopOutside(string address) {
-  return address.StartsWith("https://") || address.StartsWith("http://");
-}

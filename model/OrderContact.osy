@@ -1,0 +1,59 @@
+// Who an order is for and where it goes.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// Who an order is for, and where it goes. Staff's to read — nobody else's.
+public entity OrderContact {
+  [Required, Unique] Order Order;
+  [Required, MaxLength(120)] string Name;
+  [Required, MaxLength(200)] string Email;
+  [MaxLength(40)] string? Phone;
+  [MaxLength(200)] string? Street;
+  [MaxLength(20)] string? PostCode;
+  [MaxLength(80)] string? City;
+  [MaxLength(80)] string? Country;
+  /// Set when the customer was erased but this order was invoiced: the name and address stay on it, for the books,
+  /// until this date — then they go too (`ShopAccount.PurgeExpiredRetention`).
+  DateTime? RetainedUntil;
+  /// The date of birth the buyer gave for goods with an age — kept here, with the rest of what only staff read.
+  DateOnly? BornOn;
+  /// The point the customer chose to collect the parcel from — a carrier's service point — with its name and address.
+  /// Here rather than on the order, which anyone may read: where somebody collects says where they live.
+  [MaxLength(40)] string? PickupPointId;
+  [MaxLength(120)] string? PickupPointName;
+  [MaxLength(200)] string? PickupPointStreet;
+  [MaxLength(20)] string? PickupPointPostCode;
+  [MaxLength(80)] string? PickupPointCity;
+  [MaxLength(2)] string? PickupPointCountry;
+  security {
+    allow create when IsAnonymous || IsAuthenticated where Order.Status == OrderStatus.Placed && (Order.Account == null || Order.Account == user);
+    allow create when IsShopStaff;
+    // Staff, and the customer whose account placed the order — their own address, in their own order history.
+    allow read when IsAuthenticated
+      where Order.Account == user;
+    allow read when IsShopPacker where PacksAt(Order.Location);
+    allow read when IsShopCounter where SellsAt(Order.Location) && Order.Fulfilment == Fulfilment.Collect;
+    allow read when IsShopStaff;
+    allow update when IsShopStaff;
+  }
+
+  /// The point an order is collected from, as one line — "ICA Supermarket Hornstull, Långholmsgatan 21, 11733 Stockholm".
+  /// "" when the customer chose none.
+  internal string PickupPointText() {
+    if (this.PickupPointId == null) { return ""; }
+    return PointAddress(this.PickupPointName, this.PickupPointStreet, this.PickupPointPostCode, this.PickupPointCity);
+  }
+
+  /// A point's name and address as one line, leaving out what is missing.
+  internal static string PointAddress(string? name, string? street, string? postCode, string? city) {
+    var town = $"{postCode ?? ""} {city ?? ""}".Trim();
+    return string.Join(", ", new List<string> { name ?? "", street ?? "", town }.Where(s => s != ""));
+  }
+}

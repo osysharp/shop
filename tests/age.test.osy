@@ -12,9 +12,9 @@ void goods_with_an_age_need_a_date_of_birth_and_an_age_that_is_enough() {
     runas (Desk) { Product.Single(p => p.Name == "Loafer").MinimumAge = 20; UnitOfWork.Commit(); }
     Bag("v-age", "Loafer", "38", 1);
     Assert.Contains("20 or older. Tell us your date of birth", Assert.Throws<Exception>(() => Checkout("v-age")).Message);
-    SetBirthDate(YearsAgo(19));
+    MyBag.SetBirthDate(YearsAgo(19));
     Assert.Contains("20 or older", Assert.Throws<Exception>(() => Checkout("v-age")).Message);
-    SetBirthDate(YearsAgo(20));                                        // twenty yesterday
+    MyBag.SetBirthDate(YearsAgo(20));                                        // twenty yesterday
     var reference = Checkout("v-age").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
@@ -39,8 +39,8 @@ void the_parcel_is_booked_to_be_handed_over_against_id() {
   runas (new Visitor { Id = "v-id" }) {
     runas (Desk) { Product.Single(p => p.Name == "Loafer").MinimumAge = 20; UnitOfWork.Commit(); }
     Bag("v-id", "Loafer", "38", 1);
-    SetBirthDate(YearsAgo(30));
-    var reference = PlaceOrder("Anna Svensson", "anna@example.test", "", "courier", "banktransfer",
+    MyBag.SetBirthDate(YearsAgo(30));
+    var reference = Order.Place("Anna Svensson", "anna@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
@@ -56,10 +56,10 @@ void erasing_the_customer_forgets_their_date_of_birth() {
   runas (new Visitor { Id = "v-erase" }) {
     runas (Desk) { Product.Single(p => p.Name == "Loafer").MinimumAge = 20; UnitOfWork.Commit(); }
     Bag("v-erase", "Loafer", "38", 1);
-    SetBirthDate(YearsAgo(40));
+    MyBag.SetBirthDate(YearsAgo(40));
     var reference = Checkout("v-erase").Reference;
     runas (Desk) {
-      EraseCustomer(ShopAccount.Single(a => a.Email == "maja@example.test"));
+      ShopAccount.Single(a => a.Email == "maja@example.test").EraseCustomer();
       Assert.Null(Order.Single(o => o.Reference == reference).Contact.Single().BornOn);
     }
   }
@@ -86,12 +86,12 @@ void a_verified_age_places_the_order_and_keeps_no_date_of_birth() {
     FakeIdOffered.Stub(() => true);
     FakeIdSays.Stub(h => ProvedBornOn(YearsAgo(30)));
     Bag("v-verified", "Loafer", "38", 1);
-    Assert.Equal("Fake ID", AgeVerifiedWith());
-    var started = StartAgeCheck("/checkout");
+    Assert.Equal("Fake ID", AgeCheck.VerifiedWith());
+    var started = AgeCheck.Start("/checkout");
     Assert.Equal("waiting", started.State);
     Assert.Equal(21, started.Qr.Count);                        // the provider's frame, drawn as a QR code to scan
     Assert.StartsWith("fakeid://", started.AppLink);            // …and its app, on this device
-    var now = AgeCheckNow();
+    var now = AgeCheck.Now();
     Assert.Equal("verified", now.State);
     Assert.Equal(20, now.ProvenAge);
     var reference = Checkout("v-verified").Reference;
@@ -115,7 +115,7 @@ void a_declared_date_still_works_beside_a_provider_and_the_order_says_it_was_dec
     Wine();
     FakeIdOffered.Stub(() => true);
     Bag("v-declared", "Loafer", "38", 1);
-    SetBirthDate(YearsAgo(30));
+    MyBag.SetBirthDate(YearsAgo(30));
     var reference = Checkout("v-declared").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);
@@ -133,7 +133,7 @@ void a_shop_that_must_verify_refuses_a_declared_date() {
     FakeIdOffered.Stub(() => true);
     FakeIdRequired.Stub(() => true);
     Bag("v-must", "Loafer", "38", 1);
-    SetBirthDate(YearsAgo(30));
+    MyBag.SetBirthDate(YearsAgo(30));
     Assert.Contains("Verify your age with Fake ID", Assert.Throws<Exception>(() => Checkout("v-must")).Message);
   }
 }
@@ -145,8 +145,8 @@ void a_verified_buyer_under_the_age_is_refused_and_told_why() {
     FakeIdOffered.Stub(() => true);
     FakeIdSays.Stub(h => ProvedBornOn(YearsAgo(18)));
     Bag("v-young", "Loafer", "38", 1);
-    StartAgeCheck("/checkout");
-    var now = AgeCheckNow();
+    AgeCheck.Start("/checkout");
+    var now = AgeCheck.Now();
     Assert.Equal("failed", now.State);
     Assert.Contains("under 20", now.Message);
     Assert.Contains("20 or older", Assert.Throws<Exception>(() => Checkout("v-young")).Message);
@@ -165,10 +165,10 @@ void a_check_verified_on_one_visit_does_not_verify_another() {
     FakeIdOffered.Stub(() => true);
     FakeIdSays.Stub(h => ProvedBornOn(YearsAgo(30)));
     Bag("v-mine", "Loafer", "38", 1);
-    StartAgeCheck("/checkout");
-    Assert.Equal("verified", AgeCheckNow().State);
+    AgeCheck.Start("/checkout");
+    Assert.Equal("verified", AgeCheck.Now().State);
     Bag("v-other", "Loafer", "39", 1);
-    runas (new Visitor { Id = "v-other" }) { Assert.Equal("none", AgeCheckNow().State); }
+    runas (new Visitor { Id = "v-other" }) { Assert.Equal("none", AgeCheck.Now().State); }
     Assert.Contains("Tell us your date of birth", Assert.Throws<Exception>(() => Checkout("v-other")).Message);
   }
 }
@@ -181,8 +181,8 @@ void a_customer_cannot_write_a_verified_check_themselves() {
     FakeIdSays.Stub(h => ProvedBornOn(YearsAgo(30)));
     // A real verification on one visit, and its seal…
     Bag("v-real", "Loafer", "38", 1);
-    StartAgeCheck("/checkout");
-    Assert.Equal("verified", AgeCheckNow().State);
+    AgeCheck.Start("/checkout");
+    Assert.Equal("verified", AgeCheck.Now().State);
     var real = AgeCheck.Single(c => c.Bag.VisitId == "v-real");
     var provider = real.Provider;
     var startedAt = real.StartedAt;
@@ -192,13 +192,13 @@ void a_customer_cannot_write_a_verified_check_themselves() {
     // writes a check as the customer, so the customer may write one; what it says proves nothing without the server's seal.
     Bag("v-forged", "Loafer", "39", 1);
     runas (new Visitor { Id = "v-forged" }) {
-      var bag = BagFor(false)!;
+      var bag = MyBag.Current(false)!;
       new AgeCheck { Bag = bag, Provider = provider, Status = AgeCheckStatus.Verified, ProvenAge = 20,
                      StartedAt = startedAt, VerifiedAt = verifiedAt, Seal = seal };
       new AgeCheck { Bag = bag, Provider = "fakeid", Status = AgeCheckStatus.Verified, ProvenAge = 99,
                      StartedAt = DateTime.UtcNow, VerifiedAt = DateTime.UtcNow, Seal = "verified, honestly" };
       UnitOfWork.Commit();
-      Assert.Equal("none", AgeCheckNow().State);
+      Assert.Equal("none", AgeCheck.Now().State);
     }
     Assert.Contains("Tell us your date of birth", Assert.Throws<Exception>(() => Checkout("v-forged")).Message);
   }
@@ -214,9 +214,9 @@ void a_handle_copied_from_another_bag_is_not_polled() {
     FakeIdStarted.Stub((h, text) => { handles.Add(h); });
     FakeIdSays.Stub(h => { asked.Add(h); return new AgeCheckAnswer { Message = "Open Fake ID." }; });
     Bag("v-victim", "Loafer", "38", 1);
-    runas (new Visitor { Id = "v-victim" }) { StartAgeCheck("/checkout"); }
+    runas (new Visitor { Id = "v-victim" }) { AgeCheck.Start("/checkout"); }
     Bag("v-thief", "Loafer", "39", 1);
-    StartAgeCheck("/checkout");
+    AgeCheck.Start("/checkout");
     // Another visit's check is not the thief's to read at all (SECURITY-INVARIANT(a-guest-row-is-its-visits))…
     Assert.Equal(0, AgeCheck.Count(c => c.Bag.VisitId == "v-victim"));
     // …so give them the victim's (encrypted) handle however they might have come by it, to be verified by the
@@ -226,7 +226,7 @@ void a_handle_copied_from_another_bag_is_not_polled() {
     var thiefs = AgeCheck.Single(c => c.Bag.VisitId == "v-thief");
     thiefs.SealedHandle = stolen;
     UnitOfWork.Commit();
-    var now = AgeCheckNow();
+    var now = AgeCheck.Now();
     Assert.Equal("failed", now.State);
     Assert.DoesNotContain(handles[0], asked);                  // the victim's check was never asked about from here
   }
@@ -241,7 +241,7 @@ void the_page_gets_the_code_and_never_the_providers_handle() {
     List<string> texts = [];
     FakeIdStarted.Stub((h, text) => { handles.Add(h); texts.Add(text); });
     Bag("v-page", "Loafer", "38", 1);
-    var view = StartAgeCheck("/checkout");
+    var view = AgeCheck.Start("/checkout");
     Assert.DoesNotContain(handles[0], view.AppLink);
     Assert.DoesNotContain(handles[0], view.Message);
     Assert.DoesNotContain(handles[0], string.Join("", view.Qr));

@@ -1,0 +1,23 @@
+// The shop's roles as its security reads them: written bare in every area's rules, so they stay policies of their own.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+
+/// Somebody who runs the shop — staff, who can do everything a packer and a counter clerk can.
+policy IsShopStaff => RoleGrant.Any(g => g.Member == user && g.Role == ShopRole.Staff);
+/// Somebody who gets orders out of the door — a PACKER (picks, packs, sends, prints labels; sees no money), or staff,
+/// who can do everything a packer can.
+policy IsShopPacker => RoleGrant.Any(g => g.Member == user && (g.Role == ShopRole.Packer || g.Role == ShopRole.Staff));
+/// Somebody who may get an order picked at `location` out of the door — staff, a packer for every location, or a packer
+/// limited to that one (`ShopRoleLimit`).
+policy PacksAt(StockLocation? location) => IsShopStaff
+  || (RoleGrant.Any(g => g.Member == user && g.Role == ShopRole.Packer)
+      && !ShopRoleLimit.Any(l => l.Member == user && l.Role == ShopRole.Packer && l.Location != location));
+/// Somebody who sells at a counter — a counter clerk, or staff (who can do everything a clerk can).
+policy IsShopCounter => RoleGrant.Any(g => g.Member == user && (g.Role == ShopRole.Counter || g.Role == ShopRole.Staff));
+/// Somebody who may sell at the counter of `location` (null: a shop without locations) — staff, a clerk for every
+/// location, or a clerk limited to that one (`ShopRoleLimit`).
+policy SellsAt(StockLocation? location) => IsShopStaff
+  || (RoleGrant.Any(g => g.Member == user && g.Role == ShopRole.Counter)
+      && !ShopRoleLimit.Any(l => l.Member == user && l.Role == ShopRole.Counter && l.Location != location));

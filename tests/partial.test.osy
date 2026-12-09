@@ -7,7 +7,7 @@ string ThreeThings(string visit) {
   runas (new Visitor { Id = visit }) {
     Bag(visit, "Loafer", "38", 2);
     Bag(visit, "Chelsea", "38", 1);
-    return PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    return Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                       "Storgatan 1", "11122", "Stockholm", "SE").Reference;
   }
 }
@@ -20,14 +20,14 @@ void one_of_three_comes_back_and_only_that_is_refunded() {
     MarkPaid(order, ""); Workflow.Settle(order);
     MarkSent(order, ""); Workflow.Settle(order);
     var loafer = order.Lines.Single(l => l.ProductName == "Loafer");
-    var ret = RefundPart(loafer, 1, "Too small", true);
+    var ret = ReturnRequest.RefundPart(loafer, 1, "Too small", true);
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Refunded, ret.Status);
     Assert.Equal(120m, ret.Amount);
     Assert.Equal(120m, CreditNote.Single(c => c.Return == ret).Total);
-    Assert.Equal(1, RefundableOf(loafer));
-    Assert.Contains("1 more", Assert.Throws<Exception>(() => RefundPart(loafer, 2, "", true)).Message);
-    Assert.True(IsSent(Order.Single(o => o.Reference == reference)));        // the rest of the order stands
+    Assert.Equal(1, ReturnLine.RefundableOf(loafer));
+    Assert.Contains("1 more", Assert.Throws<Exception>(() => ReturnRequest.RefundPart(loafer, 2, "", true)).Message);
+    Assert.True(Order.Single(o => o.Reference == reference).IsSent());        // the rest of the order stands
     Assert.Equal(1, Pick("Loafer", "38").Stock);                              // the one back is on sale again
   }
 }
@@ -39,13 +39,13 @@ void a_piece_not_in_stock_after_all_is_refunded_before_sending_and_left_out_of_t
     var order = Order.Single(o => o.Reference == reference);
     MarkPaid(order, ""); Workflow.Settle(order);
     var chelsea = order.Lines.Single(l => l.ProductName == "Chelsea");
-    var ret = RefundPart(chelsea, 1, "Not on the shelf", true);
+    var ret = ReturnRequest.RefundPart(chelsea, 1, "Not on the shelf", true);
     Workflow.Settle(ret);
     Assert.True(ret.NotSent);
     Assert.Equal(190m, ret.Amount);
     Assert.Equal(0, Pick("Chelsea", "38").Stock);                             // never there: not restocked
-    Assert.Equal(["Loafer"], PackingList(order).Select(l => l.Name).ToList()); // the parcel holds the rest
-    Assert.Equal(2, PackingList(order).Single().Quantity);
+    Assert.Equal(["Loafer"], order.PackingList().Select(l => l.Name).ToList()); // the parcel holds the rest
+    Assert.Equal(2, order.PackingList().Single().Quantity);
     Assert.True(ShopMail.Any(m => m.Subject.StartsWith($"Part of order {reference} could not be sent") && m.Text.Contains("1 × Chelsea")));
     Assert.Equal(OrderStatus.Paid, Order.Single(o => o.Reference == reference).Status);
   }

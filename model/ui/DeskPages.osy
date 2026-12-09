@@ -8,7 +8,7 @@
 //     }
 //
 // The add-on kits put their own desks beside these the same way (`/staff/codes`, `/staff/reviews`, `/staff/books`).
-// To tailor a page, take it over by name; to leave one out, `use Osysharp.Shop@1 { without ShopCounterPage; }`. Its
+// To tailor a page, take it over by name; to leave one out, `use Osysharp.Shop@2 { without ShopCounterPage; }`. Its
 // heading is `PageTitle`, which a store's own `PageTitle` dresses everywhere.
 
 namespace Osysharp.Shop;
@@ -42,7 +42,7 @@ public component ShopReturnsPage() {
 /// they may open (`Nav.Pages()`), so a counter clerk is not sent to a desk they cannot open. A desk page opened signed
 /// out goes to the app's login page and back; this one is for coming in the front door. To use a page of your own,
 /// take this one over by name (`component ShopStaffSignInPage()` in the app), or leave it out:
-/// `use Osysharp.Shop@1 { without ShopStaffSignInPage; }`.
+/// `use Osysharp.Shop@2 { without ShopStaffSignInPage; }`.
 [Route("/staff")] [Layout(WorkspaceFrame)] [AllowAnonymous] [Render(CSR)] [Title("Staff sign-in")]
 public component ShopStaffSignInPage() {
   // Who is here, read once as the page opens — signing in opens it again.

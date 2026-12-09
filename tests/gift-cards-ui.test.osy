@@ -57,7 +57,7 @@ void staff_turn_on_single_purpose_cards_and_the_desk_says_why_they_are_wrong_her
   Ui.Click("Save settings");
   Assert.Visible("Saved.");
   Assert.Visible("The shop sells to other countries");
-  runas (Desk) { Assert.True(TheShop().GiftCardsAreSinglePurpose); }
+  runas (Desk) { Assert.True(ShopSettings.TheShop().GiftCardsAreSinglePurpose); }
   Ui.Click("Gift cards");
   Assert.Visible("Cards sold now are single-purpose vouchers");
   Assert.Visible("The shop sells to other countries");
@@ -104,10 +104,10 @@ void the_checkout_takes_a_gift_card_code() {
     Ui.Fill("Gift card code", code);
     Ui.Click("Use it");
     Assert.Visible($"Gift card ending {code.Substring(15, 4)}, €30");
-    Assert.Equal(30m, CheckoutQuote("collect", "").GiftCards);
+    Assert.Equal(30m, ShopCheckout.Quote("collect", "").GiftCards);
     Ui.Click("Remove");
     Assert.Hidden($"Gift card ending {code.Substring(15, 4)}");
-    Assert.Equal(0m, CheckoutQuote("collect", "").GiftCards);
+    Assert.Equal(0m, ShopCheckout.Quote("collect", "").GiftCards);
   }
 }
 

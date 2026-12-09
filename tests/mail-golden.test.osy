@@ -42,7 +42,7 @@ void the_default_collected_and_refunded_mails_are_what_they_were() {
 void the_default_on_its_way_mail_is_what_it_was() {
   runas (new Visitor { Id = "v-golden-sent" }) {
     Bag("v-golden-sent", "Loafer", "39", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     runas (Desk) {
       var order = Order.Single(o => o.Reference == reference);

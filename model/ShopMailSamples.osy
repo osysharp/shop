@@ -1,0 +1,31 @@
+// What the desk previews each mail region with: the newest order of each kind, through the store's own mails.
+// Top-level on purpose: a region's `sample:` names a function the generated region code reaches only by its bare name.
+namespace Osysharp.Shop;
+
+/// The newest order, as the confirmation's region is previewed with — through the store's own mails, in `language`.
+[Authorize(IsShopStaff)]
+public RenderedEmail? ShopConfirmationSample(string language) {
+  var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+  return order == null ? null : App.Setting<ShopSetup>().Mails.OrderConfirmation(order, language);
+}
+
+/// The newest order that is SENT (delivered), as the on-its-way region is previewed with.
+[Authorize(IsShopStaff)]
+public RenderedEmail? ShopShippedSample(string language) {
+  var order = Order.Where(o => o.Fulfilment == Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+  return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
+}
+
+/// The newest order that is COLLECTED (not delivered), as the collected region is previewed with.
+[Authorize(IsShopStaff)]
+public RenderedEmail? ShopCollectedSample(string language) {
+  var order = Order.Where(o => o.Fulfilment != Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+  return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
+}
+
+/// The newest order, as the refunded region is previewed with.
+[Authorize(IsShopStaff)]
+public RenderedEmail? ShopRefundedSample(string language) {
+  var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
+  return order == null ? null : App.Setting<ShopSetup>().Mails.Refunded(order, language);
+}

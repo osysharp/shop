@@ -3,7 +3,7 @@
 // list), paid by card on the terminal, by Swish's QR code or a card reader, with a gift card, store credit or a discount
 // code — and handed over there and then, with a printed or mailed receipt. Returns come back over the same counter.
 //
-// ⚑ A COUNTER SALE IS AN ORDER. It is placed through the checkout's own path (`PlaceBag`) and priced AGAIN by the
+// ⚑ A COUNTER SALE IS AN ORDER. It is placed through the checkout's own path (`Bag.Place`) and priced AGAIN by the
 //   order's workflow like any customer's; its stock is taken at the counter's location; paid, it is issued an invoice
 //   and credit notes like any other, so the VAT report, the SIE file and the CSV count it with the web's. What differs
 //   is that nothing is started on a payment page, and paid is handed over (`HandOverAtCounter`).
@@ -41,7 +41,7 @@ using Osysharp.Storage;
 [Authorize(IsShopCounter)]
 public List<StockLocation> MyCounters() {
   var me = Session.CurrentUser;
-  var all = ShopLocations().Where(l => l.Active).ToList();
+  var all = StockLocation.ShopLocations().Where(l => l.Active).ToList();
   if (RoleGrant.Any(g => g.Member == me && g.Role == ShopRole.Staff)) { return all; }
   var limit = ShopRoleLimit.Include(l => l.Location).FirstOrDefault(l => l.Member == me && l.Role == ShopRole.Counter);
   if (limit == null) { return all; }
@@ -50,7 +50,7 @@ public List<StockLocation> MyCounters() {
 
 /// Whether the caller may sell at `at` (null: a shop without locations) — what `SellsAt` says in a rule.
 bool CanSellAt(StockLocation? at) {
-  if (at == null) { return !ShopLocations().Any(); }
+  if (at == null) { return !StockLocation.ShopLocations().Any(); }
   return MyCounters().Any(l => l.Id == at!.Id);
 }
 
@@ -88,8 +88,8 @@ public DeliveryChoice CounterWay(StockLocation? at) {
 /// A fresh sale at the counter of `at` — null only in a shop without locations. Answers its bag.
 [Authorize(IsShopCounter)]
 public Bag StartCounterSale(StockLocation? at) {
-  if (at == null && ShopLocations().Any()) { throw new Exception("Choose which counter you are selling at."); }
-  if (!CanSellAt(at)) { throw new Exception($"You do not sell at {LocationName(at)}."); }
+  if (at == null && StockLocation.ShopLocations().Any()) { throw new Exception("Choose which counter you are selling at."); }
+  if (!CanSellAt(at)) { throw new Exception($"You do not sell at {StockLocation.NameOf(at)}."); }
   var bag = new Bag { AtCounter = true, SoldAt = at };
   UnitOfWork.Commit();
   return bag;
@@ -120,9 +120,9 @@ public List<CounterPick> CounterFind(Bag bag, string search) {
   if (s == "") { return []; }
   var found = Variant.Include(v => v.Product).Where(v => v.Product.Status == ProductStatus.Listed).ToList()
     .Where(v => v.Product.Name.ToLower().Contains(s) || (v.Sku ?? "").ToLower() == s || (v.Barcode ?? "") == s).Take(12).ToList();
-  var here = StockOf(found.Where(v => !v.Unlimited).ToList()).FirstOrDefault(x => SameLocation(x.Location, bag.SoldAt));
+  var here = StockLocation.StockPerLocation(found.Where(v => !v.Unlimited).ToList()).FirstOrDefault(x => StockLocation.Same(x.Location, bag.SoldAt));
   return found.Select(v => new CounterPick {
-    Variant = v, Name = VariantName(v), Price = PriceOf(v), Unlimited = v.Unlimited, Sku = v.Sku ?? "", Barcode = v.Barcode ?? "",
+    Variant = v, Name = BagLine.VariantName(v), Price = v.PriceOf(), Unlimited = v.Unlimited, Sku = v.Sku ?? "", Barcode = v.Barcode ?? "",
     HereStock = v.Unlimited || here == null || !here.Stock.ContainsKey(v.Id) ? 0 : here.Stock[v.Id],
   }).ToList();
 }
@@ -134,14 +134,14 @@ public void AddToCounterSale(Bag bag, Variant variant, int quantity) {
   CheckCounterBag(bag);
   if (quantity < 1) { throw new Exception("Add one or more."); }
   if (variant.Product.Status != ProductStatus.Listed) { throw new Exception($"{variant.Product.Name} is not for sale."); }
-  if (variant.IsDownload) { throw new Exception($"{VariantName(variant)} is a download — it is bought on the web shop."); }
+  if (variant.IsDownload) { throw new Exception($"{BagLine.VariantName(variant)} is a download — it is bought on the web shop."); }
   var line = bag.Lines.FirstOrDefault(l => l.Variant == variant);
   var want = (line == null ? 0 : line.Quantity) + quantity;
-  var have = variant.Unlimited ? want : StockAt(bag.SoldAt, variant);
+  var have = variant.Unlimited ? want : StockLocation.StockHeldAt(bag.SoldAt, variant);
   if (!variant.Unlimited && want > have) {
-    throw new Exception(have <= 0 ? $"{VariantName(variant)} is not on the shelf here." : $"There are only {have} of {VariantName(variant)} here.");
+    throw new Exception(have <= 0 ? $"{BagLine.VariantName(variant)} is not on the shelf here." : $"There are only {have} of {BagLine.VariantName(variant)} here.");
   }
-  if (line == null) { new BagLine { Bag = bag, Variant = variant, Quantity = quantity, PriceWhenAdded = PriceOf(variant) }; }
+  if (line == null) { new BagLine { Bag = bag, Variant = variant, Quantity = quantity, PriceWhenAdded = variant.PriceOf() }; }
   else { line.Quantity = want; }
   UnitOfWork.Commit();
 }
@@ -158,7 +158,7 @@ public string ScanIntoCounterSale(Bag bag, string code) {
   if (matches.Count == 0) { throw new Exception($"Nothing on sale has the code {c}."); }
   if (matches.Count > 1) { throw new Exception($"{matches.Count} sizes have the code {c} — find it by name instead."); }
   AddToCounterSale(bag, matches[0], 1);
-  return VariantName(matches[0]);
+  return BagLine.VariantName(matches[0]);
 }
 
 /// Sets how many of a line the sale holds — 0 takes it out.
@@ -167,8 +167,8 @@ public void SetCounterQuantity(BagLine line, int quantity) {
   CheckCounterBag(line.Bag);
   if (quantity <= 0) { line.Delete(); UnitOfWork.Commit(); return; }
   var v = line.Variant;
-  if (!v.Unlimited && quantity > StockAt(line.Bag.SoldAt, v)) {
-    throw new Exception($"There are only {StockAt(line.Bag.SoldAt, v)} of {VariantName(v)} here.");
+  if (!v.Unlimited && quantity > StockLocation.StockHeldAt(line.Bag.SoldAt, v)) {
+    throw new Exception($"There are only {StockLocation.StockHeldAt(line.Bag.SoldAt, v)} of {BagLine.VariantName(v)} here.");
   }
   line.Quantity = quantity;
   UnitOfWork.Commit();
@@ -180,17 +180,17 @@ public void SetCounterQuantity(BagLine line, int quantity) {
 public string CounterCode(Bag bag, string code) {
   CheckCounterBag(bag);
   if (code.Trim() == "") { throw new Exception("Type the code first."); }
-  if (NormalCardCode(code).Length == 16) {
+  if (GiftCard.NormalCode(code).Length == 16) {
     // Checked by the shop from the code's fingerprint, as at the checkout (SECURITY-INVARIANT(a-gift-card-is-found-only-by-its-code)).
-    var check = AskAboutCard(code, bag);
+    var check = GiftCardCheck.Ask(code, bag);
     var problem = check.Problem ?? "";
-    var said = $"Gift card ending {check.Last4 ?? ""}, {MoneyIn(check.Balance, check.Currency, TheShop())} to spend";
+    var said = $"Gift card ending {check.Last4 ?? ""}, {ShopSettings.MoneyIn(check.Balance, check.Currency, ShopSettings.TheShop())} to spend";
     check.Delete();
     UnitOfWork.Commit();
     if (problem != "") { throw new Exception(problem); }
     return said;
   }
-  foreach (var addOn in ShopAddOns()) {
+  foreach (var addOn in ShopExtensions.Installed()) {
     var took = addOn.CounterCode(bag, code);
     if (took != "") { return took; }
   }
@@ -236,25 +236,25 @@ public class CounterSaleView {
 [Authorize(IsShopCounter)]
 public CounterSaleView CounterSale(Bag bag, bool useCredit) {
   CheckCounterBag(bag);
-  var shop = TheShop();
-  var view = new CounterSaleView { Currency = BagCurrency(bag), AgeNeeded = AgeNeeded(bag) };
+  var shop = ShopSettings.TheShop();
+  var view = new CounterSaleView { Currency = ExchangeRate.BagCurrency(bag), AgeNeeded = bag.AgeNeeded() };
   foreach (var l in bag.Lines.ToList()) {
-    var unit = LinePrice(l);
-    view.Lines.Add(new CounterLine { Line = l, Name = VariantName(l.Variant), Quantity = l.Quantity, Unit = unit,
+    var unit = l.UnitPrice();
+    view.Lines.Add(new CounterLine { Line = l, Name = BagLine.VariantName(l.Variant), Quantity = l.Quantity, Unit = unit,
                                      Amount = unit * l.Quantity, MinimumAge = l.Variant.Product.MinimumAge });
   }
-  var totals = new CheckoutTotals { Currency = view.Currency, Goods = BagSubtotal(bag), Problem = WholesaleProblem(bag) };
-  var trade = WholesaleOfBag(bag);
+  var totals = new CheckoutTotals { Currency = view.Currency, Goods = bag.Subtotal(), Problem = PriceListPrice.WholesaleProblem(bag) };
+  var trade = WholesaleAccount.OfBag(bag);
   totals.PriceList = trade == null ? "" : trade.PriceList.Name;
-  totals.Adjustments = AdjustmentsFor(BasketOf(bag, ""));
+  totals.Adjustments = StockLocation.AdjustmentsFor(StockLocation.BasketOf(bag, ""));
   totals.Discount = totals.Adjustments.Sum(a => a.Amount);
   totals.DeliveryLabel = "Sold at the counter";
   totals.Total = totals.Goods - totals.Discount;
-  totals.GiftCardsSold = bag.Lines.ToList().Where(l => l.Variant.Product.IsGiftCard).Sum(l => LinePrice(l) * l.Quantity);
+  totals.GiftCardsSold = bag.Lines.ToList().Where(l => l.Variant.Product.IsGiftCard).Sum(l => l.UnitPrice() * l.Quantity);
   var payable = totals.Total - totals.GiftCardsSold;
-  totals.GiftCardUses = GiftCardUses(bag, payable);
+  totals.GiftCardUses = BagGiftCard.Uses(bag, payable);
   totals.GiftCards = totals.GiftCardUses.Sum(u => u.Amount);
-  totals.SinglePurposePaid = SinglePurposePaid(totals.GiftCardUses);
+  totals.SinglePurposePaid = GiftCard.SinglePurposePaid(totals.GiftCardUses);
   var customer = ConfirmedCounterCustomer(bag);
   if (customer != null) {
     view.Customer = customer.Name ?? customer.Email;
@@ -263,7 +263,7 @@ public CounterSaleView CounterSale(Bag bag, bool useCredit) {
   }
   totals.Credit = view.CreditUsed;
   totals.ToPay = Math.Max(totals.Total - totals.GiftCards - totals.Credit, 0m);
-  totals.Vat = VatDue(bag, 0m, totals.Discount, shop, "", totals.SinglePurposePaid).Sum(r => r.Vat);
+  totals.Vat = bag.VatDue(0m, totals.Discount, shop, "", totals.SinglePurposePaid).Sum(r => r.Vat);
   totals.Net = totals.Total - totals.Vat;
   var now = DateTime.UtcNow;
   view.GiftCards = BagGiftCard.Where(b => b.Bag == bag && b.ExpiresAt > now).OrderBy(b => b.ExpiresAt).ToList();
@@ -371,8 +371,8 @@ void SendCounterCode(CounterCustomer c) {
   var code = CounterCodeText();
   c.CodeHash = Security.Fingerprint($"counter|{c.Id}|{code}");
   c.CodeSentAt = DateTime.UtcNow;
-  var shop = TheShop();
-  Mail(account.Email, App.Setting<ShopSetup>().Mails.Notice($"Your code at {shop.Name}: {code}", $"Your code is {code}",
+  var shop = ShopSettings.TheShop();
+  ShopMail.Send(account.Email, App.Setting<ShopSetup>().Mails.Notice($"Your code at {shop.Name}: {code}", $"Your code is {code}",
     $"Read this code to the person at the counter of {shop.Name} to bring your account into the sale — your store credit and your prices. "
     + "It works for fifteen minutes. If you are not at our counter now, ignore this mail: nothing happens without the code."));
 }
@@ -405,10 +405,10 @@ void ConfirmCounterCustomer(CounterCustomer c) {
   var account = ShopAccount.First(a => a.Email == email);
   c.Account = account;
   c.ConfirmedAt = DateTime.UtcNow;
-  c.Name = ShopNameOf(account);
+  c.Name = ShopAccount.NameOf(account);
   c.Problem = null;
-  c.CreditBalance = CreditBalanceOf(account);
-  var trade = WholesaleOf(account);
+  c.CreditBalance = StoreCredit.BalanceOf(account);
+  var trade = WholesaleAccount.ForAccount(account);
   c.PriceList = trade == null ? null : trade.PriceList;
 }
 
@@ -513,7 +513,7 @@ public List<CounterPayChoice> CounterPayChoices(string currency) {
 [Authorize(IsShopCounter)]
 public List<CounterPayChoice> CounterPaymentsFor(Bag bag) {
   CheckCounterBag(bag);
-  return CounterPayChoices(BagCurrency(bag));
+  return CounterPayChoices(ExchangeRate.BagCurrency(bag));
 }
 
 /// Places the sale on `bag` as an order — through the checkout's own path, so it is priced, taxed and its stock taken
@@ -524,12 +524,12 @@ public List<CounterPayChoice> CounterPaymentsFor(Bag bag) {
 public Order PlaceCounterSale(Bag bag, string payKey, bool useCredit, string receiptEmail, DateOnly? bornOn) {
   CheckCounterBag(bag);
   if (SitePreviewing()) { throw new Exception("You are previewing the site — sales are off until you go back to the live site."); }
-  if (!CanSellAt(bag.SoldAt)) { throw new Exception($"You do not sell at {LocationName(bag.SoldAt)}."); }
+  if (!CanSellAt(bag.SoldAt)) { throw new Exception($"You do not sell at {StockLocation.NameOf(bag.SoldAt)}."); }
   if (bag.Lines.Count() == 0) { throw new Exception("Scan or find what they are buying first."); }
   var email = receiptEmail.Trim();
   if (email != "" && !email.Contains("@")) { throw new Exception("That is not an email address — leave it empty to print the receipt."); }
-  if (AgeNeeded(bag) > 0) {
-    if (bornOn == null) { throw new Exception($"Something in the sale is sold only to people {AgeNeeded(bag)} or older — check their ID and give the date of birth on it."); }
+  if (bag.AgeNeeded() > 0) {
+    if (bornOn == null) { throw new Exception($"Something in the sale is sold only to people {bag.AgeNeeded()} or older — check their ID and give the date of birth on it."); }
     bag.BuyerBornOn = bornOn;
   }
   var sale = CounterSale(bag, useCredit);
@@ -542,7 +542,7 @@ public Order PlaceCounterSale(Bag bag, string payKey, bool useCredit, string rec
     Name = customer == null ? "Customer at the counter" : customer.Name ?? customer.Email,
     Email = email != "" ? email : customer == null ? "" : customer.Email,
     Way = CounterWay(bag.SoldAt),
-    Pay = covered ? new PaymentChoice { Key = sale.Totals.GiftCards > 0 ? GiftCardKey() : StoreCreditKey(), Label = "" }
+    Pay = covered ? new PaymentChoice { Key = sale.Totals.GiftCards > 0 ? GiftCard.PaymentKey() : StoreCredit.PaymentKey(), Label = "" }
                   : new PaymentChoice { Key = choice!.PaysAs, Label = choice!.Label },
     Fulfilment = Fulfilment.Collect,
     VatCountry = "",
@@ -551,7 +551,7 @@ public Order PlaceCounterSale(Bag bag, string payKey, bool useCredit, string rec
     SoldAt = bag.SoldAt,
     CounterCredit = sale.CreditUsed,
   };
-  var receipt = PlaceBag(bag, placement, null);
+  var receipt = bag.Place(placement, null);
   return Order.Single(o => o.Reference == receipt.Reference);
 }
 
@@ -620,12 +620,12 @@ public CounterPayView CounterPayState(Order order) {
   CheckCounterOrder(order);
   if (order.PaidAt != null || order.Status == OrderStatus.Delivered) { return new CounterPayView { State = "paid", Message = "Paid." }; }
   if (order.Status != OrderStatus.Reserved) { return new CounterPayView { State = "failed", Message = $"The sale is {order.Status.Label.ToLower()}." }; }
-  var view = new CounterPayView { ToPay = AmountDue(order) };
+  var view = new CounterPayView { ToPay = ReturnRequest.AmountDue(order) };
   var last = CounterPayment.Where(p => p.Order == order).OrderByDescending(p => p.StartedAt).FirstOrDefault();
   if (last == null) { view.Message = "Not started."; return view; }
   var provider = App.Setting<ShopSetup>().CounterPayments.FirstOrDefault(p => p.Key == last.Key);
   if (provider == null) { return new CounterPayView { State = "failed", Message = "The shop no longer takes that payment at the counter." }; }
-  var check = provider.CheckAtCounter(order.Reference, Minor(AmountDue(order)), last.ProviderRef);
+  var check = provider.CheckAtCounter(order.Reference, ShopPayments.MinorUnits(ReturnRequest.AmountDue(order)), last.ProviderRef);
   if (check.State == PaymentState.Paid || check.State == PaymentState.Authorized) {
     OrderLifecycle.CorrelatePaymentReceived(order.Reference, provider.Label, check.ProviderRef == "" ? last.ProviderRef : check.ProviderRef, "", "");
     return new CounterPayView { State = "paid", Message = "Paid." };
@@ -668,7 +668,7 @@ public void CancelCounterSale(Order order) {
 void HandOverAtCounter(Order order) {
   order.FulfilledAt = DateTime.UtcNow;
   order.DeliveredAt = order.FulfilledAt;
-  File.WriteAllBytes(CounterReceiptPath(order), ReceiptPdf(order));
+  File.WriteAllBytes(CounterReceiptPath(order), order.ReceiptPdf());
   MailCounterReceipt(order, "");
   Raise(new OrderSent { Order = order });
   Raise(new OrderDelivered { Order = order });
@@ -683,8 +683,8 @@ void MailCounterReceipt(Order order, string email) {
   var to = email.Trim() == "" ? contact.Email : email.Trim();
   if (!to.Contains("@")) { return; }
   contact.Email = to;
-  File.WriteAllBytes(CounterReceiptPath(order), ReceiptPdf(order));
-  MailCustomer(order, App.Setting<ShopSetup>().Mails.Shipped(order),
+  File.WriteAllBytes(CounterReceiptPath(order), order.ReceiptPdf());
+  order.MailCustomer(App.Setting<ShopSetup>().Mails.Shipped(order),
     [new MailFile { Path = CounterReceiptPath(order), FileName = $"receipt-{order.Reference}.pdf", ContentType = "application/pdf" }]);
 }
 
@@ -719,11 +719,11 @@ public class CounterSaleRow {
 /// Today's sales at the counter of `at` — newest first — for a receipt printed again, or a return.
 [Authorize(IsShopCounter)]
 public List<CounterSaleRow> CounterSalesToday(StockLocation? at) {
-  if (!CanSellAt(at)) { throw new Exception($"You do not sell at {LocationName(at)}."); }
+  if (!CanSellAt(at)) { throw new Exception($"You do not sell at {StockLocation.NameOf(at)}."); }
   var since = DateTime.UtcNow.AddHours(-18);
   return Order.Include(o => o.Lines).Where(o => o.AtCounter && o.PlacedAt >= since).OrderByDescending(o => o.PlacedAt).ToList()
-    .Where(o => SameLocation(o.SoldAt, at))
-    .Select(o => new CounterSaleRow { Order = o, Reference = o.Reference, PlacedAt = o.PlacedAt, Status = StatusText(o),
+    .Where(o => StockLocation.Same(o.SoldAt, at))
+    .Select(o => new CounterSaleRow { Order = o, Reference = o.Reference, PlacedAt = o.PlacedAt, Status = o.StatusText(),
                                        PaidWith = o.PaidWith ?? o.PaymentLabel ?? "", Items = o.Lines.Sum(l => l.Quantity), Total = o.Total }).ToList();
 }
 
@@ -751,7 +751,7 @@ public class CounterReturnPick {
 public List<CounterReturnPick> CounterReturnLines(Order order) {
   return order.Lines.ToList().Select(l => new CounterReturnPick {
     Line = l, Name = l.VariantLabel == null ? l.ProductName : $"{l.ProductName} ({l.VariantLabel})",
-    Bought = l.Quantity, CanReturn = l.Kind == LineKind.Goods ? Math.Max(RefundableOf(l), 0) : 0, Unit = l.Price,
+    Bought = l.Quantity, CanReturn = l.Kind == LineKind.Goods ? Math.Max(ReturnLine.RefundableOf(l), 0) : 0, Unit = l.Price,
   }).ToList();
 }
 
@@ -822,8 +822,8 @@ public workflow CounterReturning {
   terminal cancel Refused { }
 }
 
-/// Takes a counter return's goods back — as the shop: the checks a return has everywhere (`CheckReturnable`), a return
-/// on the order, received at the counter's location and refunded the way it was paid (`SettleReturn`).
+/// Takes a counter return's goods back — as the shop: the checks a return has everywhere (`ReturnLine.CheckReturnable`), a return
+/// on the order, received at the counter's location and refunded the way it was paid (`ReturnRequest.Settle`).
 void SettleCounterReturn(CounterReturn r) {
   r.Amount = 0m;
   r.ByHand = 0m;
@@ -834,14 +834,14 @@ void SettleCounterReturn(CounterReturn r) {
   try {
     if (lines.Count == 0) { throw new Exception("Choose what is coming back."); }
     if (lines.Any(l => l.Line.Order.Id != order.Id)) { throw new Exception("That line is from another sale."); }
-    foreach (var l in lines) { CheckReturnable(l.Line, l.Quantity, false); }
+    foreach (var l in lines) { ReturnLine.CheckReturnable(l.Line, l.Quantity, false); }
     if (r.AsCredit && order.Account == null) { throw new Exception("That sale has no account to keep store credit on — give the money back instead."); }
     var ret = new ReturnRequest { Order = order, RequestedAt = DateTime.UtcNow, AsCredit = r.AsCredit };
     foreach (var l in lines) {
       new ReturnLine { Return = ret, Line = l.Line, Quantity = l.Quantity, Reason = r.Reason };
     }
     UnitOfWork.Commit();
-    SettleReturn(ret, r.Restock, r.AsCredit, order.Location);
+    ret.Settle(r.Restock, r.AsCredit, order.Location);
     r.Return = ret;
     r.Amount = ret.Amount;
     var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
@@ -849,11 +849,11 @@ void SettleCounterReturn(CounterReturn r) {
     var toMoney = ret.Amount - ret.CreditAmount - ret.GiftCardAmount;
     r.ByHand = byProvider ? 0m : toMoney;
     List<string> said = [];
-    if (ret.CreditAmount > 0) { said.Add($"{OrderMoney(ret.CreditAmount, order)} to their store credit"); }
-    if (ret.GiftCardAmount > 0) { said.Add($"{OrderMoney(ret.GiftCardAmount, order)} back on the gift card"); }
+    if (ret.CreditAmount > 0) { said.Add($"{ShopSettings.OrderMoney(ret.CreditAmount, order)} to their store credit"); }
+    if (ret.GiftCardAmount > 0) { said.Add($"{ShopSettings.OrderMoney(ret.GiftCardAmount, order)} back on the gift card"); }
     if (toMoney > 0) {
-      said.Add(byProvider ? $"{OrderMoney(toMoney, order)} back to their {order.PaymentLabel ?? order.PaymentMethod}"
-                          : $"give {OrderMoney(toMoney, order)} back on the card terminal");
+      said.Add(byProvider ? $"{ShopSettings.OrderMoney(toMoney, order)} back to their {order.PaymentLabel ?? order.PaymentMethod}"
+                          : $"give {ShopSettings.OrderMoney(toMoney, order)} back on the card terminal");
     }
     var sentence = string.Join("; ", said);
     r.Settled = said.Count == 0 ? "Nothing to give back." : sentence.Substring(0, 1).ToUpper() + sentence.Substring(1) + ".";

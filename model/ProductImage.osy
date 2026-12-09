@@ -1,0 +1,42 @@
+// A product's photographs, and the cover a list or a look shows for it.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// One photograph of a product. `Colour`, when set, ties it to the variants of that colour, so choosing "Black" can
+/// show the black one.
+///
+/// ⚑ THE PHOTO IS A PATH in the app's public file store (`public/products/loafer-1.jpg`), shown with
+///   `Image(src: File.Url(image.Path))`. One representation for both ways a photo arrives: `osy import` carries the
+///   bytes of a data file's `"files": { "Path": "public/products" }` column, and a desk upload writes the file and
+///   stores its path. A public path is what an `<img>` can fetch — it sends no sign-in.
+public entity ProductImage {
+  [Required] Product Product;
+  [Required, MaxLength(300)] string Path;
+  /// What the photograph shows — read aloud to anyone who cannot see it.
+  [MaxLength(200), Translatable] string? Alt;
+  [MaxLength(40)] string? Colour;
+  int Rank = 0;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+  }
+
+  /// The cover photograph — the first by `Rank` — as a path in the file store, or "" when it has none.
+  public static string CoverPhoto(ProductImage[] images) {
+    return images.OrderBy(i => i.Rank).Select(i => i.Path).FirstOrDefault() ?? "";
+  }
+
+  /// The cover photograph of `product` among photographs read on their own — `ProductImage.Where(i => …)` for a bag or a
+  /// checkout, whose lines reach their product through two references — or "".
+  public static string CoverPhotoFor(List<ProductImage> photos, Guid product) {
+    return photos.Where(c => c.Product.Id == product).OrderBy(c => c.Rank).Select(c => c.Path).FirstOrDefault() ?? "";
+  }
+
+  /// The second photograph by rank — what a card shows under the pointer — or the cover when there is only one.
+  public static string LookSecondCover(ProductImage[] images) {
+    return images.OrderBy(i => i.Rank).Skip(1).Select(i => i.Path).FirstOrDefault() ?? CoverPhoto(images);
+  }
+}

@@ -59,7 +59,7 @@ Variant Pick(string product, string size) {
 /// Puts `quantity` of a variant in a visit's bag, failing the test if the shop refuses.
 void Bag(string visitId, string product, string size, int quantity) {
   runas (new Visitor { Id = visitId }) {
-    Assert.Equal("", AddToBag(Pick(product, size), quantity));
+    Assert.Equal("", MyBag.Put(Pick(product, size), quantity));
   }
 }
 
@@ -71,7 +71,7 @@ Receipt Checkout(string visitId) {
 /// Places a visit's bag as a collection paid the way `payment` names (a provider's key).
 Receipt CheckoutWith(string visitId, string payment) {
   runas (new Visitor { Id = visitId }) {
-    return PlaceOrder("Maja Berg", "maja@example.test", "", "collect", payment, "", "", "", "");
+    return Order.Place("Maja Berg", "maja@example.test", "", "collect", payment, "", "", "", "");
   }
 }
 

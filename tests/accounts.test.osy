@@ -44,9 +44,9 @@ void signup_for_a_taken_address_says_nothing_and_the_shops_mail_tells_its_owner(
 void a_customer_sees_and_edits_only_their_own_account() {
   runas (Maja) {
     Assert.Equal(1, ShopAccount.Count());
-    SaveMyDetails("Maja B", "070", "Storgatan 1", "11122", "Stockholm", "Sweden");
-    Assert.Equal("Stockholm", MyShopAccount()!.City);
-    Assert.Equal("Maja B", MyShopAccount()!.DisplayName);
+    ShopAccount.SaveMyDetails("Maja B", "070", "Storgatan 1", "11122", "Stockholm", "Sweden");
+    Assert.Equal("Stockholm", ShopAccount.Mine()!.City);
+    Assert.Equal("Maja B", ShopAccount.Mine()!.DisplayName);
     Assert.Null(ShopAccount.FirstOrDefault(a => a.Email == "olle@example.test"));   // not a row she can see at all
     Assert.False(User.Any(a => a.Email == "olle@example.test"));
     Assert.False(Principal.Any(a => a.Email == "olle@example.test"));
@@ -57,12 +57,12 @@ void a_customer_sees_and_edits_only_their_own_account() {
 [Test(Floor)]
 void a_customer_cannot_make_themselves_staff_or_set_their_own_hash() {
   runas (Maja) {
-    var me = MyShopAccount()!;
+    var me = ShopAccount.Mine()!;
     Assert.Denied(() => new RoleGrant { Member = me, Role = ShopRole.Staff });
     Assert.Denied(() => { me.PasswordHash = Security.HashPassword("mine-now"); UnitOfWork.Commit(); });
-    Assert.False(AmStaff());
+    Assert.False(ShopAccount.AmStaff());
   }
-  runas (Desk) { Assert.True(AmStaff()); }
+  runas (Desk) { Assert.True(ShopAccount.AmStaff()); }
 }
 
 [Test(Floor)]

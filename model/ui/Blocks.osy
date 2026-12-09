@@ -63,7 +63,7 @@ public component ShopProductRow(string title = "New in", Category? shelf = null,
   string path = "/p/{slug}";
   // The date the site is looked at — a staff preview as of a date shows that date's sale prices.
   DateTime at = DateTime.UtcNow;
-  on mount { path = ShopProductPath(); at = SiteDate(); }
+  on mount { path = ShopBlocks.ProductPath(); at = SiteDate(); }
   render {
     var shown = products;
     Stack(gap: 5, px: 5, py: 10, bg: Colors.Bg, color: Colors.OnBg, label: "Products: " + title) {
@@ -85,11 +85,11 @@ public component ShopProductRow(string title = "New in", Category? shelf = null,
                 }
                 Text(p.Name, fontWeight: FontWeight.Semibold);
                 if (shop != null) {
-                  var price = PriceAt(p, sales, at);
+                  var price = Sale.PriceAt(p, sales, at);
                   Row(gap: 2) {
-                    Text(Money(ShownPrice(price.Price, p.Vat, shop), shop), color: price.WasPrice == null ? Colors.TextMuted : Colors.Danger);
+                    Text(ShopSettings.Money(ShopSettings.ShownPrice(price.Price, p.Vat, shop), shop), color: price.WasPrice == null ? Colors.TextMuted : Colors.Danger);
                     if (price.WasPrice != null) {
-                      Text(Money(ShownPrice(price.WasPrice.Value, p.Vat, shop), shop), color: Colors.TextMuted, textDecoration: TextDecoration.LineThrough);
+                      Text(ShopSettings.Money(ShopSettings.ShownPrice(price.WasPrice.Value, p.Vat, shop), shop), color: Colors.TextMuted, textDecoration: TextDecoration.LineThrough);
                     }
                   }
                 }
@@ -163,7 +163,7 @@ public component ShopQuote(string quote, string who = "", Color ground = Colors.
 public component ShopNewsletter(string title = "The newsletter", string words = "What is new, once in a while. Every letter has a way out at the foot.", string button = "Sign up") : SignUp {
   string list = "";
   string consent = "";
-  on mount { list = NewsletterListKey(); consent = NewsletterWords(); }
+  on mount { list = ShopBlocks.NewsletterListKey(); consent = ShopCheckout.NewsletterWords(); }
   render {
     if (list != "" && consent != "") {
       Stack(gap: 4, px: 5, py: 12, bg: Colors.Bg, color: Colors.OnBg, maxW: "720px", label: "Newsletter sign-up") {
@@ -212,18 +212,7 @@ public component ShopPhotoGallery(string title = "", Picture first = "", Picture
 
 /// One photograph of a gallery, cropped to the gallery's shape.
 [Composable]
-component ShopGalleryPhoto(Picture photo, string title) {
+internal component ShopGalleryPhoto(Picture photo, string title) {
   render { Image(picture: photo, alt: title, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover, rounded: Radius.Sm); }
 }
 
-/// Where the store's product pages live — `ShopSetup.ProductPath` (`/p/{slug}`), for a block that links to them.
-[AllowAnonymous]
-public string ShopProductPath() {
-  return App.Setting<ShopSetup>().ProductPath;
-}
-
-/// The shop's newsletter list's key, or "" when it has none.
-[AllowAnonymous]
-public string NewsletterListKey() {
-  return App.Setting<ShopSetup>().NewsletterList;
-}

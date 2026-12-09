@@ -34,7 +34,7 @@ void a_customer_asks_for_store_credit_and_reads_it_on_their_account() {
   Assert.Visible("You asked for store credit instead of the money back.");
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
   }
   Ui.Visit("/account");
@@ -49,11 +49,11 @@ void the_desk_accepts_a_return_with_a_label_and_gives_a_customer_credit() {
     var reference = "";
     runas (Maja) {
       Bag("v-ui-lbl", "Loafer", "39", 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
     runas (Desk) { PayAndSend(reference); }
-    runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
+    runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
     SignInAsStaff();
     Ui.Click("Returns");
     Assert.Visible("Not accepted yet. Accepting books the return label.");
@@ -88,16 +88,16 @@ void the_checkouts_boxes_stay_ticked() {
     Ui.Visit("/checkout-parts");
     Ui.Check("I have read and accept the terms of purchase");
     Assert.Checked("I have read and accept the terms of purchase");
-    Assert.NotNull(BagFor(false)!.TermsAcceptedAt);
+    Assert.NotNull(MyBag.Current(false)!.TermsAcceptedAt);
 
     runas (Desk) {
-      GrantCredit(ShopAccount.Single(a => a.Email == "maja@example.test"), 50m, "For the test.");
+      ShopAccount.Single(a => a.Email == "maja@example.test").GrantCredit(50m, "For the test.");
       Workflow.Settle(StoreCreditGrant.Single());
     }
     SignInThroughTheUi("maja@example.test", "maja-pass-1");
     Ui.Visit("/checkout-parts");
     Ui.Check("Pay with my store credit — €50");
     Assert.Checked("Pay with my store credit — €50");
-    runas (Maja) { Assert.True(UsingStoreCredit()); }
+    runas (Maja) { Assert.True(StoreCredit.InUse()); }
   }
 }

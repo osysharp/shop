@@ -224,7 +224,7 @@ public component ShopCounter() {
                 Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderBW: 1, border: Colors.Border, label: p.Name) {
                   Stack(gap: 0, minW: "0") {
                     Text(p.Name, fontWeight: FontWeight.Semibold);
-                    Text(p.Unlimited ? Money(p.Price, shop) : $"{Money(p.Price, shop)} · {p.HereStock} on the shelf",
+                    Text(p.Unlimited ? ShopSettings.Money(p.Price, shop) : $"{ShopSettings.Money(p.Price, shop)} · {p.HereStock} on the shelf",
                          color: Colors.TextMuted, fontSize: FontSize.Label);
                   }
                   Button("Add", onPress: () => Add(p), disabled: !p.Unlimited && p.HereStock == 0);
@@ -241,14 +241,14 @@ public component ShopCounter() {
                     Box(grow: 1, minW: "11rem") {
                       Stack(gap: 0) {
                         Text(l.Name, fontWeight: FontWeight.Semibold);
-                        Text(l.Quantity == 1 ? Money(l.Unit, shop) : $"{l.Quantity} × {Money(l.Unit, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
+                        Text(l.Quantity == 1 ? ShopSettings.Money(l.Unit, shop) : $"{l.Quantity} × {ShopSettings.Money(l.Unit, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label);
                       }
                     }
                     Row(gap: 2, align: Align.Center) {
                       IconButton("One fewer", onPress: () => Fewer(l), size: Size.Lg) { Text("−"); }
                       Text($"{l.Quantity}", fontWeight: FontWeight.Semibold, minW: "2ch", textAlign: TextAlign.Center);
                       IconButton("One more", onPress: () => More(l), size: Size.Lg) { Text("+"); }
-                      Text(Money(l.Amount, shop), fontWeight: FontWeight.Semibold, minW: "7ch", textAlign: TextAlign.End);
+                      Text(ShopSettings.Money(l.Amount, shop), fontWeight: FontWeight.Semibold, minW: "7ch", textAlign: TextAlign.End);
                     }
                   }
                 }
@@ -262,12 +262,12 @@ public component ShopCounter() {
                   Row(justify: Justify.Between, align: Align.Center, gap: 2) {
                     Stack(gap: 0) {
                       Text(ask!.Name, fontWeight: FontWeight.Semibold);
-                      Text(ask!.PriceList != "" ? $"Buys on {ask!.PriceList}" : $"Store credit {Money(ask!.CreditBalance, shop)}",
+                      Text(ask!.PriceList != "" ? $"Buys on {ask!.PriceList}" : $"Store credit {ShopSettings.Money(ask!.CreditBalance, shop)}",
                            color: Colors.TextMuted, fontSize: FontSize.Label);
                     }
                     Button("Remove", onPress: NoCustomer, tone: Tone.Ghost);
                   }
-                  if (ask!.CreditBalance > 0) { Checkbox($"Pay with their store credit ({Money(ask!.CreditBalance, shop)})", value: useCredit, onToggle: Credit); }
+                  if (ask!.CreditBalance > 0) { Checkbox($"Pay with their store credit ({ShopSettings.Money(ask!.CreditBalance, shop)})", value: useCredit, onToggle: Credit); }
                 } else if (ask != null && ask!.State == "code-sent") {
                   Text($"We mailed a code to {customerEmail}. Ask them to read it out.", color: Colors.TextMuted);
                   Row(gap: 2, align: Align.End) {
@@ -290,26 +290,26 @@ public component ShopCounter() {
                 }
                 foreach (var g in sale!.GiftCards) {
                   Row(justify: Justify.Between, align: Align.Center, gap: 2) {
-                    Text($"Gift card …{g.Last4}, {Money(g.Available, shop)}", fontSize: FontSize.Label);
+                    Text($"Gift card …{g.Last4}, {ShopSettings.Money(g.Available, shop)}", fontSize: FontSize.Label);
                     Button("Remove", onPress: () => DropCard(g), size: Size.Sm, tone: Tone.Ghost);
                   }
                 }
               }
               Stack(gap: 1, pt: 4, borderTW: 2, border: Colors.OnBg, label: "Total") {
                 foreach (var a in sale!.Totals.Adjustments.Where(x => x.Amount > 0)) {
-                  Row(justify: Justify.Between, gap: 2) { Text(a.Label, color: Colors.TextMuted); Text($"−{Money(a.Amount, shop)}", color: Colors.TextMuted); }
+                  Row(justify: Justify.Between, gap: 2) { Text(a.Label, color: Colors.TextMuted); Text($"−{ShopSettings.Money(a.Amount, shop)}", color: Colors.TextMuted); }
                 }
                 if (sale!.Totals.GiftCards > 0) {
-                  Row(justify: Justify.Between, gap: 2) { Text("Gift cards", color: Colors.TextMuted); Text($"−{Money(sale!.Totals.GiftCards, shop)}", color: Colors.TextMuted); }
+                  Row(justify: Justify.Between, gap: 2) { Text("Gift cards", color: Colors.TextMuted); Text($"−{ShopSettings.Money(sale!.Totals.GiftCards, shop)}", color: Colors.TextMuted); }
                 }
                 if (sale!.Totals.Credit > 0) {
-                  Row(justify: Justify.Between, gap: 2) { Text("Store credit", color: Colors.TextMuted); Text($"−{Money(sale!.Totals.Credit, shop)}", color: Colors.TextMuted); }
+                  Row(justify: Justify.Between, gap: 2) { Text("Store credit", color: Colors.TextMuted); Text($"−{ShopSettings.Money(sale!.Totals.Credit, shop)}", color: Colors.TextMuted); }
                 }
                 Row(justify: Justify.Between, align: Align.Baseline, gap: 2) {
                   Text("To pay", fontWeight: FontWeight.Semibold);
-                  Text(Money(sale!.Totals.ToPay, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, label: "To pay");
+                  Text(ShopSettings.Money(sale!.Totals.ToPay, shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, label: "To pay");
                 }
-                if (sale!.Totals.Vat > 0) { Text($"Of which VAT {Money(sale!.Totals.Vat, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+                if (sale!.Totals.Vat > 0) { Text($"Of which VAT {ShopSettings.Money(sale!.Totals.Vat, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label); }
               }
               if (sale!.Totals.Problem != "") { Alert(sale!.Totals.Problem, tone: Tone.Warning); }
               if (sale!.AgeNeeded > 0) {
@@ -327,7 +327,7 @@ public component ShopCounter() {
                 }
               }
               Field("Email the receipt to", value: receiptEmail, type: "email", placeholder: "Optional — it prints either way");
-              Button(sale!.Totals.ToPay > 0 ? $"Take {Money(sale!.Totals.ToPay, shop)}" : "Complete the sale", onPress: Place,
+              Button(sale!.Totals.ToPay > 0 ? $"Take {ShopSettings.Money(sale!.Totals.ToPay, shop)}" : "Complete the sale", onPress: Place,
                      tone: Tone.Primary, size: Size.Lg, disabled: sale!.Lines.Count == 0 || (sale!.Totals.ToPay > 0 && payKey == ""));
             }
           }
@@ -336,7 +336,7 @@ public component ShopCounter() {
         if (tab == "sale" && placed != null && paying != null && paying!.State != "paid") {
           Stack(gap: 5, maxW: "640px", label: "Taking the money") {
             Text($"Sale {placed!.Reference}", color: Colors.TextMuted, fontSize: FontSize.Label);
-            Text(Money(AmountDue(placed!), shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, label: "To pay");
+            Text(ShopSettings.Money(ReturnRequest.AmountDue(placed!), shop), fontSize: FontSize.Title, fontWeight: FontWeight.Bold, label: "To pay");
             if (payKey == CounterCardKey()) {
               Text("Charge it on the card terminal. When the terminal says approved, press Paid.", fontSize: FontSize.Subhead);
               Field("Slip number", value: slip, placeholder: "Optional — from the terminal's slip");
@@ -365,7 +365,7 @@ public component ShopCounter() {
         if (tab == "sale" && placed != null && paying != null && paying!.State == "paid") {
           Stack(gap: 5, maxW: "640px", label: "Paid") {
             Text("Paid. Hand it over.", fontSize: FontSize.Title, fontWeight: FontWeight.Bold);
-            Text($"Sale {placed!.Reference} · {Money(placed!.Total, shop)}", color: Colors.TextMuted);
+            Text($"Sale {placed!.Reference} · {ShopSettings.Money(placed!.Total, shop)}", color: Colors.TextMuted);
             Row(gap: 3, wrap: Wrapping.Wrap) {
               if (receiptLink != "") { Link(href: receiptLink, label: "Print the receipt") { Text("Print the receipt", fontWeight: FontWeight.Semibold, color: Colors.Primary); } }
             }
@@ -388,7 +388,7 @@ public component ShopCounter() {
               Button("Find", onPress: FindSale, size: Size.Lg);
             }
             if (back != null) {
-              Text($"{back!.Reference} · {StatusText(back!)} · {Money(back!.Total, shop)}", fontWeight: FontWeight.Semibold);
+              Text($"{back!.Reference} · {back!.StatusText()} · {ShopSettings.Money(back!.Total, shop)}", fontWeight: FontWeight.Semibold);
               foreach (var l in backLines) {
                 Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderBW: 1, border: Colors.Border, label: l.Name) {
                   Stack(gap: 0, minW: "0") {
@@ -407,7 +407,7 @@ public component ShopCounter() {
                   Button("Take it back", onPress: TakeBack, tone: Tone.Primary, size: Size.Lg);
                 }
               }
-              if (backDone != null) { Alert($"Taken back: {Money(backDone!.Amount, shop)}. {backDone!.Settled ?? ""}", tone: Tone.Success); }
+              if (backDone != null) { Alert($"Taken back: {ShopSettings.Money(backDone!.Amount, shop)}. {backDone!.Settled ?? ""}", tone: Tone.Success); }
             }
           }
         }
@@ -421,7 +421,7 @@ public component ShopCounter() {
                   Text(s.Reference, fontWeight: FontWeight.Semibold);
                   Text(s.PaidWith == "" ? s.Status : $"{s.Status} · {s.PaidWith}", color: Colors.TextMuted, fontSize: FontSize.Label);
                 }
-                Text(Money(s.Total, shop));
+                Text(ShopSettings.Money(s.Total, shop));
               }
             }
           }

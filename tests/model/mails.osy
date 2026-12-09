@@ -6,11 +6,11 @@ using Osysharp.Shop;
 /// The kit's back-in-stock mail, in this store's own words.
 [Email]
 public component KitTestBackInStock(Variant variant) {
-  subject => $"Back at Kit Test Shop: {VariantName(variant)}";
+  subject => $"Back at Kit Test Shop: {BagLine.VariantName(variant)}";
   render {
-    ShopMailLayout($"{VariantName(variant)} is back") {
+    ShopMailLayout($"{BagLine.VariantName(variant)} is back") {
       EmailHeading("Good news — it is back");
-      EmailText($"{VariantName(variant)} is on the shelf again.");
+      EmailText($"{BagLine.VariantName(variant)} is on the shelf again.");
     }
   }
 }

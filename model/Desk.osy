@@ -29,7 +29,7 @@ public void MarkPaid(Order order, string how) {
 /// to be tried again.
 [Authorize(IsShopPacker)]
 public string MarkSent(Order order, string tracking) {
-  if (!IsBeingPrepared(order)) { throw new Exception($"{order.Reference} is {order.Status.Label} — only a paid order is sent."); }
+  if (!order.IsBeingPrepared()) { throw new Exception($"{order.Reference} is {order.Status.Label} — only a paid order is sent."); }
   if (order.PaymentRef != null && order.CapturedAt == null) {
     var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
     if (provider != null && provider.CapturesLater) {
@@ -51,12 +51,12 @@ public string MarkSent(Order order, string tracking) {
       WeightGrams = order.Lines.Where(l => l.Kind == LineKind.Goods).Sum(l => l.Variant.WeightGrams * l.Quantity),
       Items = order.Lines.Where(l => l.Kind == LineKind.Goods).Sum(l => l.Quantity),
       To = new DeliveryAddress { Name = contact.Name, Street = contact.Street ?? "", PostCode = contact.PostCode ?? "",
-                                 City = contact.City ?? "", Country = CountryCode(contact.Country ?? ""),
+                                 City = contact.City ?? "", Country = StockLocation.CountryCode(contact.Country ?? ""),
                                  Email = contact.Email, Phone = contact.Phone },
       // From where it was picked (Locations.osy) — a second location's address; the carrier's own sender otherwise.
-      SendFrom = SenderAt(order.Location),
-      Customs = CustomsFor(order, CountryCode(contact.Country ?? "")),
-      ExporterId = TheShop().Eori ?? "",
+      SendFrom = StockLocation.SenderAt(order.Location),
+      Customs = ShopVat.CustomsFor(order, StockLocation.CountryCode(contact.Country ?? "")),
+      ExporterId = ShopSettings.TheShop().Eori ?? "",
       Postage = order.Delivery,
       MinimumAge = order.AgeChecked,
       PickupPoint = contact.PickupPointId == null ? null : new PickupPoint {
@@ -189,7 +189,7 @@ public void CancelOrder(Order order, string reason) {
 /// order whose refund was requested but did not reach the provider: the retry makes ONE refund, not two.
 [Authorize(IsShopStaff)]
 public void RefundOrder(Order order, string reason, bool restock) {
-  if (!IsBeingPrepared(order) && !IsSent(order) && order.Status != OrderStatus.RefundRequested) {
+  if (!order.IsBeingPrepared() && !order.IsSent() && order.Status != OrderStatus.RefundRequested) {
     throw new Exception($"{order.Reference} is {order.Status.Label} — only a paid order can be refunded.");
   }
   // "All of it" through the provider would give back again what already went to store credit or to an exchange.
@@ -197,7 +197,7 @@ public void RefundOrder(Order order, string reason, bool restock) {
     throw new Exception($"Part of {order.Reference} already came back as store credit or an exchange — refund the rest line by line.");
   }
   // A gift card it sold that has been spent from cannot be taken back — refund the rest line by line.
-  if (order.GiftCardsSold > 0 && !GiftCardsUnspent(order)) {
+  if (order.GiftCardsSold > 0 && !GiftCard.Unspent(order)) {
     throw new Exception($"A gift card from {order.Reference} has been used — refund the rest line by line.");
   }
   order.RestockOnRefund = restock;
@@ -216,7 +216,7 @@ public void RefundOrder(Order order, string reason, bool restock) {
   // Keyed on the order's id: a second click, or a retry after a timeout, refunds ONCE. A provider that only
   // authorised a payment never sent cancels it instead — the customer was never charged.
   var refund = provider.Refund(order.PaymentRef, 0, reason.Trim(), "order-" + order.Id.ToString());
-  OrderLifecycle.CorrelateRefundUpdate(order.PaymentRef, RefundStatus(refund.State), refund.RefundRef);
+  OrderLifecycle.CorrelateRefundUpdate(order.PaymentRef, ShopPayments.RefundStatus(refund.State), refund.RefundRef);
 }
 
 /// Makes a product a gift card, or no longer one — its sizes are then amounts, sold without VAT, never out of stock.
@@ -245,7 +245,7 @@ public enum StockReason {
   [Label("Returned")] Returned,
   [Label("Sent to another location")] TransferOut,
   [Label("Arrived from another location")] TransferIn,
-  // The moves an ORDER makes, recorded by `MoveStockAt` like every other — so the shelf can be explained by what sold.
+  // The moves an ORDER makes, recorded by `StockLocation.MoveStockAt` like every other — so the shelf can be explained by what sold.
   [Label("Held for an order")] Reserved,
   [Label("Sold")] Sold,
   [Label("Order called off")] OrderCancelled,
@@ -266,7 +266,7 @@ public enum StockOrigin {
 /// sentence the shop writes: the order a return came from, the transfer it moved with, where stock came
 /// from — said in the reader's language when it is read (`StockMoveNote`).
 ///
-/// ⚑ `MoveStockAt` WRITES ONE FOR EVERY MOVE — a delivery, a count, an order holding, selling or giving back its goods, a
+/// ⚑ `StockLocation.MoveStockAt` WRITES ONE FOR EVERY MOVE — a delivery, a count, an order holding, selling or giving back its goods, a
 ///   return, a transfer — in the same commit as the move. So `Variant.Stock` is the running total of `Change` (and
 ///   `Variant.Reserved` of `Held`), and who took how much, when and why is a row, never a guess.
 public entity StockMove {
@@ -280,7 +280,7 @@ public entity StockMove {
   [Required] StockReason Reason;
   /// What staff wrote about it, as they wrote it ("Delivery 7").
   [MaxLength(200)] string? Note;
-  /// The order it moved for (`Reserved`, `Sold`, `OrderCancelled`) or came back from (`Returned`), the transfer it moved
+  /// The order it moved for (`Reserved`, `Variant.Sold`, `OrderCancelled`) or came back from (`Returned`), the transfer it moved
   /// with (`TransferOut`/`TransferIn`), and where stock nobody counted in came from.
   Order? Order;
   StockTransfer? Transfer;
@@ -307,10 +307,10 @@ public string StockMoveNote(StockMove m) {
 
 /// Changes a variant's stock by `change` (negative takes away), and records why. Answers the new stock. Anybody
 /// waiting for it to come back is mailed when it does.
-/// With locations, the change is at the default one — `AdjustStockAt` names another.
+/// With locations, the change is at the default one — `StockLocation.AdjustStockAt` names another.
 [Authorize(IsShopStaff)]
 public int AdjustStock(Variant variant, int change, StockReason reason, string note) {
-  AdjustStockAt(DefaultLocation(), variant, change, reason, note);
+  StockLocation.AdjustStockAt(StockLocation.ShopDefault(), variant, change, reason, note);
   return variant.Stock;
 }
 
@@ -477,7 +477,7 @@ public List<Order> ParcelsFor(string carrier, StockLocation? location = null) {
   var since = DateTime.UtcNow.Date;
   return Order.Where(o => o.Fulfilment == Fulfilment.Deliver
                        && (o.Status == OrderStatus.Packed || (o.Status == OrderStatus.Fulfilled && o.FulfilledAt != null && o.FulfilledAt >= since)))
-              .ToList().Where(o => CarrierKeyOf(o) == carrier && (location == null || SameLocation(o.Location, location))).ToList();
+              .ToList().Where(o => CarrierKeyOf(o) == carrier && (location == null || StockLocation.Same(o.Location, location))).ToList();
 }
 
 /// Asks `carrier` to come for `parcels` parcels on `date`, from the shop's collection address — or, with locations, from
@@ -488,10 +488,10 @@ public ShopPickup BookPickup(string carrier, DateOnly date, int parcels, StockLo
   if (date < DateOnly.FromDateTime(DateTime.UtcNow)) { throw new Exception("Choose today or a later day."); }
   var provider = App.Setting<ShopSetup>().Delivery.FirstOrDefault(d => d.Key == carrier);
   if (provider == null) { throw new Exception($"The shop does not send with {carrier}."); }
-  var shop = TheShop();
+  var shop = ShopSettings.TheShop();
   var sent = ParcelsFor(carrier, location);
   var booked = provider.BookPickup(new PickupRequest {
-    SendFrom = SenderAt(location),
+    SendFrom = StockLocation.SenderAt(location),
     Reference = $"{shop.OrderPrefix}PICKUP-{date.ToString("yyyyMMdd")}", Date = date, Parcels = parcels,
     WeightGrams = sent.Sum(o => o.Lines.Sum(l => l.Variant.WeightGrams * l.Quantity)),
     TrackingNumbers = sent.Where(o => o.Tracking != null).Select(o => o.Tracking!).ToList(),

@@ -6,7 +6,7 @@ using Osysharp.Ui;
 
 /// One order, for whoever holds its link: where it stands, what it holds and costs, how to pay it when it is still
 /// waiting, the parcel once it is sent, its receipt as a PDF, and — while the return window is open — sending things
-/// back, for a guest as for an account (`ReturnWithLink`). A store puts it on its page at `ShopSetup.OrderPath` + `/{link}`:
+/// back, for a guest as for an account (`ReturnAsk.WithLink`). A store puts it on its page at `ShopSetup.OrderPath` + `/{link}`:
 /// `[Route("/order/{link}")] component P(OrderLink link) { … ShopOrderByLink(link) … }` — a link that does not check out
 /// never reaches it (the app's `InvalidLinkSurface` is shown instead).
 [Composable]
@@ -14,10 +14,10 @@ using Osysharp.Ui;
 public component ShopOrderByLink(OrderLink link) {
   live var shop = ShopSettings.FirstOrDefault();
   OrderPageView? view = null;
-  on mount { view = OrderByLink(link); }
+  on mount { view = LinkedOrder.PageView(link); }
   // The receipt — written when asked for, behind a link that expires.
   string receiptUrl = "";
-  action Receipt() { receiptUrl = ReceiptLinkWith(link); }
+  action Receipt() { receiptUrl = LinkedOrder.ReceiptLink(link); }
   // Sending something back: which line, how many, and why.
   ReturnableLine? returning = null;
   int quantity = 1;
@@ -27,11 +27,11 @@ public component ShopOrderByLink(OrderLink link) {
   action AskReturn(ReturnableLine line) { returning = line; quantity = 1; reason = ""; problem = ""; }
   action CloseReturn() { returning = null; }
   action ConfirmReturn() {
-    problem = ReturnWithLink(link, returning!.LineId, quantity, reason);
+    problem = ReturnAsk.WithLink(link, returning!.LineId, quantity, reason);
     if (problem != "") { return; }
     returning = null;
     said = "Your return is started. We mail you how to send it back — put a note with the order number in the parcel.";
-    view = OrderByLink(link);
+    view = LinkedOrder.PageView(link);
   }
   render {
     if (view != null) {
@@ -52,26 +52,26 @@ public component ShopOrderByLink(OrderLink link) {
           foreach (var l in view!.Lines) {
             Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
               Text($"{l.Quantity} × {l.Name}");
-              Text(MoneyIn(l.Amount, view!.Currency, shop));
+              Text(ShopSettings.MoneyIn(l.Amount, view!.Currency, shop));
             }
           }
           if (view!.Discount > 0) {
             Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
-              Text("Off"); Text($"−{MoneyIn(view!.Discount, view!.Currency, shop)}");
+              Text("Off"); Text($"−{ShopSettings.MoneyIn(view!.Discount, view!.Currency, shop)}");
             }
           }
           Row(justify: Justify.Between, gap: 3, py: 2, borderBW: 1, border: Colors.Border, role: UiRole.ListItem) {
-            Text(view!.DeliveryLabel); Text(view!.Delivery == 0 ? "—" : MoneyIn(view!.Delivery, view!.Currency, shop));
+            Text(view!.DeliveryLabel); Text(view!.Delivery == 0 ? "—" : ShopSettings.MoneyIn(view!.Delivery, view!.Currency, shop));
           }
           Row(justify: Justify.Between, gap: 3, py: 3, role: UiRole.ListItem) {
-            Strong("Total"); Strong(MoneyIn(view!.Total, view!.Currency, shop));
+            Strong("Total"); Strong(ShopSettings.MoneyIn(view!.Total, view!.Currency, shop));
           }
           if (view!.PaidAlready > 0 && view!.AwaitingPayment) {
             Row(justify: Justify.Between, gap: 3, py: 2, role: UiRole.ListItem) {
-              Text("Left to pay"); Text(MoneyIn(view!.ToPay, view!.Currency, shop));
+              Text("Left to pay"); Text(ShopSettings.MoneyIn(view!.ToPay, view!.Currency, shop));
             }
           }
-          if (view!.Vat > 0) { Text($"Of which VAT {MoneyIn(view!.Vat, view!.Currency, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label); }
+          if (view!.Vat > 0) { Text($"Of which VAT {ShopSettings.MoneyIn(view!.Vat, view!.Currency, shop)}", color: Colors.TextMuted, fontSize: FontSize.Label); }
         }
         if (view!.AwaitingPayment) {
           Alert(view!.PayInstructions == "" ? $"Waiting for your payment by {view!.PaymentLabel}. We mail you once it is through."

@@ -1,0 +1,261 @@
+// What a customer actually buys: a product in one size and/or one colour, with its own stock and price.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Seo;
+
+/// What a customer actually buys: a product in one size and/or one colour, with its own stock.
+///
+/// ⚑ STOCK IS ONLY EVER TAKEN BY AN ORDER'S WORKFLOW (see Orders.osy), which writes as the system. A visitor cannot
+///   write it. Every move is `Stock -= n` / `+= n` through `StockLocation.MoveStockAt` — one statement held to `[Min(0)]`, so two
+///   orders racing for the last one cannot both have it — and is recorded as a `StockMove`.
+public entity Variant {
+  [Required] Product Product;
+  [MaxLength(40)] string? Size;
+  [MaxLength(40)] string? Colour;
+  [MaxLength(60)] string? Sku;
+  /// The barcode on the goods — a GTIN: an EAN-13 (most of Europe), a UPC-A (12), an EAN-8 or a GTIN-14. What a
+  /// scanner reads at the counter and what Google Shopping matches a product on. Its last digit is a check digit, so
+  /// a mistyped number is refused rather than stored.
+  [MaxLength(14)] string? Barcode;
+  /// What one unit costs the shop to buy in, without VAT — the figures' margin is the price without VAT, less this.
+  /// The desk's alone: a customer never sees it.
+  decimal? CostPrice;
+  /// A service or a digital good — a plan, a licence: never out of stock, nothing held or counted.
+  bool Unlimited = false;
+  /// On the shelf, across every location — the running total of its `StockMove`s.
+  [Min(0, "There are not that many in stock.")] int Stock = 0;
+  /// Units held by orders that are not paid yet — taken from `Stock`, and back in it if the order lapses. Written by
+  /// the order's workflow alone, like `Stock`.
+  [Min(0)] int Reserved = 0;
+  /// Moved with every change at the DEFAULT location of a shop that has others too (Locations.osy): that location's
+  /// share is the total less theirs, a floor no `[Min]` can state, so two changes there at once must meet. Never read.
+  [ConcurrencyCheck] int DefaultTurn = 0;
+  /// Overrides the product's price for this variant — a larger size that costs more.
+  decimal? Price;
+  /// Its own prices in the currencies the shop SELLS in (Currencies.osy) — the price list. Without one in a currency,
+  /// its price is converted at the day's rate and rounded by that currency's rule.
+  [ForeignKey(Variant)] VariantPrice[] Prices;
+  int Rank = 0;
+  /// Packed weight in grams — what a carrier or a weight-priced delivery (`ZoneRateDelivery`) prices a parcel by.
+  int WeightGrams = 0;
+  /// For a gift card: the buyer writes the amount (between the shop's `GiftCardMin` and `GiftCardMax`) instead of
+  /// paying the variant's price.
+  bool AnyAmount = false;
+  /// A FILE the customer downloads once the order is paid — a PDF, an audio file, a zip (Downloads.osy). Nothing is
+  /// packed, sent or counted: it is never out of stock. Set by `Download.SetFile`, never by hand.
+  bool IsDownload = false;
+  /// Where the file is — uploaded PRIVATELY (`Upload(privately: true)`), outside public/, reachable only through a
+  /// signed link made for a buyer. The desk's to read.
+  [MaxLength(300)] string? DownloadPath;
+  /// The file's name as the customer sees it — "brewing-guide.pdf".
+  [MaxLength(160)] string? DownloadName;
+
+  /// What this variant costs.
+  decimal EffectivePrice => Price ?? Product.Price;
+  // The SHAPE on every write; the check digit (`IsGtin`) where staff enter one — an invariant cannot call a function.
+  invariant Barcode == null || Barcode.Length == 8 || Barcode.Length == 12 || Barcode.Length == 13 || Barcode.Length == 14
+    message "A barcode is 8, 12, 13 or 14 digits (an EAN or UPC).";
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update, delete when IsShopStaff;
+    // SECURITY-INVARIANT(a-cost-is-the-desks-alone): every visitor reads a variant, so its cost must be masked — a
+    // shop's buying prices are its most private numbers. Guarded by products-csv.test.osy
+    // the_margin_is_net_of_vat_and_a_cost_is_the_desks_alone.
+    deny read CostPrice when !IsShopStaff;
+    // Where a file for sale is kept is the desk's — a buyer reaches it through the download made for their order.
+    deny read DownloadPath when !IsShopStaff;
+  }
+
+  /// What buying `variant` is — goods, a gift card, or a download.
+  public LineKind KindOf() {
+    if (this.Product.IsGiftCard) { return LineKind.GiftCard; }
+    return this.IsDownload ? LineKind.Download : LineKind.Goods;
+  }
+
+  /// Whether `code` is a GTIN — 8, 12, 13 or 14 digits whose last is the check digit (weights 3 and 1 alternating from
+  /// the right, over the others).
+  internal static bool IsGtin(string code) {
+    var c = code.Trim();
+    if (c.Length != 8 && c.Length != 12 && c.Length != 13 && c.Length != 14) { return false; }
+    var sum = 0;
+    for (var i = 0; i < c.Length - 1; i++) {
+      var d = "0123456789".IndexOf(c.Substring(i, 1));
+      if (d < 0) { return false; }
+      // Counted from the right of the digits BEFORE the check digit: the nearest one weighs 3.
+      sum = sum + d * ((c.Length - 1 - i) % 2 == 1 ? 3 : 1);
+    }
+    var check = "0123456789".IndexOf(c.Substring(c.Length - 1, 1));
+    return check >= 0 && (10 - sum % 10) % 10 == check;
+  }
+
+  /// What this variant costs — `variant.EffectivePrice`, as a function for server code that prefers one.
+  internal decimal PriceOf() {
+    return this.Price ?? this.Product.Price;
+  }
+
+  /// "M", "Black", "Black / M" — or "" for a product with no options.
+  public string Label() {
+    var size = this.Size ?? "";
+    var colour = this.Colour ?? "";
+    if (size != "" && colour != "") { return $"{colour} / {size}"; }
+    return size != "" ? size : colour;
+  }
+
+  /// Whether an unpaid order is holding some of this product — "reserved" rather than "sold"; it comes back if the
+  /// order lapses.
+  public static bool OnHold(Variant[] variants) {
+    return variants.Any(v => v.Reserved > 0);
+  }
+
+  /// Gone for good: nothing to buy and nothing merely reserved. A variant with no stock to run out of (a gift card, a
+  /// file — `Unlimited`) is never sold.
+  public static bool Sold(Variant[] variants) {
+    return variants.All(v => !v.Unlimited && v.Stock == 0 && v.Reserved == 0);
+  }
+
+  /// Nothing left to buy right now, though some may only be held by an unpaid order — what a shelf of many of each
+  /// ("Sold out") says, where `Sold` is a one-off piece gone for good. A gift card or a file never runs out.
+  public static bool SoldOut(Variant[] variants) {
+    return variants.All(v => !v.Unlimited && v.Stock == 0);
+  }
+
+  /// How many of a product can be bought now, over all its variants — null when one of them never runs out (a gift card,
+  /// a file).
+  internal static int? LeftOf(Variant[] variants) {
+    if (variants.Any(v => v.Unlimited)) { return null; }
+    return variants.Sum(v => v.Stock);
+  }
+
+  /// What a listing says about how much of a product is left: "Sold out", "Only one left", "3 left" — or "" when there
+  /// are more than `showUnder`, or it never runs out. `showUnder: 0` says only "Sold out".
+  internal static string StockNote(Variant[] variants, int showUnder = 5) {
+    var left = LeftOf(variants);
+    if (left == null) { return ""; }
+    if (left <= 0) { return "Sold out"; }
+    if (left > showUnder) { return ""; }
+    return left == 1 ? "Only one left" : $"{left} left";
+  }
+
+  /// The lowest price among a product's variants — what a card says it starts at ("from 129 kr") — or `price`, the
+  /// product's own, when it has none. A variant with no price of its own costs the product's.
+  public static decimal FromPrice(Variant[] variants, decimal price) {
+    return variants.Count() == 0 ? price : variants.Min(v => v.Price ?? price);
+  }
+
+  /// What `variant` costs in the sold currency of `rate`: its own price there (the price list), else its own price
+  /// converted at the rate and rounded by the currency's rule.
+  internal decimal SoldPrice(ExchangeRate rate) {
+    var code = rate.Currency;
+    var listed = VariantPrice.FirstOrDefault(p => p.Variant == this && p.Currency == code);
+    if (listed != null) { return listed.Price; }
+    return ExchangeRate.NicePrice(this.PriceOf() * rate.PerUnit, rate.Rounding);
+  }
+
+  /// A size's own price in `currency` — "" takes it off the price list, and the size is sold at its own price converted
+  /// and rounded again.
+  [Authorize(IsShopStaff)]
+  public void SetPrice(string currency, string price) {
+    var code = currency.Trim().ToUpper();
+    if (code == ShopSettings.TheShop().Currency) { throw new Exception($"{code} is the shop's own currency — set the price itself."); }
+    var amount = ProductSheet.ParseAmount(price);
+    if (price.Trim() != "" && (amount == null || amount!.Value <= 0)) { throw new Exception($"A price in {code} of \"{price.Trim()}\" is not a price."); }
+    var row = VariantPrice.FirstOrDefault(p => p.Variant == this && p.Currency == code);
+    if (amount == null) { if (row != null) { row.Delete(); } }
+    else {
+      if (row == null) { row = new VariantPrice { Variant = this, Currency = code }; }
+      row.Price = Math.Round(amount!.Value, 2, MidpointRounding.AwayFromZero);
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// The item's id: its SKU when it has one (what the shop's staff and the channel both recognise), else the variant's
+  /// own id — stable across renames, which a channel needs to keep an item's history.
+  internal string FeedId() {
+    if (this.Sku != null && this.Sku.Trim() != "" && this.Sku.Trim().Length <= 50) { return this.Sku.Trim(); }
+    return this.Id.ToString().Replace("-", "");
+  }
+
+  /// What a variant costs when it is not marked down — or null when it is not marked down. A live `Sale` keeps each
+  /// price it lowered; a struck-through `WasPrice` set by hand applies to the sizes that take the product's price.
+  internal decimal? RegularPriceOf(Sale? sale) {
+    if (sale != null) {
+      var size = sale.Sizes.FirstOrDefault(s => s.Variant.Id == this.Id);
+      if (size != null) { return size.RegularPrice; }
+      return this.Price == null ? sale.RegularPrice : null;
+    }
+    return this.Price == null ? this.Product.WasPrice : null;
+  }
+
+  /// The most of `variant` one order can have — what the fullest location that sells (ships or serves collection) holds.
+  /// A shop without locations: its stock. What a bag lets a customer put in it; the checkout then asks the location that
+  /// fulfils the delivery they choose.
+  public int Buyable() {
+    if (this.Unlimited) { return int.MaxValue; }
+    if (!StockLocation.Any()) { return this.Stock; }
+    var selling = StockLocation.StockPerLocation([this]).Where(s => s.Active && (s.Ships || s.Collects)).ToList();
+    return selling.Count == 0 ? 0 : selling.Max(s => s.Stock[this.Id]);
+  }
+
+  /// Why one variant cannot be had from where the order would come — "only 2 of Kiambu AA (1 kg) are there".
+  internal string ShortSentence(int have, string where) {
+    var what = this.Label() == "" ? this.Product.Name : $"{this.Product.Name} ({this.Label()})";
+    if (have <= 0) { return $"{what} is not in stock {where}"; }
+    return have == 1 ? $"only one {what} is in stock {where}" : $"only {have} of {what} are in stock {where}";
+  }
+
+  /// Sends `quantity` of `variant` from one location to another. It leaves `from` now and is sold from nowhere until it is
+  /// received. Answers the transfer.
+  [Authorize(IsShopStaff)]
+  public StockTransfer SendTransfer(StockLocation from, StockLocation to, int quantity, string note) {
+    if (quantity < 1) { throw new Exception("Send one or more."); }
+    if (from.Id == to.Id) { throw new Exception("Choose two different locations."); }
+    if (!to.Active) { throw new Exception($"{to.Name} is not in use."); }
+    var have = StockLocation.StockHeldAt(from, this);
+    if (have < quantity) { throw new Exception($"{from.Name} has only {have} of {BagLine.VariantName(this)}."); }
+    var t = new StockTransfer { Variant = this, From = from, To = to, Quantity = quantity, SentAt = DateTime.UtcNow,
+                                SentBy = Session.CurrentUser, Note = note.Trim() == "" ? null : note.Trim() };
+    StockLocation.MoveStockAt(from, this, -quantity, 0, StockReason.TransferOut, transfer: t);
+    UnitOfWork.Commit();
+    return t;
+  }
+
+  /// Every size of every listed product with what the shop holds, per location — lowest first.
+  [Server, Authorize(IsShopStaff)]
+  public static List<StockRow> StockByLocation() {
+    var variants = Variant.Include(v => v.Product).Where(v => v.Product.Status == ProductStatus.Listed && !v.Unlimited && !v.IsDownload)
+      .OrderBy(v => v.Stock).ToList();
+    var locations = StockLocation.Any() ? StockLocation.StockPerLocation(variants) : [];
+    var moving = StockTransfer.Where(t => t.Status == TransferStatus.InTransit).ToList();
+    return variants.Select(v => new StockRow {
+      Variant = v, Name = BagLine.VariantName(v), Stock = v.Stock, Reserved = v.Reserved,
+      At = locations.Select(s => new StockAtRow { Location = s.Location, Name = StockLocation.NameOf(s.Location),
+                                                  Stock = s.Stock[v.Id], Reserved = s.Reserved[v.Id] }).ToList(),
+      InTransit = moving.Where(t => t.Variant.Id == v.Id).Sum(t => t.Quantity),
+    }).ToList();
+  }
+
+  /// A size's SKU, barcode and cost — the barcode checked by its check digit, which the entity's own rule cannot do.
+  [Server, Authorize(IsShopStaff)]
+  public void SetDetails(string sku, string barcode, string costPrice) {
+    var code = barcode.Replace(" ", "").Trim();
+    if (code != "" && !IsGtin(code)) { throw new Exception("That barcode is not a valid EAN or UPC — a digit is wrong or missing."); }
+    if (code != "" && Variant.Any(x => x.Barcode == code && x.Id != this.Id)) { throw new Exception("That barcode is already on another size."); }
+    var s = sku.Trim();
+    if (s != "" && Variant.Any(x => x.Sku == s && x.Id != this.Id)) { throw new Exception($"SKU {s} is already on another size."); }
+    var cost = ProductSheet.ParseAmount(costPrice);
+    if (costPrice.Trim() != "" && cost == null) { throw new Exception($"A cost of \"{costPrice.Trim()}\" is not a number."); }
+    if (cost != null && cost!.Value < 0) { throw new Exception("A cost cannot be negative."); }
+    this.Sku = s == "" ? null : s;
+    this.Barcode = code == "" ? null : code;
+    this.CostPrice = cost;
+    UnitOfWork.Commit();
+  }
+
+  /// "S", "Black", "Black / S" — a variant as a size chip reads it; "One size" for a piece with no options.
+  public string LookSizeName() {
+    var label = this.Label();
+    return label == "" ? "One size" : label;
+  }
+}

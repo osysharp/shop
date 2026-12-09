@@ -1,0 +1,393 @@
+// An order's life, from placed to paid, sent or collected, and its end.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+// ── the order's life ───────────────────────────────────────────────────────────────────────────────────────────
+//
+// ⚑ A PAYMENT FINDS ITS ORDER BY REFERENCE, and never by reading the row. Whoever reports a payment — a provider's
+//   webhook, or staff marking a transfer received — is not somebody who may read a customer's order, and does not
+//   need to be: `[CorrelateOn]` deposits the event into the run that owns that reference.
+//
+// ⚑ AND A RESERVATION THAT IS NOT PAID LAPSES, after the shop's `HoldDays`, and its goods go back on sale.
+public workflow OrderLifecycle {
+  Tracks    = Order.Status;
+  Autostart = true;
+  Initial   = Placed;
+
+  [CorrelateOn(this.Item.Reference == reference)]
+  /// `savedMethod` / `savedLabel`: the way to pay the provider kept, when the order asked (`SaveMethod`) — "" otherwise.
+  event PaymentReceived(string reference, string how, string paymentRef, string savedMethod, string savedLabel);
+
+  /// A payment provider's own event says the order is paid — `amount` in minor units as the provider reports it (0: it
+  /// did not say). Heard in every state and decided HERE, as the shop: the webhook that brings it may not read orders
+  /// (an order is read through its link), so what it would have checked by reading one — that the order
+  /// is waiting for a payment, and for this amount — is checked by the order's own run. A repeat (a provider sends an
+  /// event twice, or `ShopPayments.Check` recorded the payment first) changes nothing.
+  [CorrelateOn(this.Item.Reference == reference)]
+  event PaymentReported(string reference, long amount, string paymentRef, string savedMethod, string savedLabel);
+
+  /// Staff call a reservation off before it lapses. Only while RESERVED: a paid order is refunded, not cancelled.
+  event Cancel(string reason);
+
+  /// A paid order has been sent, or collected — with the carrier's tracking link and the label kept for staff, when a
+  /// carrier booked it. Sending writes the order through here, so whoever sends it (a packer) needs no write of its own.
+  event Fulfil(string tracking, string trackingUrl, string labelPath);
+
+  /// A payment its provider only authorised has been captured — recorded, so a retried send never charges twice.
+  event Captured();
+
+  /// The optional steps before it goes out — staff start picking it, then it is packed (and a collection is ready).
+  event StartPicking();
+  event Pack();
+
+  /// It arrived — the carrier says so (asked every few hours while the parcel is out), or staff say so.
+  event Delivered();
+
+  /// A refund, in the three steps the money takes: staff REQUEST it, the provider may take a while (PROCESSING), and it
+  /// is REFUNDED once the provider says so — or back where it was if the provider says it failed.
+  event RequestRefund(string reason);
+
+  /// What the payment provider says about a refund — from its answer to the request and from its webhooks. One
+  /// event for both, found by the payment it refunds, so the two cannot tell the order different stories.
+  [CorrelateOn(this.Item.PaymentRef == paymentRef)]
+  event RefundUpdate(string paymentRef, string status, string refundRef);
+
+  /// Ends the order whatever state it is in and puts its goods back, with no money moving — for a demo shop's reset,
+  /// or an order entered by mistake.
+  event Void(string reason);
+
+  /// The parcel goes to another address — staff, or the customer from their account, before it goes out. Written HERE,
+  /// as the shop, so a customer needs no write on the order's contact; a sent order no longer listens (see
+  /// `ChangeOrderAddress`). `who` is how the timeline names whoever asked.
+  event ChangeAddress(string street, string postCode, string city, string country, string who);
+
+  /// A counter sale's receipt mailed to `email` after the sale — the customer asked for it at the counter. Written HERE,
+  /// as the shop, so the clerk needs no write on the order's contact (Counter.osy).
+  event SendReceipt(string email);
+
+  on PaymentReported(string reference, long amount, string paymentRef, string savedMethod, string savedLabel) {
+    if (this.Item.Status == OrderStatus.Reserved && amount > 0 && amount != ShopPayments.MinorUnits(ReturnRequest.AmountDue(this.Item))) {
+      Log.Warning($"A payment event for {reference} is for {amount}, but the order asks for {ShopPayments.MinorUnits(ReturnRequest.AmountDue(this.Item))}.");
+    }
+    if (this.Item.Status == OrderStatus.Reserved && (amount <= 0 || amount == ShopPayments.MinorUnits(ReturnRequest.AmountDue(this.Item)))) {
+      this.Item.TakePayment(this.Item.PaymentLabel ?? this.Item.PaymentMethod, paymentRef, savedMethod, savedLabel);
+      goto Paid;
+    }
+  }
+
+  // ⚑ THIS STEP STAYS IN `enter`: an app that installs a payment provider calling out (Stripe) is
+  //   told this step reaches the network through a contract — `Order.PriceProblem` calls `provider.Start(…)`, and the lint
+  //   counts every implementation in view. It is called only for a MANUAL provider (`provider.IsManual` — a bank
+  //   transfer's instructions), whose `Start` is local; a card provider's `Start` runs in the checkout's own call, not
+  //   here. And this step is what the checkout reads next (Reserved or Unavailable), so it cannot move to a clock.
+  [SuppressWarning("workflow-first-step-waits-on-a-slow-call")]
+  state Placed {
+    enter {
+      // A counter sale for a customer who proved themselves with the code mailed to them (Counter.osy): their account,
+      // set HERE, as the shop — never by the clerk — before it is priced, so their price list and credit are theirs.
+      if (this.Item.AtCounter) { AttachCounterCustomer(this.Item); }
+      // Priced by the shop before anything is held: a customer's order whose rows are not the shop's price for its bag
+      // holds nothing and asks no payment (`Order.PriceProblem`).
+      var mispriced = this.Item.PriceProblem();
+      if (mispriced != "") {
+        this.Item.Problem = mispriced;
+        this.Item.Mispriced = true;
+        goto Unavailable;
+      }
+      var gone = this.Item.Lines
+        .Where(l => (!l.Variant.Unlimited && l.Variant.Stock < l.Quantity) || l.Variant.Product.Status != ProductStatus.Listed)
+        .ToList();
+      if (gone.Count > 0) {
+        this.Item.Problem = string.Join("; ", gone.Select(l => l.GoneSentence()));
+        goto Unavailable;
+      }
+      // Where it is picked from (Locations.osy): the counter it is collected at, or the first shipping location that
+      // holds it all — decided here, as the shop, never taken from the order's row.
+      var from = StockLocation.FulfilmentOf(this.Item);
+      if (from.Problem != "") {
+        this.Item.Problem = from.Problem;
+        goto Unavailable;
+      }
+      this.Item.Location = from.Location;
+      // The store credit it pays with, taken here like the stock — as the shop, and against the balance as it stands
+      // now: two checkouts spending the same credit meet on it, and the second finds it gone.
+      // …and its gift cards, asked first and taken once the credit is sure too: nothing is taken for an order that
+      // then turns out unavailable.
+      var cardProblem = GiftCard.OrderProblem(this.Item);
+      if (cardProblem != "") {
+        this.Item.Problem = cardProblem;
+        this.Item.GiftCardShort = true;
+        goto Unavailable;
+      }
+      var creditProblem = StoreCredit.Charge(this.Item);
+      if (creditProblem != "") {
+        this.Item.Problem = creditProblem;
+        this.Item.CreditShort = true;
+        goto Unavailable;
+      }
+      OrderGiftCard.Charge(this.Item);
+      // The cost of what was sold, as it stands now — the figures' margin. Taken here, as the shop, because a
+      // customer placing the order may not read a cost price.
+      foreach (var l in this.Item.Lines) { l.UnitCost = l.Variant.CostPrice; }
+      foreach (var l in this.Item.Lines.Where(x => !x.Variant.Unlimited)) {
+        StockLocation.MoveStockAt(this.Item.Location, l.Variant, -l.Quantity, l.Quantity, StockReason.Reserved, order: this.Item);
+        l.Held = true;
+      }
+      // A counter sale is paid and handed over in the next minute: its receipt is mailed then, and the shop needs no
+      // mail about a sale it made itself.
+      if (!this.Item.AtCounter) {
+        this.Item.MailCustomer(App.Setting<ShopSetup>().Mails.OrderConfirmation(this.Item));
+        this.Item.MailShop($"New order {this.Item.Reference}");
+      }
+      Raise(new OrderPlaced { Order = this.Item });
+      ShopPurchaseReport.ForgetStale();
+      // A wholesale account paying by invoice (Wholesale.osy): the goods are sold on its terms and go out now.
+      var terms = App.Setting<ShopSetup>().OnlyForWholesale.Contains(this.Item.PaymentMethod) ? ProviderChoice.InvoiceDaysFor(this.Item.Account) : 0;
+      if (terms > 0) {
+        OrderPaid.GiveTerms(this.Item, terms);
+        goto Paid;
+      }
+      goto Reserved;
+    }
+  }
+
+  terminal cancel Unavailable { enter { Raise(new OrderCancelled { Order = this.Item }); } }
+
+  state Reserved {
+    subscribe PaymentReceived() as Payment {
+      Finished {
+        Within = TimeSpan.FromDays(this.Item.HoldDays);
+        Unfinished { goto Lapsed; }
+      }
+    }
+    subscribe Cancel() as Cancellation;
+    subscribe Void() as VoidReserved;
+    subscribe ChangeAddress() as MovedReserved;
+    on MovedReserved(string street, string postCode, string city, string country, string who) {
+      MoveOrder(this.Item, street, postCode, city, country, who);
+    }
+    on Payment(string reference, string how, string paymentRef, string savedMethod, string savedLabel) {
+      this.Item.TakePayment(how, paymentRef, savedMethod, savedLabel);
+      goto Paid;
+    }
+    on Cancellation(string reason) {
+      this.Item.CancelReason = reason;
+      goto Cancelled;
+    }
+    on VoidReserved(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  state Paid {
+    // Nothing to ship: paid is delivered.
+    enter {
+      // Sold at the counter: the customer is standing there, so paid is handed over.
+      if (this.Item.AtCounter) {
+        HandOverAtCounter(this.Item);
+        goto Delivered;
+      }
+      if (this.Item.Fulfilment == Fulfilment.Digital) {
+        this.Item.DeliveredAt = DateTime.UtcNow;
+        Raise(new OrderDelivered { Order = this.Item });
+        goto Delivered;
+      }
+    }
+    subscribe StartPicking() as PickingStarted;
+    subscribe Pack() as PackedFromPaid;
+    subscribe Fulfil() as Sent;
+    subscribe Captured() as Charged;
+    subscribe RequestRefund() as RefundAsked;
+    subscribe Void() as Void;
+    subscribe ChangeAddress() as MovedPaid;
+    on MovedPaid(string street, string postCode, string city, string country, string who) {
+      MoveOrder(this.Item, street, postCode, city, country, who);
+    }
+    on PickingStarted() { this.Item.PickingAt = DateTime.UtcNow; goto Picking; }
+    on PackedFromPaid() { this.Item.PackedAt = DateTime.UtcNow; goto Packed; }
+    on Charged() { this.Item.CapturedAt = DateTime.UtcNow; }
+    on Sent(string tracking, string trackingUrl, string labelPath) {
+      this.Item.SendOut(tracking, trackingUrl, labelPath);
+      if (this.Item.Fulfilment == Fulfilment.Collect) { goto Delivered; }
+      goto Fulfilled;
+    }
+    on RefundAsked(string reason) {
+      this.Item.RefundReason = reason;
+      this.Item.RefundProblem = null;
+      goto RefundRequested;
+    }
+    on Void(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  state Picking {
+    subscribe Pack() as PackedFromPicking;
+    subscribe Fulfil() as SentPicking;
+    subscribe Captured() as ChargedPicking;
+    subscribe RequestRefund() as RefundAskedPicking;
+    subscribe Void() as VoidPicking;
+    subscribe ChangeAddress() as MovedPicking;
+    on MovedPicking(string street, string postCode, string city, string country, string who) {
+      MoveOrder(this.Item, street, postCode, city, country, who);
+    }
+    on PackedFromPicking() { this.Item.PackedAt = DateTime.UtcNow; goto Packed; }
+    on ChargedPicking() { this.Item.CapturedAt = DateTime.UtcNow; }
+    on SentPicking(string tracking, string trackingUrl, string labelPath) {
+      this.Item.SendOut(tracking, trackingUrl, labelPath);
+      if (this.Item.Fulfilment == Fulfilment.Collect) { goto Delivered; }
+      goto Fulfilled;
+    }
+    on RefundAskedPicking(string reason) {
+      this.Item.RefundReason = reason;
+      this.Item.RefundProblem = null;
+      goto RefundRequested;
+    }
+    on VoidPicking(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  state Packed {
+    enter {
+      if (this.Item.Fulfilment == Fulfilment.Collect) {
+        this.Item.TellCustomer($"Ready to collect — order {this.Item.Reference}",
+          $"Your order {this.Item.Reference} is ready. " + (ShopSettings.TheShop().CollectionAddress == null ? "" : $"Collect it at {ShopSettings.TheShop().CollectionAddress}."));
+      }
+    }
+    subscribe Fulfil() as SentPacked;
+    subscribe Captured() as ChargedPacked;
+    subscribe RequestRefund() as RefundAskedPacked;
+    subscribe Void() as VoidPacked;
+    subscribe ChangeAddress() as MovedPacked;
+    on MovedPacked(string street, string postCode, string city, string country, string who) {
+      MoveOrder(this.Item, street, postCode, city, country, who);
+    }
+    on ChargedPacked() { this.Item.CapturedAt = DateTime.UtcNow; }
+    on SentPacked(string tracking, string trackingUrl, string labelPath) {
+      this.Item.SendOut(tracking, trackingUrl, labelPath);
+      if (this.Item.Fulfilment == Fulfilment.Collect) { goto Delivered; }
+      goto Fulfilled;
+    }
+    on RefundAskedPacked(string reason) {
+      this.Item.RefundReason = reason;
+      this.Item.RefundProblem = null;
+      goto RefundRequested;
+    }
+    on VoidPacked(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  // Not terminal: a sent order can still be refunded — a return.
+  state Fulfilled {
+    // It arrives when staff say so (`MarkDelivered`), or when the carrier does: every six hours the parcel's carrier
+    // is asked, and a delivered answer raises this run's own Delivered. A month without either stops the asking.
+    subscribe Delivered() as Arrived {
+      Finished {
+        Within = TimeSpan.FromDays(30);
+        Remind Track(After = TimeSpan.FromHours(6), ThenEvery = TimeSpan.FromHours(6)) { this.Item.CheckDelivery(); }
+        Unfinished { }
+      }
+    }
+    on Arrived() {
+      this.Item.DeliveredAt = DateTime.UtcNow;
+      Raise(new OrderDelivered { Order = this.Item });
+      goto Delivered;
+    }
+    subscribe RequestRefund() as ReturnAsked;
+    subscribe Void() as VoidFulfilled;
+    on ReturnAsked(string reason) {
+      this.Item.RefundReason = reason;
+      this.Item.RefundProblem = null;
+      goto RefundRequested;
+    }
+    on VoidFulfilled(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  // Arrived — collected at the counter, or delivered. Still refundable: a return.
+  state Delivered {
+    subscribe SendReceipt() as ReceiptAsked;
+    on ReceiptAsked(string email) { MailCounterReceipt(this.Item, email); }
+    subscribe RequestRefund() as ReturnAskedDelivered;
+    subscribe Void() as VoidDelivered;
+    on ReturnAskedDelivered(string reason) {
+      this.Item.RefundReason = reason;
+      this.Item.RefundProblem = null;
+      goto RefundRequested;
+    }
+    on VoidDelivered(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  state RefundRequested {
+    subscribe RefundUpdate() as ProviderSays;
+    subscribe Void() as VoidRequested;
+    on ProviderSays(string paymentRef, string status, string refundRef) {
+      this.Item.RefundRef = refundRef == "" ? this.Item.RefundRef : refundRef;
+      if (status == "succeeded") { goto Refunded; }
+      if (status == "failed" || status == "canceled") {
+        this.Item.RefundProblem = $"The payment provider says the refund {status}.";
+        if (this.Item.DeliveredAt != null) { goto Delivered; }
+        if (this.Item.FulfilledAt != null) { goto Fulfilled; }
+        if (this.Item.PackedAt != null) { goto Packed; }
+        if (this.Item.PickingAt != null) { goto Picking; }
+        goto Paid;
+      }
+      goto RefundProcessing;
+    }
+    on VoidRequested(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  state RefundProcessing {
+    subscribe RefundUpdate() as ProviderSaysLater;
+    subscribe Void() as VoidProcessing;
+    on ProviderSaysLater(string paymentRef, string status, string refundRef) {
+      if (status == "succeeded") { goto Refunded; }
+      if (status == "failed" || status == "canceled") {
+        this.Item.RefundProblem = $"The payment provider says the refund {status}.";
+        if (this.Item.DeliveredAt != null) { goto Delivered; }
+        if (this.Item.FulfilledAt != null) { goto Fulfilled; }
+        if (this.Item.PackedAt != null) { goto Packed; }
+        if (this.Item.PickingAt != null) { goto Picking; }
+        goto Paid;
+      }
+    }
+    on VoidProcessing(string reason) { this.Item.CancelReason = reason; goto Voided; }
+  }
+
+  terminal cancel Refunded {
+    enter {
+      if (this.Item.RestockOnRefund) { this.Item.GiveBack(); }
+      var creditBack = StoreCredit.GiveBack(this.Item, GiveBackCause.Refunded);
+      var cardsBack = ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.Refunded, null);
+      // Money back for the gift cards it sold: they were never paid for, so they stop working.
+      GiftCard.VoidSoldBy(this.Item, $"Order {this.Item.Reference} was refunded");
+      Download.CloseFor(this.Item);
+      BoughtTogether.NoteOrder(this.Item, -1);
+      this.Item.CreditWhole(creditBack, cardsBack);
+      Raise(new OrderRefunded { Order = this.Item });
+      this.Item.MailCustomer(App.Setting<ShopSetup>().Mails.Refunded(this.Item));
+    }
+  }
+  // Called off: nothing is left to pay, so no payment link to it works any more.
+  terminal cancel Lapsed {
+    enter {
+      this.Item.GiveBack(); StoreCredit.GiveBack(this.Item, GiveBackCause.NotPaidInTime); ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.NotPaidInTime, null);
+      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+    }
+  }
+  terminal cancel Cancelled {
+    enter {
+      this.Item.GiveBack(); StoreCredit.GiveBack(this.Item, GiveBackCause.Cancelled); ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.Cancelled, null);
+      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+    }
+  }
+  terminal cancel Voided {
+    enter {
+      this.Item.GiveBack(); StoreCredit.GiveBack(this.Item, GiveBackCause.Voided); ReturnRequest.GiveGiftCardsBack(this.Item, this.Item.GiftCardUsed, GiveBackCause.Voided, null);
+      GiftCard.VoidSoldBy(this.Item, $"Order {this.Item.Reference} was voided");
+      Download.CloseFor(this.Item);
+      if (this.Item.PaidAt != null) { BoughtTogether.NoteOrder(this.Item, -1); }
+      EndPayLinks(this.Item); Raise(new OrderCancelled { Order = this.Item });
+    }
+  }
+}

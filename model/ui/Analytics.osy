@@ -18,7 +18,7 @@ using Osysharp.WebAnalytics;
 public component ShopAnalytics() {
   string visitId = Visitor.Id;
   ShopAnalyticsSetup paths = null;
-  on mount { paths = ShopAnalyticsPaths(); }
+  on mount { paths = ShopAnalyticsSetup.Current(); }
 
   live var path = Navigation.CurrentPath ?? "";
   // The product a product page is for. Looked up by the address's LAST segment — known the moment the page is — so the
@@ -42,7 +42,7 @@ public component ShopAnalytics() {
 
   /// A sale was reported: the shop stops offering it.
   action Heard(string key) {
-    if (key.StartsWith("purchase:")) { ShopPurchaseReported(key.Substring(9)); }
+    if (key.StartsWith("purchase:")) { ShopPurchaseReport.Reported(key.Substring(9)); }
   }
 
   /// The piece of `path` that stands where `pattern` has `hole` — "kiambu-aa" for "/p/kiambu-aa" and "/p/{slug}" —

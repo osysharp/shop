@@ -7,7 +7,7 @@ using Osysharp.Workflow;
 void a_customer_cannot_add_a_line_to_their_own_order_after_it_is_placed() {
   runas (new Visitor { Id = "v-integrity" }) {
     Bag("v-integrity", "Loafer", "38", 1);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                                "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     var order = Order.FirstOrDefault(o => o.Reference == reference);
     runas (Desk) { order = Order.Single(o => o.Reference == reference); }
@@ -35,12 +35,12 @@ void a_customer_cannot_add_a_line_to_their_own_order_after_it_is_placed() {
 void a_customer_cannot_agree_their_own_price() {
   runas (new Visitor { Id = "v-agree" }) {
     Bag("v-agree", "Loafer", "38", 1);
-    var line = BagFor(false)!.Lines.Single();
+    var line = MyBag.Current(false)!.Lines.Single();
     Assert.Throws<Exception>(() => {
       new AgreedLinePrice { Line = line, Price = 0m };
       UnitOfWork.Commit();
     });
-    Assert.Equal(120m, CheckoutQuote("courier", "SE").Goods);
+    Assert.Equal(120m, ShopCheckout.Quote("courier", "SE").Goods);
   }
 }
 

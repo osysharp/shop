@@ -1,5 +1,309 @@
 # Osysharp.Shop — changes
 
+## 2.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `AcceptReturn(ret)` → `ret.Accept()`
+  - `AcceptTerms(…)` → `ShopCheckout.AcceptTerms(…)`
+  - `AddGiftCardToBag(…)` → `GiftCardChoice.PutInBag(…)`
+  - `AddLocation(…)` → `StockLocation.Open(…)`
+  - `AddToBag(…)` → `MyBag.Put(…)`
+  - `AdjustGiftCard(card, …)` → `card.Adjust(…)`
+  - `AdjustStockAt(…)` → `StockLocation.AdjustStockAt(…)`
+  - `AgeCheckNow()` → `AgeCheck.Now()`
+  - `AgeNeeded(bag)` → `bag.AgeNeeded()`
+  - `AgeVerifiedWith()` → `AgeCheck.VerifiedWith()`
+  - `AgreeToDigitalDelivery(…)` → `Download.AgreeToDelivery(…)`
+  - `AmountDue(…)` → `ReturnRequest.AmountDue(…)`
+  - `AmStaff()` → `ShopAccount.AmStaff()`
+  - `AnswerCheck(check)` → `check.Answer()`
+  - `AnswerReturnAsk(ask)` → `ask.Answer()`
+  - `ApplyGiftCard(…)` → `BagGiftCard.Apply(…)`
+  - `ApplyGiftCardChange(change)` → `change.Apply()`
+  - `ApplyPaymentEvents(…)` → `ShopPayments.ApplyEvents(…)`
+  - `Ask(account, …)` → `account.Ask(…)`
+  - `BagCount()` → `MyBag.Quantity()`
+  - `BagCurrency(…)` → `ExchangeRate.BagCurrency(…)`
+  - `BagFor(…)` → `MyBag.Current(…)`
+  - `BagGiftCards()` → `BagGiftCard.Mine()`
+  - `BagHoldsDownloads()` → `Download.InBag()`
+  - `BagNeedsFixing()` → `MyBag.NeedsFixing()`
+  - `BagSubtotal(bag)` → `bag.Subtotal()`
+  - `BagToResume(…)` → `MyBag.Resumable(…)`
+  - `BasketOf(…)` → `StockLocation.BasketOf(…)`
+  - `BooksKeepUntil(…)` → `ShopAccount.BooksKeepUntil(…)`
+  - `BringBagHere(…)` → `MyBag.BringHere(…)`
+  - `Buyable(variant)` → `variant.Buyable()`
+  - `CampaignFor(campaign, …)` → `campaign.MailTo(…)`
+  - `CancelAgeCheck()` → `AgeCheck.Cancel()`
+  - `CancelMyOrder(…)` → `ShopAccount.CancelMyOrder(…)`
+  - `CancelTransfer(transfer)` → `transfer.Cancel()`
+  - `CardLeft(card)` → `card.Left()`
+  - `CardWait(card)` → `card.Wait()`
+  - `CategoryPath(c)` → `c.Path()`
+  - `ChargedAs(…)` → `ShopSettings.ChargedAs(…)`
+  - `ChargeSavedMethod(order, …)` → `order.ChargeSaved(…)`
+  - `CheckoutInShopCurrency()` → `ShopCheckout.InShopCurrency()`
+  - `CheckoutQuote(…)` → `ShopCheckout.Quote(…)`
+  - `CheckPayment(…)` → `ShopPayments.Check(…)`
+  - `ChoosePickupPoint(…)` → `PickupChoice.Choose(…)`
+  - `ChosenPickupPoint(…)` → `PickupChoice.Chosen(…)`
+  - `CoverPhoto(…)` → `ProductImage.CoverPhoto(…)`
+  - `CoverPhotoFor(…)` → `ProductImage.CoverPhotoFor(…)`
+  - `CreditBalanceOf(…)` → `StoreCredit.BalanceOf(…)`
+  - `CreditNoteCode(note)` → `note.Code()`
+  - `CreditNoteLink(note)` → `note.Link()`
+  - `CreditNotePdf(note)` → `note.Pdf()`
+  - `CreditOf(account)` → `account.Credit()`
+  - `CurrencyLookOf(…)` → `CurrencyLook.OfCode(…)`
+  - `CustomerDataLink(account)` → `account.CustomerDataLink()`
+  - `Customers(…)` → `ShopAccount.Customers(…)`
+  - `DeclineReturn(ret, …)` → `ret.Decline(…)`
+  - `DefaultLocation()` → `StockLocation.ShopDefault()`
+  - `DeliverGiftCard(card)` → `card.Deliver()`
+  - `DeliveryChoices(…)` → `StockLocation.DeliveryChoices(…)`
+  - `DeskGiftCardRows(…)` → `GiftCard.DeskRows(…)`
+  - `DigitalConsentWords()` → `Download.ConsentWords()`
+  - `DiscardOfferedDescription(…)` → `OfferedDescription.Discard(…)`
+  - `DistanceText(…)` → `PickupChoice.DistanceText(…)`
+  - `DownloadFileLink(…)` → `Download.FileLink(…)`
+  - `DownloadFor(…)` → `Download.ViewFor(…)`
+  - `DownloadMine(d)` → `d.FetchMine()`
+  - `DownloadProblem(d)` → `d.Problem()`
+  - `DownloadViewOf(d)` → `d.View()`
+  - `DraftDescription(product)` → `product.DraftDescription()`
+  - `EndMarkdown(…)` → `Sale.EndMarkdown(…)`
+  - `EndWholesale(…)` → `WholesaleAccount.Withdraw(…)`
+  - `EnsureDefaultLocation()` → `StockLocation.EnsureDefault()`
+  - `Erase(account)` → `account.EraseFromShop()`
+  - `EraseCustomer(account)` → `account.EraseCustomer()`
+  - `EraseMyAccount()` → `ShopAccount.EraseMine()`
+  - `ExchangeChoices(…)` → `ReturnRequest.ExchangeChoices(…)`
+  - `ExchangeDifference(…)` → `ReturnRequest.ExchangeDifference(…)`
+  - `ExchangeForCustomer(…)` → `ReturnRequest.ExchangeForCustomer(…)`
+  - `ExchangeItem(…)` → `ReturnRequest.Exchange(…)`
+  - `ExchangeRatesOnTheDesk()` → `RatesOnTheDesk.Current()`
+  - `Exported(shop, …)` → `shop.Exported(…)`
+  - `ExtendDownload(d, …)` → `d.Extend(…)`
+  - `FetchDownload(d)` → `d.Fetch()`
+  - `FetchExchangeRatesNow()` → `RateWatch.FetchNow()`
+  - `FixBag()` → `MyBag.Fix()`
+  - `ForgetPaymentMethod(m)` → `m.Forget()`
+  - `ForgetStalePurchaseReports()` → `ShopPurchaseReport.ForgetStale()`
+  - `FromPrice(…)` → `Variant.FromPrice(…)`
+  - `GiftCardBalance(…)` → `GiftCard.BalanceOf(…)`
+  - `GiftCardKey()` → `GiftCard.PaymentKey()`
+  - `GiftCardKindWarnings()` → `GiftCard.KindWarnings()`
+  - `GiftCardLedger(card)` → `card.Ledger()`
+  - `GiftCardVatSentences(…)` → `GiftCard.VatSentences(…)`
+  - `GiveBack(order)` → `order.GiveBack()`
+  - `GiveTerms(…)` → `OrderPaid.GiveTerms(…)`
+  - `GrantCredit(account, …)` → `account.GrantCredit(…)`
+  - `ImportProductsCsv(…)` → `ProductSheet.Import(…)`
+  - `ImportProductsFile(…)` → `ProductSheet.ImportFile(…)`
+  - `InlineAttachments(mail)` → `mail.InlineAttachments()`
+  - `InShopMoney(…)` → `Product.InShopMoney(…)`
+  - `InTheirMoney(…)` → `ExchangeRate.InTheirMoney(…)`
+  - `InvoiceCode(invoice)` → `invoice.Code()`
+  - `InvoiceShopMoney(…)` → `Invoice.ShopMoney(…)`
+  - `IsSent(order)` → `order.IsSent()`
+  - `IssueGiftCard(…)` → `GiftCard.Issue(…)`
+  - `JoinBag(from, …)` → `from.MergeInto(…)`
+  - `JoinNewsletterAtCheckout(…)` → `ShopCheckout.JoinNewsletter(…)`
+  - `KeepPaymentMethodFor(…)` → `ShopCheckout.KeepPaymentMethod(…)`
+  - `KindOf(variant)` → `variant.KindOf()`
+  - `LimitPacker(…)` → `StockLocation.LimitPacker(…)`
+  - `LineLabel(line)` → `line.Label()`
+  - `LinePrice(line)` → `line.UnitPrice()`
+  - `LineProblem(line)` → `line.Problem()`
+  - `LinkToMyOrder(…)` → `LinkedOrder.ForReference(…)`
+  - `ListMinimum(…)` → `PriceListPrice.ListMinimum(…)`
+  - `ListUnit(…)` → `PriceListPrice.ListUnit(…)`
+  - `LocationLine(location)` → `location.Line()`
+  - `LookPrice(…)` → `ShopSettings.LookPrice(…)`
+  - `LookSecondCover(…)` → `ProductImage.LookSecondCover(…)`
+  - `LookSizeName(v)` → `v.LookSizeName()`
+  - `Mail(…)` → `ShopMail.Send(…)`
+  - `MailCustomer(order, …)` → `order.MailCustomer(…)`
+  - `MakeWholesale(…)` → `WholesaleAccount.Grant(…)`
+  - `MarkDown(…)` → `Sale.MarkDown(…)`
+  - `MarkInvoicePaid(…)` → `WholesaleAccount.MarkInvoicePaid(…)`
+  - `Minor(…)` → `ShopPayments.MinorUnits(…)`
+  - `Money(…)` → `ShopSettings.Money(…)`
+  - `MoneyIn(…)` → `ShopSettings.MoneyIn(…)`
+  - `MostViewed(…)` → `Product.MostViewed(…)`
+  - `MovedProductPath(…)` → `ProductOldSlug.MovedPath(…)`
+  - `MoveLocation(location, …)` → `location.Move(…)`
+  - `MoveProvider(…)` → `ProviderChoice.Move(…)`
+  - `MoveShopMailWordsOntoBlocks()` → `ShopMailWords.MoveOntoBlocks()`
+  - `MoveStockAt(…)` → `StockLocation.MoveStockAt(…)`
+  - `MyCreditBalance()` → `ShopAccount.MyCreditBalance()`
+  - `MyDataLink()` → `ShopAccount.MyDataLink()`
+  - `MyDownloads()` → `Download.Mine()`
+  - `MyGiftCards()` → `GiftCard.Mine()`
+  - `MyOrders()` → `OrderHistory.Mine()`
+  - `MyPriceList()` → `PriceListPrice.MyPriceList()`
+  - `MyReturns()` → `ReturnRequest.Mine()`
+  - `MyShopAccount()` → `ShopAccount.Mine()`
+  - `MyStoreCredit()` → `ShopAccount.MyStoreCredit()`
+  - `NewShopCampaign(…)` → `ShopCampaign.Start(…)`
+  - `NewsletterListKey()` → `ShopBlocks.NewsletterListKey()`
+  - `NewsletterWords()` → `ShopCheckout.NewsletterWords()`
+  - `NicePrice(…)` → `ExchangeRate.NicePrice(…)`
+  - `NothingToShipId()` → `StockLocation.NothingToShipId()`
+  - `NotifyMe(…)` → `StockAlert.NotifyMe(…)`
+  - `NotifyWhenBack(…)` → `StockAlert.NotifyWhenBack(…)`
+  - `OfferedDescriptionOf(product)` → `product.OfferedDescriptionOf()`
+  - `OfferProvider(…)` → `ProviderChoice.Offer(…)`
+  - `OnHold(…)` → `Variant.OnHold(…)`
+  - `OnSale()` → `Sale.ProductsNow()`
+  - `OrderByLink(…)` → `LinkedOrder.PageView(…)`
+  - `OrderCurrency(…)` → `ExchangeRate.OrderCurrency(…)`
+  - `OrderMoney(…)` → `ShopSettings.OrderMoney(…)`
+  - `OrdersOf(customer)` → `customer.PlacedOrders()`
+  - `PackingList(order)` → `order.PackingList()`
+  - `PackingSlipLink(order)` → `order.PackingSlipLink()`
+  - `ParcelOf(ret)` → `ret.Parcel()`
+  - `PaymentChoices(…)` → `ProviderChoice.PaymentChoices(…)`
+  - `PaymentChoicesIn(…)` → `ProviderChoice.PaymentChoicesIn(…)`
+  - `PersonalData(account)` → `account.PersonalData()`
+  - `PickupPointsFor(…)` → `PickupChoice.PointsNear(…)`
+  - `PlaceBag(bag, …)` → `bag.Place(…)`
+  - `PlaceOrder(…)` → `Order.Place(…)`
+  - `PlaceOrderForAccount(bag, …)` → `bag.PlaceForAccount(…)`
+  - `PostGiftCard(card, …)` → `card.Post(…)`
+  - `PriceAt(…)` → `Sale.PriceAt(…)`
+  - `PriceBag(bag, …)` → `bag.PriceFor(…)`
+  - `PriceListTerms(l, …)` → `l.Terms(…)`
+  - `PriceNote(shop)` → `shop.PriceNote()`
+  - `ProductHeadDescription(product)` → `product.HeadDescription()`
+  - `ProductHeadImage(product)` → `product.HeadImage()`
+  - `ProductHeadTitle(product, …)` → `product.HeadTitle(…)`
+  - `ProductsCsv()` → `ProductSheet.Export()`
+  - `ProductsCsvLink()` → `ProductSheet.Link()`
+  - `ProductStructuredData(product)` → `product.StructuredData()`
+  - `ProductUrl(product)` → `product.Url()`
+  - `ProductWriter()` → `ProductWriterState.Writer()`
+  - `ProductWriterIsOn()` → `ProductWriterState.IsOn()`
+  - `ProductWriterNow()` → `ProductWriterState.Now()`
+  - `Providers()` → `ProviderChoice.Providers()`
+  - `PurgeExpiredRetention()` → `ShopAccount.PurgeExpiredRetention()`
+  - `RateAsSold(card)` → `card.RateAsSold()`
+  - `RateShares(bag, …)` → `bag.RateShares(…)`
+  - `RateUsable(…)` → `ExchangeRate.Usable(…)`
+  - `ReceiptFor(…)` → `LinkedOrder.ReceiptOf(…)`
+  - `ReceiptLink(order)` → `order.ReceiptLink()`
+  - `ReceiptLinkWith(…)` → `LinkedOrder.ReceiptLink(…)`
+  - `ReceiptPdf(order)` → `order.ReceiptPdf()`
+  - `ReceiveReturn(ret, …)` → `ret.Receive(…)`
+  - `ReceiveReturnAsCredit(ret, …)` → `ret.ReceiveAsCredit(…)`
+  - `ReceiveReturnAt(ret, …)` → `ret.ReceiveAt(…)`
+  - `ReceiveTransfer(transfer)` → `transfer.Receive()`
+  - `RecountBoughtTogether()` → `BoughtTogetherRecount.Start()`
+  - `RecountTally()` → `BoughtTogether.RecountTally()`
+  - `RefundableOf(…)` → `ReturnLine.RefundableOf(…)`
+  - `RefundPart(…)` → `ReturnRequest.RefundPart(…)`
+  - `RegularPriceOf(v, …)` → `v.RegularPriceOf(…)`
+  - `ReissueCard(change, …)` → `change.Reissue(…)`
+  - `ReissueGiftCard(card, …)` → `card.Reissue(…)`
+  - `RelatedProducts(product, …)` → `product.Related(…)`
+  - `RememberMyLanguage(…)` → `ShopAccount.RememberMyLanguage(…)`
+  - `RemoveFromBag(line)` → `line.PutBack()`
+  - `RemoveGiftCard(applied)` → `applied.Withdraw()`
+  - `ReopenDownload(d, …)` → `d.Reopen(…)`
+  - `ReplaceGiftCardCode(card, …)` → `card.ReplaceCode(…)`
+  - `ReturnItem(…)` → `ReturnRequest.Open(…)`
+  - `ReturnLabelOf(ret, …)` → `ret.Label(…)`
+  - `ReturnOutcome(ret, …)` → `ret.Outcome(…)`
+  - `ReturnWithLink(…)` → `ReturnAsk.WithLink(…)`
+  - `SaleOn(sale, …)` → `sale.IsOn(…)`
+  - `SaleRate(…)` → `ExchangeRate.SaleRate(…)`
+  - `SaveMyDetails(…)` → `ShopAccount.SaveMyDetails(…)`
+  - `SavePriceList(…)` → `PriceList.Save(…)`
+  - `ScheduleMarkDown(…)` → `Sale.ScheduleMarkDown(…)`
+  - `SeedEuVatRates()` → `VatCountry.SeedEu()`
+  - `SellInCurrency(…)` → `ExchangeRate.SellInCurrency(…)`
+  - `SellsToBusinesses()` → `ShopVat.SellsToBusinesses()`
+  - `SendGiftCardNow(card)` → `card.SendNow()`
+  - `SendItBack(ret)` → `ret.SendItBack()`
+  - `SendShopCampaign(…)` → `ShopCampaign.SendToList(…)`
+  - `SendShopCampaignTest(…)` → `ShopCampaign.SendTest(…)`
+  - `SendTransfer(variant, …)` → `variant.SendTransfer(…)`
+  - `SetBirthDate(…)` → `MyBag.SetBirthDate(…)`
+  - `SetBuyerVatNumber(…)` → `ShopVat.SetBuyerNumber(…)`
+  - `SetCurrencySale(…)` → `ExchangeRate.SetCurrencySale(…)`
+  - `SetDownloadFile(…)` → `Download.SetFile(…)`
+  - `SetListPrice(list, …)` → `list.SetPrice(…)`
+  - `SetProductSlug(product, …)` → `product.SetSlug(…)`
+  - `SetQuantity(line, …)` → `line.SetQuantity(…)`
+  - `SetSoldDeliveryPrice(…)` → `SoldDeliveryPrice.Set(…)`
+  - `SettleReturn(ret, …)` → `ret.Settle(…)`
+  - `SetUpTheShop(…)` → `ShopSettings.SetUpTheShop(…)`
+  - `SetVariantDetails(variant, …)` → `variant.SetDetails(…)`
+  - `SetVariantPrice(variant, …)` → `variant.SetPrice(…)`
+  - `ShopAccounts(…)` → `ShopAccount.Setup(…)`
+  - `ShopAddOns()` → `ShopExtensions.Installed()`
+  - `ShopAnalyticsPaths()` → `ShopAnalyticsSetup.Current()`
+  - `ShopCampaignPreview(…)` → `ShopCampaign.PreviewMail(…)`
+  - `ShopCampaignRefusal(campaign)` → `campaign.Refusal()`
+  - `ShopLink(…)` → `ShopSettings.Link(…)`
+  - `ShopLocations()` → `StockLocation.ShopLocations()`
+  - `ShopMailPreview(…)` → `ShopMailPreviews.Render(…)`
+  - `ShopNameOf(…)` → `ShopAccount.NameOf(…)`
+  - `ShopPaymentEvents(…)` → `ShopPayments.ReceiveEvents(…)`
+  - `ShopProductPath()` → `ShopBlocks.ProductPath()`
+  - `ShopPurchaseReported(…)` → `ShopPurchaseReport.Reported(…)`
+  - `ShopSpokenLanguage(…)` → `ShopAccount.SpokenLanguage(…)`
+  - `ShortSentence(v, …)` → `v.ShortSentence(…)`
+  - `ShownMoney(…)` → `ShopSettings.ShownMoney(…)`
+  - `ShownPrice(…)` → `ShopSettings.ShownPrice(…)`
+  - `ShowPricesIn(…)` → `VisitCurrency.ShowPricesIn(…)`
+  - `SlowMovers(…)` → `Product.SlowMovers(…)`
+  - `Sold(…)` → `Variant.Sold(…)`
+  - `SoldCurrenciesOnTheDesk()` → `ExchangeRate.SoldCurrenciesOnTheDesk()`
+  - `SoldCurrencyCodes()` → `ExchangeRate.SoldCurrencyCodes()`
+  - `SoldCurrencyProblem(bag)` → `bag.SoldCurrencyProblem()`
+  - `SoldOut(…)` → `Variant.SoldOut(…)`
+  - `SoldPrice(variant, …)` → `variant.SoldPrice(…)`
+  - `SoldPriceFrom(…)` → `ExchangeRate.SoldPriceFrom(…)`
+  - `Spec(…)` → `ProductSpec.ValueOf(…)`
+  - `SpecFor(…)` → `ProductSpec.ForProduct(…)`
+  - `StartAgeCheck(…)` → `AgeCheck.Start(…)`
+  - `StartDownload(…)` → `Download.Start(…)`
+  - `StartExchangeRates()` → `RateWatch.Start()`
+  - `StatusText(order)` → `order.StatusText()`
+  - `StockAt(…)` → `StockLocation.StockHeldAt(…)`
+  - `StockByLocation()` → `Variant.StockByLocation()`
+  - `StopExchangeRates()` → `RateWatch.Stop()`
+  - `StoreCreditKey()` → `StoreCredit.PaymentKey()`
+  - `TakeOfferedDescription(…)` → `OfferedDescription.Adopt(…)`
+  - `TermsVersion(…)` → `ShopCheckout.TermsVersion(…)`
+  - `TheShop()` → `ShopSettings.TheShop()`
+  - `TopSellers(…)` → `Product.TopSellers(…)`
+  - `TotalsFor(…)` → `ShopTotals.OverDays(…)`
+  - `Transfers()` → `StockTransfer.Transfers()`
+  - `TurnProductWriterOff()` → `ProductWriterState.TurnOff()`
+  - `TurnProductWriterOn()` → `ProductWriterState.TurnOn()`
+  - `UndoReturnLine(line)` → `line.Undo()`
+  - `UnpaidInvoices()` → `WholesaleAccount.UnpaidInvoices()`
+  - `UpdateLocation(location, …)` → `location.Revise(…)`
+  - `UseStoreCredit(…)` → `StoreCredit.Use(…)`
+  - `UsingStoreCredit()` → `StoreCredit.InUse()`
+  - `VariantLabel(variant)` → `variant.Label()`
+  - `VariantName(…)` → `BagLine.VariantName(…)`
+  - `VatCountryOf(shop, …)` → `shop.VatCountryOf(…)`
+  - `VatIn(…)` → `ReturnRequest.VatIn(…)`
+  - `VatInShopCurrency(invoice, …)` → `invoice.VatInShopCurrency(…)`
+  - `VatRateFor(product, …)` → `product.VatRateFor(…)`
+  - `ViewedProduct(…)` → `ProductDayViews.ViewedProduct(…)`
+  - `ViewOf(check, …)` → `check.View(…)`
+  - `VoidGiftCard(card, …)` → `card.Void(…)`
+  - `WholesalePrice(list, …)` → `list.WholesalePrice(…)`
+- No longer public, so a project cannot call them: `AddOnFailed(…)`, `AddOnRating(…)`, `CanBuyNow(…)`, `ChoiceFor(…)`, `CollectLocation(…)`, `CounterDescription(…)`, `CountsAsBought(…)`, `Amount(…)`, `DeliveryStockProblem(…)`, `FeedField(…)`, `FeedItem(…)`, `FeedTitle(…)`, `FetchRates(…)`, `FiguresSince(…)`, `FulfilmentFor(…)`, `GoodsOf(…)`, `HomeVatPercent(…)`, `ImportRow(…)`, `InReadersLanguage(…)`, `IsDefaultLocation(…)`, `IsGtin(…)`, `LocationAddress(…)`, `MarginOf(…)`, `OfferedTo(…)`, `ParseAmount(…)`, `PerSheetUnit(…)`, `ProductColumns()`, `SellRefusal(…)`, `TellErased(…)`, `ZeroDecimalCurrency(…)`, `AdjustmentsFor(…)`, `Converted(…)`, `CountBoughtTogether(…)`, `CountryCode(…)`, `CustomsFor(…)`, `DeliveryChoicesFor(…)`, `DeliveryOptionOf(…)`, `FeedId(…)`, `FillFromTheDesk(…)`, `FulfilmentOf(…)`, `GoogleCategoryOf(…)`, `HandPayInstructions(…)`, `InsideEuCustoms(…)`, `InvoiceDaysFor(…)`, `IsEuPrefix(…)`, `LeftOf(…)`, `LocationName(…)`, `NetOf(…)`, `NoteSaleForAnalytics(…)`, `OfferedNow(…)`, `PrefixCountry(…)`, `PriceOf(…)`, `ProductFeed(…)`, `RankOf(…)`, `RefundStatus(…)`, `ReverseChargeApplies(…)`, `ReverseChargePricing(…)`, `SameLocation(…)`, `SenderAt(…)`, `ShopOutside(…)`, `StockNote(…)`, `StockOf(…)`, `StopSelling(…)`, `SwitchBagCurrency(…)`, `VatSeal(…)`, `VisitSaleCurrency(…)`, `WholesaleOf(…)`, `WholesaleOfBag(…)`, `WholesaleProblem(…)`, `XmlText(…)`, `FeedPrice(…)`, `AgeOn(…)`, `ArmBagReminder(…)`, `BagGoodsSubtotal(…)`, `Blank(…)`, `CheckDelivery(…)`, `CreditReturn(…)`, `CreditWholeOrder(…)`, `EndBagLinks(…)`, `EndBagLinksIfEmpty(…)`, `ExchangeWay(…)`, `FirstName(…)`, `ForgetMethodAtProvider(…)`, `GiftAmountNow(…)`, `GiftCardVatNote(…)`, `GoneSentence(…)`, `IsBeingPrepared(…)`, `IssueInvoice(…)`, `KeepPaymentMethod(…)`, `LastTouched(…)`, `MailShop(…)`, `OrderPageLink(…)`, `OrderPageViewOf(…)`, `PackingSlipPdf(…)`, `PickupPointText(…)`, `PlacementOf(…)`, `PointLine(…)`, `PriceProblem(…)`, `PricingCountry(…)`, `RegionOfPart(…)`, `RemindAboutBag(…)`, `ReturnWhatNext(…)`, `SameRows(…)`, `SellerBlock(…)`, `SendOut(…)`, `SendStockAlerts(…)`, `Share(…)`, `ShopAccountExistsMail(…)`, `ShopAddressChangedMail(…)`, `ShopBackInStock(…)`, `ShopBagReminder(…)`, `ShopCampaignMail(…)`, `ShopConfirmAddressMail(…)`, `ShopDownloadsMail(…)`, `ShopGiftCardMail(…)`, `ShopGiftCode(…)`, `ShopListConfirmation(…)`, `ShopMailPreviewKinds(…)`, `ShopNotice(…)`, `ShopOrderButton(…)`, `ShopOrderMessage(…)`, `ShopPasswordResetMail(…)`, `ShopPayLinkMail(…)`, `ShopReturnCode(…)`, `ShopReturnInstructions(…)`, `ShopStoreCreditMail(…)`, `TakePayment(…)`, `TellCustomer(…)`, `VatDue(…)`, `VatLines(…)`, `VatRateOf(…)`, `WithCredit(…)`, `WithdrawalAddressee(…)`, `WithdrawalText(…)`, `WordsBlockOf(…)`, `AgeCheckValidFor(…)`, `AgeSeal(…)`, `AskAboutCard(…)`, `AskForDifference(…)`, `BookReturnParcel(…)`, `CardHash(…)`, `CardVatPercent(…)`, `CheckReturnable(…)`, `CloseDownloads(…)`, `CreditFor(…)`, `CreditNote(…)`, `CreditViewOf(…)`, `DataLink(…)`, `DownloadsOf(…)`, `ErasureBlockedBy(…)`, `ForgetAgeChecks(…)`, `ForgetContact(…)`, `ForgetSavedMethods(…)`, `GiftCardFor(…)`, `GiftCardInShopMoney(…)`, `GiftCardNote(…)`, `GiftCardOf(…)`, `GiftCardProblem(…)`, `GiftCardUses(…)`, `GiftCardsFor(…)`, `GiftCardsPending(…)`, `GiftCardsUnspent(…)`, `GiveBackWords(…)`, `GiveCreditBack(…)`, `GiveGiftCardsBack(…)`, `IssueGiftCards(…)`, `LocalDay(…)`, `MakeExchange(…)`, `NewCardCode(…)`, `NewGiftCard(…)`, `NormalCardCode(…)`, `OpenDownloads(…)`, `OpenHandle(…)`, `Overlap(…)`, `PostCredit(…)`, `Reduced(…)`, `RefundThrough(…)`, `ReissueRefusal(…)`, `ReturnSettledSubject(…)`, `ReturnSettledText(…)`, `SettleNotPackedLines(…)`, `ShopLanguageName(…)`, `ShopLanguageOf(…)`, `ShopNotifyMe(…)`, `SinglePurposePaid(…)`, `TakeCredit(…)`, `TakeGiftCards(…)`, `TakeRefundedCard(…)`, `TellAboutCredit(…)`, `UnusedCardsOf(…)`, `UsableCards(…)`, `VerifiedAgeCheck(…)`, `VoidCardsSoldBy(…)`, `VoucherVatOf(…)`, `WriteOffCard(…)`. They are the package's own now.
+- Removed, as nothing called them: `BagAdjustments(…)` (the bag's add-on adjustments: `CheckoutQuote(delivery, country).Adjustments`) and `IsUnder(…)` (compare a category's `Parent`, up to two levels).
+- Their classes are in a new namespace: `using Osysharp.Shop;`.
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.Shop@2;`, then the calls above.
+
 ## 1.15.1
 - A customer's data export, a settled return's mail text, and the refund and gift-code mails no longer read the shop's
   settings a second time for nothing.

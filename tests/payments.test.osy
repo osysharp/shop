@@ -30,7 +30,7 @@ string SignedBy(string secret, string payload) {
 string StripePosts(string payload, string signature, string apiKey) {
   var headers = new Dictionary<string, string>();
   headers.Add("Stripe-Signature", signature);
-  return ApplyPaymentEvents(new StripePayments { ApiKey = apiKey, WebhookSecret = "whsec_demo" }.HandleEvent(payload, headers));
+  return ShopPayments.ApplyEvents(new StripePayments { ApiKey = apiKey, WebhookSecret = "whsec_demo" }.HandleEvent(payload, headers));
 }
 
 /// An order for the Chelsea (€190) chosen to be paid by card, then paid through Stripe's signed webhook. Stub
@@ -80,9 +80,9 @@ void the_return_page_asks_stripe_and_pays_only_this_order() {
   Http.Get.Stub((url, headers) => new HttpResponse { StatusCode = 200,
     Body = "{\"id\":\"cs_7\",\"payment_status\":\"paid\",\"amount_total\":19000,\"client_reference_id\":\"" + reference
          + "\",\"payment_intent\":\"pi_7\"}" });
-  Assert.False(CheckPayment(LinkOf(reference), "klarna-cs_7").Paid);   // this order was not paid with Klarna
-  Assert.False(CheckPayment(LinkOf(reference), "cancelled").Paid);
-  Assert.True(CheckPayment(LinkOf(reference), "stripe-cs_7").Paid);
+  Assert.False(ShopPayments.Check(LinkOf(reference), "klarna-cs_7").Paid);   // this order was not paid with Klarna
+  Assert.False(ShopPayments.Check(LinkOf(reference), "cancelled").Paid);
+  Assert.True(ShopPayments.Check(LinkOf(reference), "stripe-cs_7").Paid);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
     Workflow.Settle(order);
@@ -97,11 +97,11 @@ void a_reloaded_return_page_answers_paid_from_the_shops_own_record() {
   Http.Get.Stub((url, headers) => new HttpResponse { StatusCode = 200,
     Body = "{\"id\":\"cs_7\",\"payment_status\":\"paid\",\"amount_total\":19000,\"client_reference_id\":\"" + reference
          + "\",\"payment_intent\":\"pi_7\"}" });
-  Assert.True(CheckPayment(LinkOf(reference), "stripe-cs_7").Paid);
+  Assert.True(ShopPayments.Check(LinkOf(reference), "stripe-cs_7").Paid);
   runas (Desk) { Workflow.Settle(Order.Single(o => o.Reference == reference)); }
   // The provider now has nothing to say (Klarna's session is spent once its order is placed): a reload still reads Paid.
   Http.Get.Stub((url, headers) => new HttpResponse { StatusCode = 404, Body = "" });
-  Assert.True(CheckPayment(LinkOf(reference), "stripe-cs_7").Paid);
+  Assert.True(ShopPayments.Check(LinkOf(reference), "stripe-cs_7").Paid);
 }
 
 [Test(Floor)]

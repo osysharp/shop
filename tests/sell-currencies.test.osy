@@ -11,21 +11,21 @@ using Osysharp.Workflow;
 /// The floor shop in kronor — 25 % VAT, 79 kr delivery, free from 1,000 kr — with the rates running and euros SOLD.
 void KronorShopSellingEuros() {
   runas (Desk) {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     shop.Currency = "SEK"; shop.CurrencySymbol = "kr"; shop.SymbolAfter = true;
     shop.DeliveryFee = 79m; shop.FreeDeliveryFrom = 1000m; shop.VatPercent = 25m;
     UnitOfWork.Commit();
-    StartExchangeRates();
+    RateWatch.Start();
     Workflow.Settle(RateWatch.Single());
-    SellInCurrency("EUR", true);
+    ExchangeRate.SellInCurrency("EUR", true);
   }
 }
 
 /// A visit that chose euros, with `size` of the loafer in its bag.
 void EuroBag(string visitId, string product, string size) {
   runas (new Visitor { Id = visitId }) {
-    ShowPricesIn("EUR");
-    Assert.Equal("", AddToBag(Pick(product, size), 1));
+    VisitCurrency.ShowPricesIn("EUR");
+    Assert.Equal("", MyBag.Put(Pick(product, size), 1));
   }
 }
 
@@ -38,46 +38,46 @@ HttpResponse CardSession() {
 Receipt EuroOrderByCard(string visitId) {
   runas (new Visitor { Id = visitId }) {
     runas (Maja) {
-      return PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", "");
+      return Order.Place("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", "");
     }
   }
 }
 
 [Test(Floor)]
 void a_converted_price_is_rounded_to_the_nearest_price_the_currency_rule_allows() {
-  Assert.Equal(14.95m, NicePrice(15.20m, PriceRounding.To95));   // 14.95 is 0.25 away, 15.95 is 0.75
-  Assert.Equal(15.95m, NicePrice(15.60m, PriceRounding.To95));
-  Assert.Equal(15.90m, NicePrice(15.44m, PriceRounding.To90));
-  Assert.Equal(16m, NicePrice(15.5m, PriceRounding.Whole));
-  Assert.Equal(15m, NicePrice(17.4m, PriceRounding.ToFive));
-  Assert.Equal(10m, NicePrice(14.9m, PriceRounding.ToTen));
-  Assert.Equal(15.21m, NicePrice(15.205m, PriceRounding.Cents));
-  Assert.Equal(0.95m, NicePrice(0.30m, PriceRounding.To95));      // never rounded away to nothing
-  Assert.Equal(5m, NicePrice(1m, PriceRounding.ToFive));
+  Assert.Equal(14.95m, ExchangeRate.NicePrice(15.20m, PriceRounding.To95));   // 14.95 is 0.25 away, 15.95 is 0.75
+  Assert.Equal(15.95m, ExchangeRate.NicePrice(15.60m, PriceRounding.To95));
+  Assert.Equal(15.90m, ExchangeRate.NicePrice(15.44m, PriceRounding.To90));
+  Assert.Equal(16m, ExchangeRate.NicePrice(15.5m, PriceRounding.Whole));
+  Assert.Equal(15m, ExchangeRate.NicePrice(17.4m, PriceRounding.ToFive));
+  Assert.Equal(10m, ExchangeRate.NicePrice(14.9m, PriceRounding.ToTen));
+  Assert.Equal(15.21m, ExchangeRate.NicePrice(15.205m, PriceRounding.Cents));
+  Assert.Equal(0.95m, ExchangeRate.NicePrice(0.30m, PriceRounding.To95));      // never rounded away to nothing
+  Assert.Equal(5m, ExchangeRate.NicePrice(1m, PriceRounding.ToFive));
 }
 
 [Test(Floor)]
 void a_sold_currency_prices_from_the_price_list_else_converts_and_rounds() {
   KronorShopSellingEuros();
-  runas (Desk) { SetVariantPrice(Pick("Loafer", "39"), "EUR", "12"); }
+  runas (Desk) { Pick("Loafer", "39").SetPrice("EUR", "12"); }
   runas (new Visitor { Id = "v-sell-list" }) {
-    ShowPricesIn("EUR");
-    Assert.Equal("", AddToBag(Pick("Loafer", "38"), 1));
-    Assert.Equal("", AddToBag(Pick("Loafer", "39"), 1));
-    var lines = BagFor(false)!.Lines.ToList();
+    VisitCurrency.ShowPricesIn("EUR");
+    Assert.Equal("", MyBag.Put(Pick("Loafer", "38"), 1));
+    Assert.Equal("", MyBag.Put(Pick("Loafer", "39"), 1));
+    var lines = MyBag.Current(false)!.Lines.ToList();
     // 120 kr is €10.60 — made €10.95, the nearest price ending .95; the 39 has its own €12.
-    Assert.Equal(10.95m, LinePrice(lines.Single(l => l.Variant.Size == "38")));
-    Assert.Equal(12m, LinePrice(lines.Single(l => l.Variant.Size == "39")));
-    var quote = CheckoutQuote("collect", "");
+    Assert.Equal(10.95m, lines.Single(l => l.Variant.Size == "38").UnitPrice());
+    Assert.Equal(12m, lines.Single(l => l.Variant.Size == "39").UnitPrice());
+    var quote = ShopCheckout.Quote("collect", "");
     Assert.Equal("EUR", quote.Currency);
     Assert.Equal(22.95m, quote.Total);
     Assert.Equal(4.59m, quote.Vat);                                 // 22.95 × 25/125, in euros
-    Assert.Equal("", LineProblem(lines.First()));                   // the switch is not a price that moved
+    Assert.Equal("", lines.First().Problem());                   // the switch is not a price that moved
   }
   // A page reads the same price off the rows it loaded with the variant.
   var rate = ExchangeRate.Single(r => r.Currency == "EUR");
-  Assert.Equal(12m, SoldPriceFrom(Pick("Loafer", "39").Prices.ToArray(), 120m, rate));
-  Assert.Equal(10.95m, SoldPriceFrom(Pick("Loafer", "38").Prices.ToArray(), 120m, rate));
+  Assert.Equal(12m, ExchangeRate.SoldPriceFrom(Pick("Loafer", "39").Prices.ToArray(), 120m, rate));
+  Assert.Equal(10.95m, ExchangeRate.SoldPriceFrom(Pick("Loafer", "38").Prices.ToArray(), 120m, rate));
 }
 
 [Test(Floor)]
@@ -107,13 +107,13 @@ void an_order_in_a_sold_currency_is_placed_invoiced_and_charged_in_it_with_the_d
     Assert.Equal(10.95m, invoice.Total);
     Assert.Equal(0.08833532m, invoice.Rate);
     // The VAT stated in kronor too, at the invoice's rate (art. 230): 2.19 / 0.08833532 = 24.79.
-    var lines = VatInShopCurrency(invoice, [25m], [2.19m]);
+    var lines = invoice.VatInShopCurrency([25m], [2.19m]);
     Assert.Contains("1 EUR = 11.3205 SEK", lines[0]);
     Assert.Contains("article 230", lines[0]);
     Assert.Equal("VAT 25 % in SEK: 24.79 kr", lines[1]);
-    Assert.Equal("€10.95", OrderMoney(order.Total, order));
-    Assert.Equal(123.96m, InShopMoney(order.Total, order));         // the figures count it in kronor
-    Assert.True(ReceiptPdf(order).Length > 0);
+    Assert.Equal("€10.95", ShopSettings.OrderMoney(order.Total, order));
+    Assert.Equal(123.96m, Product.InShopMoney(order.Total, order));         // the figures count it in kronor
+    Assert.True(order.ReceiptPdf().Length > 0);
   }
 }
 
@@ -121,13 +121,13 @@ void an_order_in_a_sold_currency_is_placed_invoiced_and_charged_in_it_with_the_d
 void a_shown_currency_beside_it_is_still_an_estimate_charged_in_the_shops_own() {
   KronorShopSellingEuros();
   runas (new Visitor { Id = "v-sell-usd" }) {
-    ShowPricesIn("USD");
-    Assert.Equal("", AddToBag(Pick("Loafer", "38"), 1));
-    Assert.Null(BagFor(false)!.Currency);
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "");
+    VisitCurrency.ShowPricesIn("USD");
+    Assert.Equal("", MyBag.Put(Pick("Loafer", "38"), 1));
+    Assert.Null(MyBag.Current(false)!.Currency);
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "");
     Assert.Equal("SEK", receipt.Currency);
     Assert.Equal(120m, receipt.Total);
-    Assert.Equal("≈ $12.06 · charged as 120 kr", ChargedAs(120m, ExchangeRate.Single(r => r.Currency == "USD"), TheShop()));
+    Assert.Equal("≈ $12.06 · charged as 120 kr", ShopSettings.ChargedAs(120m, ExchangeRate.Single(r => r.Currency == "USD"), ShopSettings.TheShop()));
   }
 }
 
@@ -137,20 +137,20 @@ void delivery_in_a_sold_currency_has_its_own_price_and_its_own_free_threshold() 
   EuroBag("v-sell-ship", "Loafer", "38");
   runas (new Visitor { Id = "v-sell-ship" }) {
     // 79 kr is €6.98 — €6.95; the shop's 1,000 kr threshold is €88.34 — €87.95, not reached by €10.95.
-    Assert.Equal(6.95m, DeliveryChoices("SE").Single(d => d.Id == "flat").Price);
+    Assert.Equal(6.95m, StockLocation.DeliveryChoices("SE").Single(d => d.Id == "flat").Price);
   }
   runas (Desk) {
-    SetSoldDeliveryPrice("EUR", "flat", "5");
-    SetCurrencySale("EUR", PriceRounding.To95, 20m);
-    Assert.Equal(87.95m, SoldCurrenciesOnTheDesk().Single().FreeDeliveryConverted);
+    SoldDeliveryPrice.Set("EUR", "flat", "5");
+    ExchangeRate.SetCurrencySale("EUR", PriceRounding.To95, 20m);
+    Assert.Equal(87.95m, ExchangeRate.SoldCurrenciesOnTheDesk().Single().FreeDeliveryConverted);
   }
   runas (new Visitor { Id = "v-sell-ship" }) {
-    Assert.Equal(5m, DeliveryChoices("SE").Single(d => d.Id == "flat").Price);   // its own euro price
-    Assert.Equal("", AddToBag(Pick("Chelsea", "38"), 1));                         // €16.95 more: €27.90 ≥ €20
-    Assert.Equal(0m, DeliveryChoices("SE").Single(d => d.Id == "flat").Price);
+    Assert.Equal(5m, StockLocation.DeliveryChoices("SE").Single(d => d.Id == "flat").Price);   // its own euro price
+    Assert.Equal("", MyBag.Put(Pick("Chelsea", "38"), 1));                         // €16.95 more: €27.90 ≥ €20
+    Assert.Equal(0m, StockLocation.DeliveryChoices("SE").Single(d => d.Id == "flat").Price);
   }
-  runas (Desk) { SetSoldDeliveryPrice("EUR", "flat", ""); }                        // off the table: converted again
-  runas (Desk) { Assert.Equal("", SoldCurrenciesOnTheDesk().Single().Delivery.Single(d => d.Id == "flat").Set); }
+  runas (Desk) { SoldDeliveryPrice.Set("EUR", "flat", ""); }                        // off the table: converted again
+  runas (Desk) { Assert.Equal("", ExchangeRate.SoldCurrenciesOnTheDesk().Single().Delivery.Single(d => d.Id == "flat").Set); }
 }
 
 [Test(Floor)]
@@ -158,27 +158,27 @@ void a_way_to_pay_that_cannot_take_the_currency_is_not_offered_and_the_desk_says
   KronorShopSellingEuros();
   EuroBag("v-sell-pay", "Loafer", "38");
   runas (new Visitor { Id = "v-sell-pay" }) {
-    var keys = PaymentChoices(true).Select(p => p.Key).ToList();
+    var keys = ProviderChoice.PaymentChoices(true).Select(p => p.Key).ToList();
     Assert.Contains("stripe", keys);
     Assert.DoesNotContain("banktransfer", keys);   // paid into the shop's kronor account
     Assert.DoesNotContain("oncollection", keys);
     Assert.DoesNotContain("kronor", keys);         // kronor only, as Swish
     Assert.Contains("klarna", keys);               // the shop's Klarna market is Germany, which pairs with euros
-    Assert.Throws<Exception>(() => PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", ""));
+    Assert.Throws<Exception>(() => Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", ""));
   }
   // Klarna takes euros from a buyer in a euro country, and kronor from one in Sweden — each country's own currency.
-  Assert.Contains("klarna", PaymentChoicesIn(false, "EUR", "DE").Select(p => p.Key).ToList());
-  Assert.DoesNotContain("klarna", PaymentChoicesIn(false, "EUR", "SE").Select(p => p.Key).ToList());
-  Assert.Contains("klarna", PaymentChoicesIn(false, "SEK", "SE").Select(p => p.Key).ToList());
-  Assert.DoesNotContain("klarna", PaymentChoicesIn(true, "SEK", "").Select(p => p.Key).ToList());   // its market: Germany
-  Assert.Contains("banktransfer", PaymentChoicesIn(true, "SEK", "").Select(p => p.Key).ToList());
+  Assert.Contains("klarna", ProviderChoice.PaymentChoicesIn(false, "EUR", "DE").Select(p => p.Key).ToList());
+  Assert.DoesNotContain("klarna", ProviderChoice.PaymentChoicesIn(false, "EUR", "SE").Select(p => p.Key).ToList());
+  Assert.Contains("klarna", ProviderChoice.PaymentChoicesIn(false, "SEK", "SE").Select(p => p.Key).ToList());
+  Assert.DoesNotContain("klarna", ProviderChoice.PaymentChoicesIn(true, "SEK", "").Select(p => p.Key).ToList());   // its market: Germany
+  Assert.Contains("banktransfer", ProviderChoice.PaymentChoicesIn(true, "SEK", "").Select(p => p.Key).ToList());
   runas (Desk) {
-    var notOffered = string.Join("\n", SoldCurrenciesOnTheDesk().Single(s => s.Currency == "EUR").NotOffered);
+    var notOffered = string.Join("\n", ExchangeRate.SoldCurrenciesOnTheDesk().Single(s => s.Currency == "EUR").NotOffered);
     Assert.Contains("Bank transfer is paid into the shop's own account, in SEK", notOffered);
     Assert.Contains("Kronor: This moves Swedish kronor only", notOffered);
     Assert.DoesNotContain("Klarna", notOffered);
     // …and in the shop's own kronor, the desk says why Klarna (a German market) is not offered.
-    Assert.Equal("Klarna takes EUR from a buyer in DE, not SEK.", Providers().Single(r => r.Key == "klarna").NotReady);
+    Assert.Equal("Klarna takes EUR from a buyer in DE, not SEK.", ProviderChoice.Providers().Single(r => r.Key == "klarna").NotReady);
   }
 }
 
@@ -189,12 +189,12 @@ void a_gift_card_is_in_the_currency_it_was_bought_in_and_pays_only_for_an_order_
   var reference = "";
   Http.Post.Stub((url, body) => CardSession());
   runas (new Visitor { Id = "v-sell-card" }) {
-    ShowPricesIn("EUR");
+    VisitCurrency.ShowPricesIn("EUR");
     // The shop's bounds, 10 kr to 500 kr, are €0.88 to €44.17 in euros.
-    Assert.Contains("€0.88 to €44.17", AddGiftCardToBag(CardOf("Your amount"), 50m, "Maja", "Anna", "anna@example.test", "", null));
-    Assert.Equal("", AddGiftCardToBag(CardOf("Your amount"), 40m, "Maja", "Anna", "anna@example.test", "", null));
+    Assert.Contains("€0.88 to €44.17", GiftCardChoice.PutInBag(CardOf("Your amount"), 50m, "Maja", "Anna", "anna@example.test", "", null));
+    Assert.Equal("", GiftCardChoice.PutInBag(CardOf("Your amount"), 40m, "Maja", "Anna", "anna@example.test", "", null));
     runas (Maja) {
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", NothingToShipId(), "stripe", "", "", "", "SE").Reference;
+      reference = Order.Place("Maja Berg", "maja@example.test", "", StockLocation.NothingToShipId(), "stripe", "", "", "", "SE").Reference;
     }
   }
   runas (Desk) {
@@ -208,19 +208,19 @@ void a_gift_card_is_in_the_currency_it_was_bought_in_and_pays_only_for_an_order_
     Assert.Equal(0.08833532m, card.Rate);
   }
   var code = CodeMailedTo("anna@example.test");
-  Assert.Equal("EUR", GiftCardBalance(code).Currency);
+  Assert.Equal("EUR", GiftCard.BalanceOf(code).Currency);
   // In kronor it is refused, and says how to spend it; in euros it pays.
   Bag("v-sell-card-sek", "Loafer", "38", 1);
   runas (new Visitor { Id = "v-sell-card-sek" }) {
-    Assert.Throws<Exception>(() => ApplyGiftCard(code));
+    Assert.Throws<Exception>(() => BagGiftCard.Apply(code));
   }
   EuroBag("v-sell-card-eur", "Loafer", "38");
   runas (new Visitor { Id = "v-sell-card-eur" }) {
-    Assert.Equal($"Gift card ending {code.Substring(15, 4)}, €40 to spend", ApplyGiftCard(code));
-    Assert.Equal(10.95m, CheckoutQuote("collect", "").GiftCards);
+    Assert.Equal($"Gift card ending {code.Substring(15, 4)}, €40 to spend", BagGiftCard.Apply(code));
+    Assert.Equal(10.95m, ShopCheckout.Quote("collect", "").GiftCards);
     // Switched to kronor, the card stays on the bag and pays nothing.
-    ShowPricesIn("SEK");
-    Assert.Equal(0m, CheckoutQuote("collect", "").GiftCards);
+    VisitCurrency.ShowPricesIn("SEK");
+    Assert.Equal(0m, ShopCheckout.Quote("collect", "").GiftCards);
   }
 }
 
@@ -228,7 +228,7 @@ void a_gift_card_is_in_the_currency_it_was_bought_in_and_pays_only_for_an_order_
 void store_credit_is_the_shops_own_money_and_an_order_in_euros_is_refunded_the_way_it_was_paid() {
   KronorShopSellingEuros();
   runas (Desk) {
-    GrantCredit(Maja, 50m, "A late parcel");
+    ShopAccount.Single(s => s.Email == "maja@example.test").GrantCredit(50m, "A late parcel");
     Workflow.Settle(StoreCreditGrant.Single());
   }
   EuroBag("v-sell-credit", "Loafer", "38");
@@ -236,8 +236,8 @@ void store_credit_is_the_shops_own_money_and_an_order_in_euros_is_refunded_the_w
   var reference = "";
   runas (new Visitor { Id = "v-sell-credit" }) {
     runas (Maja) {
-      UseStoreCredit(true);
-      Assert.Equal(0m, CheckoutQuote("collect", "").Credit);     // kronor credit does not pay a euro order
+      StoreCredit.Use(true);
+      Assert.Equal(0m, ShopCheckout.Quote("collect", "").Credit);     // kronor credit does not pay a euro order
     }
   }
   reference = EuroOrderByCard("v-sell-credit").Reference;
@@ -251,18 +251,18 @@ void store_credit_is_the_shops_own_money_and_an_order_in_euros_is_refunded_the_w
   }
   runas (Maja) {
     var line = OrderLine.Single(l => l.Order.Reference == reference);
-    Assert.Throws<Exception>(() => ReturnItem(line, 1, "Too small", true));
+    Assert.Throws<Exception>(() => ReturnRequest.Open(line, 1, "Too small", true));
   }
   // Refunded in part by the desk: the credit note is in euros, its VAT the euro VAT.
   runas (Desk) {
     var line = OrderLine.Single(l => l.Order.Reference == reference);
-    var ret = RefundPart(line, 1, "Too small", true);
+    var ret = ReturnRequest.RefundPart(line, 1, "Too small", true);
     Workflow.Settle(ret);
     var note = CreditNote.Single(c => c.Invoice.Order.Reference == reference);
     Assert.Equal(10.95m, note.Total);
     Assert.Equal(2.19m, note.Vat);
     Assert.Equal(0m, note.ToStoreCredit);
-    Assert.Equal(50m, CreditBalanceOf(Maja));
+    Assert.Equal(50m, StoreCredit.BalanceOf(Maja));
   }
 }
 
@@ -278,7 +278,7 @@ void an_agreed_price_is_placed_in_its_own_currency_and_never_in_another() {
     UnitOfWork.Commit();
   }
   runas (new Visitor { Id = "v-sell-plan" }) {
-    var refused = Assert.Throws<Exception>(() => PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", ""));
+    var refused = Assert.Throws<Exception>(() => Order.Place("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", ""));
     Assert.Contains("Every month was agreed in SEK, and your bag is in EUR now", refused.Message);
   }
   runas (Desk) {
@@ -290,7 +290,7 @@ void an_agreed_price_is_placed_in_its_own_currency_and_never_in_another() {
   }
   runas (new Visitor { Id = "v-sell-plan" }) {
     Http.Post.Stub((url, body) => CardSession());
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", "");
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "collect", "stripe", "", "", "", "");
     Assert.Equal("EUR", receipt.Currency);
     Assert.Equal(8.95m, receipt.Total);
   }
@@ -303,10 +303,10 @@ void a_stale_rate_sells_nothing_and_the_bag_is_priced_in_kronor_again() {
   RatesInTests.Stub(() => throw new ExternalServiceException("The bank is closed."));
   TestClock.Advance(TimeSpan.FromDays(7));
   runas (new Visitor { Id = "v-sell-stale" }) {
-    var line = BagFor(false)!.Lines.Single();
-    Assert.Equal(120m, LinePrice(line));
-    Assert.Equal("SEK", CheckoutQuote("collect", "").Currency);
-    Assert.Contains("out of date", LineProblem(line));
+    var line = MyBag.Current(false)!.Lines.Single();
+    Assert.Equal(120m, line.UnitPrice());
+    Assert.Equal("SEK", ShopCheckout.Quote("collect", "").Currency);
+    Assert.Contains("out of date", line.Problem());
   }
 }
 
@@ -314,17 +314,17 @@ void a_stale_rate_sells_nothing_and_the_bag_is_priced_in_kronor_again() {
 void the_price_list_goes_out_to_a_spreadsheet_and_back() {
   KronorShopSellingEuros();
   runas (Desk) {
-    SetVariantPrice(Pick("Loafer", "39"), "EUR", "12");
-    var csv = ProductsCsv();
+    Pick("Loafer", "39").SetPrice("EUR", "12");
+    var csv = ProductSheet.Export();
     Assert.Contains("Category,Price EUR", csv);
     Assert.Contains(",12.00", csv);
     var slug = Pick("Chelsea", "38").Product.Slug;
-    var report = ImportProductsCsv($"Slug,Size,Price EUR\n{slug},38,15.50\nloafer,39,-\n", true);
+    var report = ProductSheet.Import($"Slug,Size,Price EUR\n{slug},38,15.50\nloafer,39,-\n", true);
     Assert.Empty(report.Problems);
     Assert.Equal(2, report.Changed);
     Assert.Equal(15.50m, VariantPrice.Single(p => p.Variant == Pick("Chelsea", "38")).Price);
     Assert.False(VariantPrice.Any(p => p.Variant == Pick("Loafer", "39")));
-    var refused = ImportProductsCsv($"Slug,Size,Price EUR\n{slug},38,cheap\n", true);
+    var refused = ProductSheet.Import($"Slug,Size,Price EUR\n{slug},38,cheap\n", true);
     Assert.Contains("Price EUR", refused.Problems.Single().Message);
   }
 }
@@ -336,13 +336,13 @@ OrderStatus ForgedEuroOrder(string visitId, string reference, string? currency, 
   var sale = ExchangeRate.Single(r => r.Currency == "EUR");
   var status = OrderStatus.Placed;
   runas (new Visitor { Id = visitId }) {
-    var collect = DeliveryChoices("").Single(d => d.Id == "collect");
+    var collect = StockLocation.DeliveryChoices("").Single(d => d.Id == "collect");
     // …placed from her own visit, as the checkout records it — which is also what lets her read it back.
     var order = new Order { VisitId = visitId, Fulfilment = Fulfilment.Collect, DeliveryMethod = "collect", DeliveryLabel = collect.Label,
                             PaymentMethod = "stripe", PaymentLabel = "Card", Currency = currency, Rate = rate,
                             RateDate = sale.RateDate, RateSource = sale.Source,
                             Subtotal = 10.95m, Total = 10.95m, Vat = 2.19m, HoldDays = 3,
-                            PlacedAt = DateTime.UtcNow, Reference = reference, PlacedFrom = BagFor(false),
+                            PlacedAt = DateTime.UtcNow, Reference = reference, PlacedFrom = MyBag.Current(false),
                             // The visit that writes it, as the checkout records it — an order is read by its own visit
                             //, so without it the status below reads as nothing at all.
                             VisitId = Visitor.Id };
@@ -378,18 +378,18 @@ void a_customer_cannot_state_their_own_currency_or_rate() {
 void an_add_on_hears_when_the_shop_stops_selling_a_currency_and_not_when_its_rate_goes_stale() {
   KronorShopSellingEuros();
   TestClock.Advance(TimeSpan.FromDays(7));
-  runas (Desk) { Assert.False(RateUsable(ExchangeRate.Single(r => r.Currency == "EUR"))); }
+  runas (Desk) { Assert.False(ExchangeRate.Usable(ExchangeRate.Single(r => r.Currency == "EUR"))); }
   Assert.Equal(0, AddOnHeard.Count(h => h.What.StartsWith("not sold")));
   runas (Desk) {
-    SellInCurrency("EUR", false);
-    SellInCurrency("EUR", false);                                                // already only shown: heard once
+    ExchangeRate.SellInCurrency("EUR", false);
+    ExchangeRate.SellInCurrency("EUR", false);                                                // already only shown: heard once
   }
   Assert.Equal(["not sold EUR at 0.0883"], AddOnHeard.Where(h => h.What.StartsWith("not sold")).Select(h => h.What).ToList());
   // Sold again, then every rate stopped: heard again — before the rate goes.
   runas (Desk) {
-    FetchExchangeRatesNow();
-    SellInCurrency("EUR", true);
-    StopExchangeRates();
+    RateWatch.FetchNow();
+    ExchangeRate.SellInCurrency("EUR", true);
+    RateWatch.Stop();
   }
   Assert.Equal(2, AddOnHeard.Count(h => h.What == "not sold EUR at 0.0883"));
   Assert.Equal(0, AddOnHeard.Count(h => h.What.StartsWith("not sold USD")));    // only shown, never sold
@@ -402,10 +402,10 @@ void an_add_on_hears_when_the_shop_stops_selling_a_currency_and_not_when_its_rat
 string EuroCardForAnna(string visitId) {
   var reference = "";
   runas (new Visitor { Id = visitId }) {
-    ShowPricesIn("EUR");
-    Assert.Equal("", AddGiftCardToBag(CardOf("Your amount"), 40m, "Maja", "Anna", "anna@example.test", "Happy birthday", null));
+    VisitCurrency.ShowPricesIn("EUR");
+    Assert.Equal("", GiftCardChoice.PutInBag(CardOf("Your amount"), 40m, "Maja", "Anna", "anna@example.test", "Happy birthday", null));
     runas (Maja) {
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", NothingToShipId(), "stripe", "", "", "", "SE").Reference;
+      reference = Order.Place("Maja Berg", "maja@example.test", "", StockLocation.NothingToShipId(), "stripe", "", "", "", "SE").Reference;
     }
   }
   runas (Desk) {
@@ -429,13 +429,13 @@ void a_card_in_a_currency_no_longer_sold_is_reissued_in_the_shops_own_at_the_rat
     var card = GiftCard.Single();
     Assert.Equal(0.08833532m, card.Rate);
     // Still sold in euros: nothing to reissue — it pays for an order in euros as it is.
-    Assert.Contains("still sells in EUR", Assert.Throws<Exception>(() => ReissueGiftCard(card, "")).Message);
-    Assert.False(DeskGiftCardRows("").Single().CanReissue);
-    SellInCurrency("EUR", false);
-    var row = DeskGiftCardRows("").Single();
+    Assert.Contains("still sells in EUR", Assert.Throws<Exception>(() => card.Reissue("")).Message);
+    Assert.False(GiftCard.DeskRows("").Single().CanReissue);
+    ExchangeRate.SellInCurrency("EUR", false);
+    var row = GiftCard.DeskRows("").Single();
     Assert.True(row.CanReissue);
     Assert.Equal(452.82m, row.InShopMoney);                                      // €40 / 0.08833532
-    var again = ReissueGiftCard(card, "");
+    var again = card.Reissue("");
     Workflow.Settle(card);
     Workflow.Settle(again);
     Assert.Equal(GiftCardStatus.Voided, card.Status);
@@ -448,32 +448,32 @@ void a_card_in_a_currency_no_longer_sold_is_reissued_in_the_shops_own_at_the_rat
     Assert.Equal(card.ExpiresAt, again.ExpiresAt);                               // its last day, not a new one
     Assert.Equal("anna@example.test", again.SendTo);
     // The ledger shows both sides, each naming the other — a move, not a void written off.
-    var off = GiftCardLedger(card).First();
+    var off = card.Ledger().First();
     Assert.Equal("Reissued", off.What);
     Assert.Equal(-40m, off.Amount);
     Assert.Contains($"as …{again.Last4}", off.Note);
-    Assert.False(GiftCardLedger(card).Any(l => l.What == "Voided"));
-    var on = GiftCardLedger(again).Single();
+    Assert.False(card.Ledger().Any(l => l.What == "Voided"));
+    var on = again.Ledger().Single();
     Assert.Equal("Reissued", on.What);
     Assert.Equal(452.82m, on.Amount);
     Assert.Contains($"from …{card.Last4}", on.Note);
     Assert.Contains("1 EUR = 11.3205 SEK", on.Note);
-    var rows = DeskGiftCardRows("");
+    var rows = GiftCard.DeskRows("");
     Assert.Equal($"Reissued in SEK as …{again.Last4}", rows.Single(r => r.Ending == card.Last4).Reissue);
     Assert.Equal($"Reissued from …{card.Last4} (EUR)", rows.Single(r => r.Ending == again.Last4).Source);
-    Assert.Contains("SEK already", Assert.Throws<Exception>(() => ReissueGiftCard(again, "")).Message);
+    Assert.Contains("SEK already", Assert.Throws<Exception>(() => again.Reissue("")).Message);
     var mail = ShopMail.Single(m => m.To == "anna@example.test" && m.Text.Contains("We no longer sell in EUR"));
     Assert.Contains("452.82 kr", mail.Text);
     Assert.Contains("1 EUR = 11.3205 SEK", mail.Text);
     Assert.Contains("The old code no longer works", mail.Text);
   }
   // The old code pays nothing; the new one, mailed to Anna, pays for an order in kronor.
-  Assert.NotEqual("", GiftCardBalance(code).Problem);
+  Assert.NotEqual("", GiftCard.BalanceOf(code).Problem);
   var fresh = CodeMailedTo("anna@example.test");
   Assert.NotEqual(code, fresh);
   Bag("v-reissue-sek", "Loafer", "38", 1);
   runas (new Visitor { Id = "v-reissue-sek" }) {
-    Assert.Equal($"Gift card ending {fresh.Substring(15, 4)}, 452.82 kr to spend", ApplyGiftCard(fresh));
+    Assert.Equal($"Gift card ending {fresh.Substring(15, 4)}, 452.82 kr to spend", BagGiftCard.Apply(fresh));
   }
 }
 
@@ -482,7 +482,7 @@ void a_single_purpose_card_reissued_stays_single_purpose_with_the_vat_its_sale_p
   KronorShopSellingEuros();
   GiftShelf();
   runas (Desk) {
-    TheShop().GiftCardsAreSinglePurpose = true;
+    ShopSettings.TheShop().GiftCardsAreSinglePurpose = true;
     UnitOfWork.Commit();
   }
   Http.Post.Stub((url, body) => CardSession());
@@ -491,10 +491,10 @@ void a_single_purpose_card_reissued_stays_single_purpose_with_the_vat_its_sale_p
     var card = GiftCard.Single();
     Assert.True(card.SinglePurpose);
     // Staff do not get to change what a card was sold as — turning the setting off changes nothing for it.
-    TheShop().GiftCardsAreSinglePurpose = false;
+    ShopSettings.TheShop().GiftCardsAreSinglePurpose = false;
     UnitOfWork.Commit();
-    SellInCurrency("EUR", false);
-    var again = ReissueGiftCard(card, "The shop no longer sells in euros");
+    ExchangeRate.SellInCurrency("EUR", false);
+    var again = card.Reissue("The shop no longer sells in euros");
     Assert.True(again.SinglePurpose);
     Assert.Equal(25m, again.VatPercent);
     Assert.Equal(card.VatPercent, again.VatPercent);

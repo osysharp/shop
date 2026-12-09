@@ -58,7 +58,7 @@ void details_saved_are_there_next_time() {
   Ui.Fill("City", "Göteborg");
   Ui.Click("Save details");
   Assert.Visible("Saved.");
-  runas (Maja) { Assert.Equal("Göteborg", MyShopAccount().City); }
+  runas (Maja) { Assert.Equal("Göteborg", ShopAccount.Mine().City); }
 }
 
 [Test(Floor)]
@@ -83,11 +83,11 @@ void a_return_sent_with_the_carrier_shows_its_code_in_the_history() {
     var reference = "";
     runas (Maja) {
       Bag("v-ui-code", "Loafer", "39", 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
     }
     runas (Desk) { PayAndSend(reference); }
-    runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
+    runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference), 1, "Too big"); }
     SignInThroughTheUi("maja@example.test", "maja-pass-1");
     Ui.Click("Get a return code");
     Assert.Visible("Hand the parcel in and show this code:");

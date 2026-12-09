@@ -162,9 +162,9 @@ translations sv {
   /// shown through Exception
   error "That card is a single-purpose voucher: its VAT was paid on what it was sold for, so nothing can be added to it. Issue a new card, or give store credit." => "Det kortet är en enfunktionsvoucher: momsen betalades på det belopp det såldes för, så inget kan läggas till. Utfärda ett nytt kort, eller ge tillgodohavande.";
   /// AdjustGiftCard · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label}." => "Det kortet är {card.Status.Label}.";
+  error "That card is {this.Status.Label}." => "Det kortet är {this.Status.Label}.";
   /// AdjustGiftCard · an error message
   /// placeholders: {MoneyIn} = MoneyIn(…) (string)
   /// shown through Exception
@@ -293,6 +293,8 @@ translations sv {
   /// also in SendPayLink
   /// also in ChargeSavedMethod
   error "{order.Reference} is {order.Status.Label}, not waiting for payment." => "{order.Reference} är {order.Status.Label} och väntar inte på betalning.";
+  /// shown through ChargeSavedMethod (a member of its receiver)
+  error "{this.Reference} is {this.Status.Label}, not waiting for payment." => "{this.Reference} är {this.Status.Label} och väntar inte på betalning.";
 
   // ── CategoryTiles ──
   /// CategoryTiles · a title
@@ -527,14 +529,14 @@ translations sv {
   // ── CreditNote ──
   /// CreditNote · note
   /// placeholders: {order} = order (string)
-  /// shown through CreditNote()
+  /// shown through CreditEntryNote()
   note "Order {order}" => "Order {order}";
 
   // ── CreditNoteCode ──
   /// CreditNoteCode · a title
-  /// placeholders: {OrderPrefix} = ….OrderPrefix (string), {note.Number} = note.Number (int) — {note.Number} is a count: give one text per plural form
+  /// placeholders: {OrderPrefix} = ….OrderPrefix (string), {this.Number} = this.Number (int) — {this.Number} is a count: give one text per plural form
   /// shown through CreditNoteCode()
-  title "{OrderPrefix}CN-{note.Number}" => { one: "{OrderPrefix}CN-{note.Number}", other: "{OrderPrefix}CN-{note.Number}" };
+  title "{OrderPrefix}CN-{this.Number}" => { one: "{OrderPrefix}CN-{this.Number}", other: "{OrderPrefix}CN-{this.Number}" };
 
   // ── CreditNoteLink ──
   /// CreditNoteLink · an error message
@@ -3627,9 +3629,9 @@ translations sv {
 
   // ── PackingSlipPdf ──
   /// PackingSlipPdf · a title
-  /// placeholders: {order.Reference} = order.Reference (string), {shop.Name} = shop.Name (string)
+  /// placeholders: {this.Reference} = this.Reference (string), {shop.Name} = shop.Name (string)
   /// shown through PdfDocument.Title
-  title "Packing slip {order.Reference} — {shop.Name}" => "Följesedel {order.Reference}, {shop.Name}";
+  title "Packing slip {this.Reference} — {shop.Name}" => "Följesedel {this.Reference}, {shop.Name}";
 
   // ── PayByLink ──
   /// PayByLink · an error message
@@ -3658,6 +3660,8 @@ translations sv {
   /// also in PlaceBag
   /// also in ChargeSavedMethod
   description "{shop.Name} — order {order.Reference}" => "{shop.Name}, order {order.Reference}";
+  /// shown through ChargeSavedMethod (a member of its receiver)
+  description "{shop.Name} — order {this.Reference}" => "{shop.Name}, order {this.Reference}";
 
   // ── PickupPointsFor ──
   /// PickupPointsFor · an error message
@@ -3837,13 +3841,13 @@ translations sv {
   /// shown through PriceListTerms()
   text "{Count} prices of its own" => { one: "{Count} eget pris", other: "{Count} egna priser" };
   /// PriceListTerms · text on the page
-  /// placeholders: {l.InvoiceDays} = l.InvoiceDays (int) — {l.InvoiceDays} is a count: give one text per plural form
+  /// placeholders: {this.InvoiceDays} = this.InvoiceDays (int) — {this.InvoiceDays} is a count: give one text per plural form
   /// shown through PriceListTerms()
-  text "{l.InvoiceDays} days to pay" => { one: "{l.InvoiceDays} dag att betala", other: "{l.InvoiceDays} dagar att betala" };
+  text "{this.InvoiceDays} days to pay" => { one: "{this.InvoiceDays} dag att betala", other: "{this.InvoiceDays} dagar att betala" };
   /// PriceListTerms · text on the page
-  /// placeholders: {l.PercentOff} = l.PercentOff (decimal)
+  /// placeholders: {this.PercentOff} = this.PercentOff (decimal)
   /// shown through PriceListTerms()
-  text "{l.PercentOff} % off" => "{l.PercentOff} % rabatt";
+  text "{this.PercentOff} % off" => "{this.PercentOff} % rabatt";
 
   // ── PriceNote ──
   /// PriceNote · text on the page
@@ -3870,9 +3874,9 @@ translations sv {
 
   // ── ReceiptPdf ──
   /// ReceiptPdf · a title
-  /// placeholders: {order.Reference} = order.Reference (string), {shop.Name} = shop.Name (string)
+  /// placeholders: {this.Reference} = this.Reference (string), {shop.Name} = shop.Name (string)
   /// shown through PdfDocument.Title
-  title "Receipt {order.Reference} — {shop.Name}" => "Kvitto {order.Reference}, {shop.Name}";
+  title "Receipt {this.Reference} — {shop.Name}" => "Kvitto {this.Reference}, {shop.Name}";
 
   // ── ReceiveTransfer ──
   /// ReceiveTransfer · an error message
@@ -3933,9 +3937,9 @@ translations sv {
 
   // ── ReplaceGiftCardCode ──
   /// ReplaceGiftCardCode · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label} . Only an active card gets a new code." => "Det kortet är {card.Status.Label}. Bara ett aktivt kort får en ny kod.";
+  error "That card is {this.Status.Label} . Only an active card gets a new code." => "Det kortet är {this.Status.Label}. Bara ett aktivt kort får en ny kod.";
 
   // ── ResetPasswordForm ──
   /// ResetPasswordForm · a button's label · at most ~23 characters
@@ -4142,12 +4146,12 @@ translations sv {
   /// shown through Exception
   error "Choose what to send back first." => "Välj först vad du vill skicka tillbaka.";
   /// SendItBack · an error message
-  /// placeholders: {ret.Status.Label} = ret.Status.Label (string)
+  /// placeholders: {this.Status.Label} = ret.Status.Label (string)
   /// shown through Exception
   /// also in AcceptReturn
   /// also in SettleReturn
   /// also in DeclineReturn
-  error "That return is {ret.Status.Label}." => "Den returen är {ret.Status.Label}.";
+  error "That return is {this.Status.Label}." => "Den returen är {this.Status.Label}.";
 
   // ── SendPayLink ──
   /// SendPayLink · an error message
@@ -6338,9 +6342,9 @@ translations sv {
 
   // ── VoidGiftCard ──
   /// VoidGiftCard · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label} already." => "Det kortet är redan {card.Status.Label}.";
+  error "That card is {this.Status.Label} already." => "Det kortet är redan {this.Status.Label}.";
 
   // ── WholesaleProblem ──
   /// WholesaleProblem · text on the page
@@ -6354,9 +6358,9 @@ translations sv {
 
   // ── WithdrawalText ──
   /// WithdrawalText · text on the page
-  /// placeholders: {days} = days (int), {value} = … (string), {WithdrawalAddressee} = WithdrawalAddressee(…) (string), {value2} = … (string), {order.Reference} = order.Reference (string) — {days} is a count: give one text per plural form
+  /// placeholders: {days} = days (int), {value} = … (string), {WithdrawalAddressee} = WithdrawalAddressee(…) (string), {value2} = … (string), {this.Reference} = this.Reference (string) — {days} is a count: give one text per plural form
   /// shown through WithdrawalText()
-  text "\n\nYour right of withdrawal: you may cancel this purchase within {days} days of receiving the goods, without giving a reason — return it from your order's page, or tell us{value}\n\nWithdrawal form (fill in and send only if you want to withdraw):\n  To: {WithdrawalAddressee}{value2}\n  I hereby give notice that I withdraw from my contract of sale of the following goods: order {order.Reference}\n  Ordered on / received on:\n  Name:\n  Address:\n  Date:" => { one: "\n\nDin ångerrätt: du kan ångra köpet inom {days} dag från att du tagit emot varorna, utan att ange något skäl — returnera det från orderns sida, eller meddela oss{value}\n\nÅngerblankett (fyll i och skicka endast om du vill ångra köpet):\n  Till: {WithdrawalAddressee}{value2}\n  Jag meddelar härmed att jag frånträder mitt avtal om köp av följande varor: order {order.Reference}\n  Beställdes den / mottogs den:\n  Namn:\n  Adress:\n  Datum:", other: "\n\nDin ångerrätt: du kan ångra köpet inom {days} dagar från att du tagit emot varorna, utan att ange något skäl — returnera det från orderns sida, eller meddela oss{value}\n\nÅngerblankett (fyll i och skicka endast om du vill ångra köpet):\n  Till: {WithdrawalAddressee}{value2}\n  Jag meddelar härmed att jag frånträder mitt avtal om köp av följande varor: order {order.Reference}\n  Beställdes den / mottogs den:\n  Namn:\n  Adress:\n  Datum:" };
+  text "\n\nYour right of withdrawal: you may cancel this purchase within {days} days of receiving the goods, without giving a reason — return it from your order's page, or tell us{value}\n\nWithdrawal form (fill in and send only if you want to withdraw):\n  To: {WithdrawalAddressee}{value2}\n  I hereby give notice that I withdraw from my contract of sale of the following goods: order {this.Reference}\n  Ordered on / received on:\n  Name:\n  Address:\n  Date:" => { one: "\n\nDin ångerrätt: du kan ångra köpet inom {days} dag från att du tagit emot varorna, utan att ange något skäl — returnera det från orderns sida, eller meddela oss{value}\n\nÅngerblankett (fyll i och skicka endast om du vill ångra köpet):\n  Till: {WithdrawalAddressee}{value2}\n  Jag meddelar härmed att jag frånträder mitt avtal om köp av följande varor: order {this.Reference}\n  Beställdes den / mottogs den:\n  Namn:\n  Adress:\n  Datum:", other: "\n\nDin ångerrätt: du kan ångra köpet inom {days} dagar från att du tagit emot varorna, utan att ange något skäl — returnera det från orderns sida, eller meddela oss{value}\n\nÅngerblankett (fyll i och skicka endast om du vill ångra köpet):\n  Till: {WithdrawalAddressee}{value2}\n  Jag meddelar härmed att jag frånträder mitt avtal om köp av följande varor: order {this.Reference}\n  Beställdes den / mottogs den:\n  Namn:\n  Adress:\n  Datum:" };
   /// WithdrawalText · text on the page
   /// placeholders: {shop.ContactEmail} = shop.ContactEmail (string)
   /// shown through WithdrawalText()

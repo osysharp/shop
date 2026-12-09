@@ -1,5 +1,5 @@
 // The shop's mail, as templates filled from the order. Each is an `[Email]` component: calling it
-// renders the mail — HTML in the store's own theme and its plain-text twin — and `Mail(to, …)` puts it in the outbox.
+// renders the mail — HTML in the store's own theme and its plain-text twin — and `ShopMail.Send(to, …)` puts it in the outbox.
 //
 // ⚑ OVERRIDABLE, NOT FORKED. The shop never calls these by name: it asks `App.Setting<ShopSetup>().Mails` (ShopMails, in Mail.osy), whose
 //   methods answer these by default. A store that wants its own confirmation derives from ShopMails, overrides that one
@@ -25,7 +25,7 @@ using Osysharp.Blocks;
 [Email]
 public component ShopMailLayout(string preview, string? unsubscribe = null) {
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     EmailLayout(shop.Name, preview: preview, address: shop.CompanyAddress, unsubscribe: unsubscribe,
                 footer: shop.ContactEmail == null ? null : $"Questions? Reply to this mail, or write to {shop.ContactEmail}.") {
       Slot;
@@ -36,9 +36,9 @@ public component ShopMailLayout(string preview, string? unsubscribe = null) {
 /// A button to the order on the store — its page, through the customer's link to it (`OrderLink`), so it opens for a
 /// guest as well as for an account, on any device.
 [Email]
-public component ShopOrderButton(Order order, string label) {
+internal component ShopOrderButton(Order order, string label) {
   render {
-    EmailButton(label, OrderPageLink(order));
+    EmailButton(label, order.PageLink());
   }
 }
 
@@ -47,19 +47,19 @@ public component ShopOrderButton(Order order, string label) {
 [Email]
 public component ShopOrderConfirmation(Order order) {
   language => order.Language;
-  subject => $"Your order {order.Reference} — {TheShop().Name}";
+  subject => $"Your order {order.Reference} — {ShopSettings.TheShop().Name}";
   placeholders {
     customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
-    customer.firstname => FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
     order.reference => order.Reference;
-    order.total => OrderMoney(order.Total, order);
-    shop.name => TheShop().Name;
+    order.total => ShopSettings.OrderMoney(order.Total, order);
+    shop.name => ShopSettings.TheShop().Name;
   }
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var contact = order.Contact.FirstOrDefault();
-    ShopMailLayout($"Order {order.Reference} is reserved for you — {OrderMoney(order.Total, order)}") {
-      EmailHeading(contact == null ? "Thank you for your order" : $"Thank you, {FirstName(contact.Name)}");
+    ShopMailLayout($"Order {order.Reference} is reserved for you — {ShopSettings.OrderMoney(order.Total, order)}") {
+      EmailHeading(contact == null ? "Thank you for your order" : $"Thank you, {ShopMailText.FirstName(contact.Name)}");
       // What the shop says around the order — its words, and whatever staff place beside them — and the order's lines,
       // which the confirmation must keep.
       Region("shop-order-confirmation", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint,
@@ -70,12 +70,12 @@ public component ShopOrderConfirmation(Order order) {
       }
       EmailText(order.ExchangeFor != null
         ? $"This is your exchange for order {order.ExchangeFor!.Reference}. We hold it for you and send it once what you are sending back is in; if it costs more than that, we will send you a way to pay the difference."
-        : AmountDue(order) <= 0 ? (order.GiftCardUsed > 0 ? "It is paid in full." : "It is paid in full with your store credit.")
+        : ReturnRequest.AmountDue(order) <= 0 ? (order.GiftCardUsed > 0 ? "It is paid in full." : "It is paid in full with your store credit.")
         : order.PayInstructions != null
-        ? $"Please pay {OrderMoney(AmountDue(order), order)} within {order.HoldDays} days, quoting {order.Reference}:\n{order.PayInstructions}"
+        ? $"Please pay {ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order)} within {order.HoldDays} days, quoting {order.Reference}:\n{order.PayInstructions}"
         : $"You are paying with {order.PaymentLabel ?? order.PaymentMethod}; we will confirm when it is through.");
       EmailText(order.Contact.Any(c => c.PickupPointId != null)
-        ? $"{order.DeliveryLabel ?? "Delivery"}: we will send it to {PickupPointText(order.Contact.First())}, where you collect it."
+        ? $"{order.DeliveryLabel ?? "Delivery"}: we will send it to {order.Contact.First().PickupPointText()}, where you collect it."
         : order.Fulfilment == Fulfilment.Deliver
         ? $"{order.DeliveryLabel ?? "Delivery"}: we will send it to the address you gave."
         : order.Fulfilment == Fulfilment.Digital ? "It is yours to use the moment it is paid."
@@ -85,11 +85,11 @@ public component ShopOrderConfirmation(Order order) {
       }
       // The consent to have a file at once, confirmed on a durable medium as the law asks (Downloads.osy).
       if (order.DigitalConsentAt != null) {
-        EmailNote($"For the downloads you asked: “{DigitalConsentWords()}” The links come by mail as soon as it is paid.");
+        EmailNote($"For the downloads you asked: “{Download.ConsentWords()}” The links come by mail as soon as it is paid.");
       }
       ShopOrderButton(order, "See your order");
       EmailDivider();
-      EmailNote(WithdrawalText(order, shop).Trim());
+      EmailNote(order.WithdrawalText(shop).Trim());
     }
   }
 }
@@ -101,82 +101,38 @@ public component ShopOrderConfirmation(Order order) {
 [Email]
 public component ShopMailOrderLines(Order order) {
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     EmailTable() {
       foreach (var l in order.Lines) {
         EmailRow($"{l.Quantity} × {l.ProductName}{(l.VariantLabel == null ? "" : " (" + l.VariantLabel + ")")}",
-                 OrderMoney(l.Price * l.Quantity, order));
+                 ShopSettings.OrderMoney(l.Price * l.Quantity, order));
       }
       foreach (var a in order.Adjustments.Where(a => a.Amount > 0)) {
-        EmailRow(a.Label, $"−{OrderMoney(a.Amount, order)}");
+        EmailRow(a.Label, $"−{ShopSettings.OrderMoney(a.Amount, order)}");
       }
-      if (order.Delivery > 0) { EmailRow("Delivery", OrderMoney(order.Delivery, order)); }
-      EmailTotal("Total", OrderMoney(order.Total, order));
+      if (order.Delivery > 0) { EmailRow("Delivery", ShopSettings.OrderMoney(order.Delivery, order)); }
+      EmailTotal("Total", ShopSettings.OrderMoney(order.Total, order));
     }
-    if (order.Vat > 0) { EmailNote(VatLines(order, shop)); }
+    if (order.Vat > 0) { EmailNote(order.VatLines(shop)); }
     // A gift card bought is a voucher: a multi-purpose one's VAT is paid when it is spent, a single-purpose one's now —
     // written out here, each sentence whole, so a language file can translate it.
     if (order.GiftCardsSold > 0 && order.GiftCardsSinglePurpose) {
-      EmailNote($"Gift cards ({OrderMoney(order.GiftCardsSold, order)}) are single-purpose vouchers: their VAT, {OrderMoney(order.GiftCardsSoldVat, order)}, is paid now, and nothing more when they are spent.");
+      EmailNote($"Gift cards ({ShopSettings.OrderMoney(order.GiftCardsSold, order)}) are single-purpose vouchers: their VAT, {ShopSettings.OrderMoney(order.GiftCardsSoldVat, order)}, is paid now, and nothing more when they are spent.");
     } else if (order.GiftCardsSold > 0) {
-      EmailNote($"Gift cards ({OrderMoney(order.GiftCardsSold, order)}) carry no VAT — it is paid on what they buy.");
+      EmailNote($"Gift cards ({ShopSettings.OrderMoney(order.GiftCardsSold, order)}) carry no VAT — it is paid on what they buy.");
     }
     if (order.SinglePurposeUsed > 0) {
-      EmailNote($"{OrderMoney(order.SinglePurposeUsed, order)} was paid with a single-purpose gift card: its VAT, {OrderMoney(order.VoucherVat, order)}, was paid when the card was bought, so none is charged on it here.");
+      EmailNote($"{ShopSettings.OrderMoney(order.SinglePurposeUsed, order)} was paid with a single-purpose gift card: its VAT, {ShopSettings.OrderMoney(order.VoucherVat, order)}, was paid when the card was bought, so none is charged on it here.");
     }
     if (order.CreditUsed > 0 || order.GiftCardUsed > 0) {
       EmailTable() {
-        foreach (var g in order.GiftCards) { EmailRow($"Paid with gift card …{g.Last4}", $"−{OrderMoney(g.Amount, order)}"); }
-        if (order.GiftCardUsed > 0 && order.GiftCards.Count() == 0) { EmailRow("Paid with gift card", $"−{OrderMoney(order.GiftCardUsed, order)}"); }
-        if (order.CreditUsed > 0) { EmailRow("Paid with store credit", $"−{OrderMoney(order.CreditUsed, order)}"); }
-        EmailTotal("To pay", OrderMoney(AmountDue(order), order));
+        foreach (var g in order.GiftCards) { EmailRow($"Paid with gift card …{g.Last4}", $"−{ShopSettings.OrderMoney(g.Amount, order)}"); }
+        if (order.GiftCardUsed > 0 && order.GiftCards.Count() == 0) { EmailRow("Paid with gift card", $"−{ShopSettings.OrderMoney(order.GiftCardUsed, order)}"); }
+        if (order.CreditUsed > 0) { EmailRow("Paid with store credit", $"−{ShopSettings.OrderMoney(order.CreditUsed, order)}"); }
+        EmailTotal("To pay", ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order));
       }
     }
   }
-}
-
-// ── what the desk previews each region with ─────────────────────────────────────────────────────────────────────
-
-/// The newest order, as the confirmation's region is previewed with — through the store's own mails, in `language`.
-[Authorize(IsShopStaff)]
-public RenderedEmail? ShopConfirmationSample(string language) {
-  var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
-  return order == null ? null : App.Setting<ShopSetup>().Mails.OrderConfirmation(order, language);
-}
-
-/// The newest order that is SENT (delivered), as the on-its-way region is previewed with.
-[Authorize(IsShopStaff)]
-public RenderedEmail? ShopShippedSample(string language) {
-  var order = Order.Where(o => o.Fulfilment == Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
-  return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
-}
-
-/// The newest order that is COLLECTED (not delivered), as the collected region is previewed with.
-[Authorize(IsShopStaff)]
-public RenderedEmail? ShopCollectedSample(string language) {
-  var order = Order.Where(o => o.Fulfilment != Fulfilment.Deliver).OrderByDescending(o => o.PlacedAt).FirstOrDefault();
-  return order == null ? null : App.Setting<ShopSetup>().Mails.Shipped(order, language);
-}
-
-/// The newest order, as the refunded region is previewed with.
-[Authorize(IsShopStaff)]
-public RenderedEmail? ShopRefundedSample(string language) {
-  var order = Order.OrderByDescending(o => o.PlacedAt).FirstOrDefault();
-  return order == null ? null : App.Setting<ShopSetup>().Mails.Refunded(order, language);
-}
-
-/// The VAT the total includes, one line per rate: "Of which VAT (12 %): 17.68 kr".
-public string VatLines(Order order, ShopSettings shop) {
-  return string.Join("\n", order.VatRates.ToList().Where(v => v.Vat > 0).OrderByDescending(v => v.Percent)
-    .Select(v => $"Of which VAT ({v.Percent:0.##} %): {OrderMoney(v.Vat, order)}"));
-}
-
-/// What a mail greets somebody by: their first name when they gave more than one ("Ada Lovelace" → "Ada"), and
-/// the name as given otherwise.
-public string FirstName(string name) {
-  var trimmed = name.Trim();
-  var space = trimmed.IndexOf(" ");
-  return space > 0 ? trimmed.Substring(0, space) : trimmed;
 }
 
 /// On its way — or collected: the tracking number, a button to follow the parcel, and how long it may be returned.
@@ -184,16 +140,16 @@ public string FirstName(string name) {
 public component ShopShipped(Order order) {
   language => order.Language;
   subject => order.Fulfilment == Fulfilment.Deliver
-    ? $"On its way — order {order.Reference} — {TheShop().Name}"
-    : $"Collected — order {order.Reference} — {TheShop().Name}";
+    ? $"On its way — order {order.Reference} — {ShopSettings.TheShop().Name}"
+    : $"Collected — order {order.Reference} — {ShopSettings.TheShop().Name}";
   placeholders {
     customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
-    customer.firstname => FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
     order.reference => order.Reference;
-    shop.name => TheShop().Name;
+    shop.name => ShopSettings.TheShop().Name;
   }
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var sent = order.Fulfilment == Fulfilment.Deliver;
     ShopMailLayout(sent ? $"Order {order.Reference} is on its way" : $"Order {order.Reference} is collected") {
       EmailHeading(sent ? "Your order is on its way" : "Your order has been collected");
@@ -224,26 +180,26 @@ public component ShopShipped(Order order) {
 [Email]
 public component ShopRefunded(Order order) {
   language => order.Language;
-  subject => $"Refunded — order {order.Reference} — {TheShop().Name}";
+  subject => $"Refunded — order {order.Reference} — {ShopSettings.TheShop().Name}";
   placeholders {
     customer.name => order.Contact.FirstOrDefault()?.Name ?? "";
-    customer.firstname => FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
+    customer.firstname => ShopMailText.FirstName(order.Contact.FirstOrDefault()?.Name ?? "");
     order.reference => order.Reference;
-    order.total => OrderMoney(order.Total, order);
-    shop.name => TheShop().Name;
+    order.total => ShopSettings.OrderMoney(order.Total, order);
+    shop.name => ShopSettings.TheShop().Name;
   }
   render {
-    ShopMailLayout($"We have refunded {OrderMoney(order.Total, order)}") {
+    ShopMailLayout($"We have refunded {ShopSettings.OrderMoney(order.Total, order)}") {
       EmailHeading("Your refund is on its way");
       Region("shop-refunded", allow: [EmailWords, EmailHeadline, EmailPicture, EmailAction, EmailQuote, EmailSmallPrint],
              sample: ShopRefundedSample) {
         EmailWords(words: "We are sorry it did not work out, {customer.firstname}. Here is your money back.");
       }
       EmailTable() {
-        if (order.CreditUsed > 0) { EmailRow("Back in your store credit", OrderMoney(order.CreditUsed, order)); }
-        EmailTotal($"Refunded for order {order.Reference}", OrderMoney(order.Total, order));
+        if (order.CreditUsed > 0) { EmailRow("Back in your store credit", ShopSettings.OrderMoney(order.CreditUsed, order)); }
+        EmailTotal($"Refunded for order {order.Reference}", ShopSettings.OrderMoney(order.Total, order));
       }
-      if (AmountDue(order) > 0) {
+      if (ReturnRequest.AmountDue(order) > 0) {
         EmailText(order.PaidWith == "Card" ? "It reaches your card within a few working days." : "We will send it back the way you paid.");
       }
       ShopOrderButton(order, "See your order");
@@ -253,11 +209,11 @@ public component ShopRefunded(Order order) {
 
 /// How to send a return back: the code to show where parcels are handed in, its QR code, the label and the tracking.
 [Email]
-public component ShopReturnCode(ReturnRequest ret) {
+internal component ShopReturnCode(ReturnRequest ret) {
   language => ret.Order.Language;
-  subject => $"Sending back your return for order {ret.Order.Reference} — {TheShop().Name}";
+  subject => $"Sending back your return for order {ret.Order.Reference} — {ShopSettings.TheShop().Name}";
   render {
-    var view = ParcelOf(ret);
+    var view = ret.Parcel();
     var order = ret.Order;
     ShopMailLayout(view.Code != "" ? $"Your return code: {view.Code}" : "How to send your return back") {
       EmailHeading("Sending your return back");
@@ -276,48 +232,41 @@ public component ShopReturnCode(ReturnRequest ret) {
       if (ret.ParcelNumber != null) { EmailTable() { EmailRow("Tracking number", ret.ParcelNumber ?? ""); } }
       if (view.TrackingUrl != "") { EmailButton("Follow your return", view.TrackingUrl); }
       ShopOrderButton(order, "See your order");
-      EmailNote(ReturnWhatNext(ret));
+      EmailNote(ShopMailText.ReturnWhatNext(ret));
     }
   }
 }
 
-/// What happens once the parcel is in — the refund, the store credit, or the exchange going out.
-public string ReturnWhatNext(ReturnRequest ret) {
-  if (ret.Replacement != null) { return $"When it is in, your exchange goes out as order {ret.Replacement!.Reference}."; }
-  if (ret.AsCredit) { return "When it is in, what it is worth goes to your store credit."; }
-  return "When it is in, we refund it the way you paid.";
-}
-
 /// Where to post a return when no carrier label can be had: the shop's address, and what to put inside.
 [Email]
-public component ShopReturnInstructions(ReturnRequest ret) {
+internal component ShopReturnInstructions(ReturnRequest ret) {
   language => ret.Order.Language;
-  subject => $"Sending back your return for order {ret.Order.Reference} — {TheShop().Name}";
+  subject => $"Sending back your return for order {ret.Order.Reference} — {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var order = ret.Order;
     ShopMailLayout("Where to send your return") {
       EmailHeading("Sending your return back");
       EmailText("We have accepted your return. Please post the parcel to:");
-      EmailCode(WithdrawalAddressee(shop));
+      EmailCode(Order.WithdrawalAddressee(shop));
       EmailText($"Put a note inside with your order number, {order.Reference}, so we know whose it is — and keep the receipt from the post office until we have it.");
       ShopOrderButton(order, "See your order");
-      EmailNote(ReturnWhatNext(ret));
+      EmailNote(ShopMailText.ReturnWhatNext(ret));
     }
   }
 }
 
 /// Back in stock, for somebody who asked to be told — in the language of their account when they have one
-/// (`SendStockAlerts` renders it once per language).
+/// (`StockAlert.SendWhenBack` renders it once per language).
 [Email]
-public component ShopBackInStock(Variant variant) {
-  subject => $"{VariantName(variant)} is back at {TheShop().Name}";
+internal component ShopBackInStock(Variant variant) {
+  subject => $"{BagLine.VariantName(variant)} is back at {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
-    ShopMailLayout($"{VariantName(variant)} is back — {Money(PriceOf(variant), shop)}") {
-      EmailHeading($"{VariantName(variant)} is back");
-      EmailText($"You asked us to tell you: {VariantName(variant)} is back in stock at {shop.Name}, for {Money(PriceOf(variant), shop)}.");
-      EmailButton("Order it now", ShopLink($"/product/{variant.Product.Slug}"));
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"{BagLine.VariantName(variant)} is back — {ShopSettings.Money(variant.PriceOf(), shop)}") {
+      EmailHeading($"{BagLine.VariantName(variant)} is back");
+      EmailText($"You asked us to tell you: {BagLine.VariantName(variant)} is back in stock at {shop.Name}, for {ShopSettings.Money(variant.PriceOf(), shop)}.");
+      EmailButton("Order it now", ShopSettings.Link($"/product/{variant.Product.Slug}"));
       EmailNote("There may not be many — it goes to whoever orders first.");
     }
   }
@@ -325,22 +274,22 @@ public component ShopBackInStock(Variant variant) {
 
 /// A code of the customer's own — a gift or an apology — to type at the checkout.
 [Email]
-public component ShopGiftCode(string code, string gives, DateOnly until) {
-  subject => $"A code from {TheShop().Name}";
+internal component ShopGiftCode(string code, string gives, DateOnly until) {
+  subject => $"A code from {ShopSettings.TheShop().Name}";
   render {
     ShopMailLayout($"A code for {gives} your next order") {
       EmailHeading("A code for you");
       EmailText($"Here is a code for {gives} your next order: {code}");
       EmailCode(code);
       EmailNote($"Type it at the checkout. It is yours alone, for one order, until {until.ToString("d MMMM")}.");
-      EmailButton("Go to the shop", ShopLink("/"));
+      EmailButton("Go to the shop", ShopSettings.Link("/"));
     }
   }
 }
 
 /// Anything else the shop tells somebody — paid, ready to collect, a reset link — in the shop's frame.
 [Email]
-public component ShopNotice(string subject, string heading, string text, string? action = null, string? href = null) {
+internal component ShopNotice(string subject, string heading, string text, string? action = null, string? href = null) {
   subject => subject;
   render {
     ShopMailLayout(heading) {
@@ -356,11 +305,11 @@ public component ShopNotice(string subject, string heading, string text, string?
 /// A link to choose a new password — the one way back into an account whose password is lost. In the account's
 /// language: the person asking may be on a borrowed computer, reading the shop in another.
 [Email]
-public component ShopPasswordResetMail(ShopAccount account, string link) {
+internal component ShopPasswordResetMail(ShopAccount account, string link) {
   language => account.Language;
-  subject => $"Reset your password at {TheShop().Name}";
+  subject => $"Reset your password at {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     ShopMailLayout("Reset your password") {
       EmailHeading("Reset your password");
       EmailText($"Somebody — hopefully you — asked to reset the password for your {shop.Name} account.");
@@ -374,11 +323,11 @@ public component ShopPasswordResetMail(ShopAccount account, string link) {
 /// What proves an address — a six-digit code AND a link, either one enough: the account's own (a new account, or one the
 /// shop asks to prove it), or the new address it asked to move to (`isChange`). In the account's language, as a reset is.
 [Email]
-public component ShopConfirmAddressMail(ShopAccount account, string address, string code, string link, bool isChange) {
+internal component ShopConfirmAddressMail(ShopAccount account, string address, string code, string link, bool isChange) {
   language => account.Language;
-  subject => isChange ? $"Confirm your new address at {TheShop().Name}" : $"Confirm your address at {TheShop().Name}";
+  subject => isChange ? $"Confirm your new address at {ShopSettings.TheShop().Name}" : $"Confirm your address at {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     ShopMailLayout($"Your code is {code}") {
       EmailHeading(isChange ? "Confirm your new address" : "Confirm your address");
       if (isChange) { EmailText($"Confirm that {address} is yours, and your {shop.Name} account moves to it."); }
@@ -394,11 +343,11 @@ public component ShopConfirmAddressMail(ShopAccount account, string address, str
 /// Somebody tried to open an account with an address that has one — sent to that address instead of a second account.
 /// The sign-up page says only that a message is on its way, so a stranger learns nothing; the owner learns here.
 [Email]
-public component ShopAccountExistsMail(string address, string signIn, string reset) {
-  language => ShopLanguageOf(address);
-  subject => $"You already have an account at {TheShop().Name}";
+internal component ShopAccountExistsMail(string address, string signIn, string reset) {
+  language => ShopAccount.LanguageOf(address);
+  subject => $"You already have an account at {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     ShopMailLayout("You already have an account") {
       EmailHeading("You already have an account");
       EmailText($"Somebody — hopefully you — tried to open a {shop.Name} account with this address. It already has one, so nothing new was made.");
@@ -414,9 +363,9 @@ public component ShopAccountExistsMail(string address, string signIn, string res
 /// not them (`toTheOldAddress`); nothing moves until the new address confirms it. With `toTheOldAddress` false: the new
 /// address, once the account moved there.
 [Email]
-public component ShopAddressChangedMail(ShopAccount account, string address, bool toTheOldAddress, string cancelLink = "") {
+internal component ShopAddressChangedMail(ShopAccount account, string address, bool toTheOldAddress, string cancelLink = "") {
   language => account.Language;
-  subject => toTheOldAddress ? $"Your {TheShop().Name} account's address is changing" : $"Welcome to your {TheShop().Name} account at this address";
+  subject => toTheOldAddress ? $"Your {ShopSettings.TheShop().Name} account's address is changing" : $"Welcome to your {ShopSettings.TheShop().Name} account at this address";
   render {
     ShopMailLayout(toTheOldAddress ? "Your account's address is changing" : "Welcome to this address") {
       EmailHeading(toTheOldAddress ? "Your account's address is changing" : "Welcome to this address");
@@ -437,17 +386,17 @@ public component ShopAddressChangedMail(ShopAccount account, string address, boo
 
 /// Store credit the shop gave: how much, why, and how it is spent.
 [Email]
-public component ShopStoreCreditMail(ShopAccount account, decimal amount, string reason) {
+internal component ShopStoreCreditMail(ShopAccount account, decimal amount, string reason) {
   language => account.Language;
-  subject => $"{Money(amount, TheShop())} store credit from {TheShop().Name}";
+  subject => $"{ShopSettings.Money(amount, ShopSettings.TheShop())} store credit from {ShopSettings.TheShop().Name}";
   render {
-    var shop = TheShop();
-    ShopMailLayout($"{Money(amount, shop)} store credit") {
-      EmailHeading($"{Money(amount, shop)} store credit from {shop.Name}");
-      EmailText(account.DisplayName.Trim() == "" ? "Hello," : $"Hello {FirstName(account.DisplayName)},");
-      EmailText($"We have added {Money(amount, shop)} to your store credit: {reason}");
+    var shop = ShopSettings.TheShop();
+    ShopMailLayout($"{ShopSettings.Money(amount, shop)} store credit") {
+      EmailHeading($"{ShopSettings.Money(amount, shop)} store credit from {shop.Name}");
+      EmailText(account.DisplayName.Trim() == "" ? "Hello," : $"Hello {ShopMailText.FirstName(account.DisplayName)},");
+      EmailText($"We have added {ShopSettings.Money(amount, shop)} to your store credit: {reason}");
       EmailText("It comes off your next order when you choose to pay with it at the checkout.");
-      EmailButton("Your store credit", ShopLink(App.Setting<ShopSetup>().AccountPath));
+      EmailButton("Your store credit", ShopSettings.Link(App.Setting<ShopSetup>().AccountPath));
     }
   }
 }

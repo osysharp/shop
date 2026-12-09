@@ -1,5 +1,5 @@
 // The shop's staff sign in as its customers do — through Osysharp.UserAccounts, with the shop's `[Role]` enum, and the
-// app states that once, in `app.Accounts = ShopAccounts(…)` (model/shop.osy). These tests prove that identity works end
+// app states that once, in `app.Accounts = ShopAccount.Setup(…)` (model/shop.osy). These tests prove that identity works end
 // to end. `Floor` and `Desk` are declared in fixture.test.osy.
 
 using Osysharp.UserAccounts;

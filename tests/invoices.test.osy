@@ -21,7 +21,7 @@ void a_paid_order_is_invoiced_in_sequence_and_an_unpaid_one_is_not() {
 
 [Test(Floor)]
 void a_full_refund_is_a_credit_note_against_the_invoice_rate_by_rate() {
-  runas (Desk) { var shop = TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
+  runas (Desk) { var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
   var reference = Buy("v-inv-refund", "Loafer", "38", 1);
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
@@ -41,7 +41,7 @@ void a_full_refund_is_a_credit_note_against_the_invoice_rate_by_rate() {
 [Test(Floor)]
 void a_return_is_credited_at_the_rates_its_lines_were_sold_at() {
   runas (Desk) {
-    var shop = TheShop(); shop.VatPercent = 25m; shop.VatReducedPercent = 12m; UnitOfWork.Commit();
+    var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; shop.VatReducedPercent = 12m; UnitOfWork.Commit();
     SetProductVat(Product.Single(p => p.Name == "Chelsea"), VatClass.Reduced);
   }
   var reference = "";
@@ -51,10 +51,10 @@ void a_return_is_credited_at_the_rates_its_lines_were_sold_at() {
     reference = Checkout("v-promo-cn").Reference;             // 10 % off from the test add-on
   }
   runas (Desk) { PayAndSend(reference); }
-  runas (Maja) { ReturnItem(OrderLine.Single(l => l.Order.Reference == reference && l.ProductName == "Chelsea"), 1, ""); }
+  runas (Maja) { ReturnRequest.Open(OrderLine.Single(l => l.Order.Reference == reference && l.ProductName == "Chelsea"), 1, ""); }
   runas (Desk) {
     var ret = ReturnRequest.Single();
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     var note = CreditNote.Single(c => c.Return == ret);
     Assert.Equal(171m, note.Total);                             // 190 less its 10 %
@@ -64,9 +64,9 @@ void a_return_is_credited_at_the_rates_its_lines_were_sold_at() {
   }
   runas (Maja) {
     var note = CreditNote.Single();
-    var hex = Crypto.ToHex(CreditNotePdf(note)).ToUpper();
+    var hex = Crypto.ToHex(note.Pdf()).ToUpper();
     Assert.Contains(Crypto.ToHex(Text.ToBytes("Credit note")).ToUpper(), hex);
-    Assert.NotEqual("", CreditNoteLink(note));
+    Assert.NotEqual("", note.Link());
   }
   runas (Olle) { Assert.Empty(CreditNote.ToList()); }           // nobody else's
 }
@@ -74,13 +74,13 @@ void a_return_is_credited_at_the_rates_its_lines_were_sold_at() {
 [Test(Floor)]
 void the_receipt_of_a_paid_order_is_its_invoice_and_names_the_seller() {
   runas (Desk) {
-    var shop = TheShop(); shop.CompanyNumber = "556677-8899"; shop.VatNumber = "SE556677889901"; UnitOfWork.Commit();
+    var shop = ShopSettings.TheShop(); shop.CompanyNumber = "556677-8899"; shop.VatNumber = "SE556677889901"; UnitOfWork.Commit();
   }
   var reference = "";
   runas (Maja) { reference = Buy("v-inv-pdf", "Loafer", "38", 1); }
   runas (Desk) {
     PayAndSend(reference);
-    var hex = Crypto.ToHex(ReceiptPdf(Order.Single(o => o.Reference == reference))).ToUpper();
+    var hex = Crypto.ToHex(Order.Single(o => o.Reference == reference).ReceiptPdf()).ToUpper();
     Assert.Contains(Crypto.ToHex(Text.ToBytes("Receipt / invoice")).ToUpper(), hex);
     Assert.Contains(Crypto.ToHex(Text.ToBytes("VAT no. SE556677889901")).ToUpper(), hex);
     Assert.Contains(Crypto.ToHex(Text.ToBytes("Company no. 556677-8899")).ToUpper(), hex);

@@ -73,7 +73,7 @@ void the_link_reads_its_own_order_and_no_other() {
   Buy("v-bo", "Chelsea", "38", 1);
   var link = LinkOf(ana);
   runas (new Visitor { Id = "v-stranger" }) {
-    var view = OrderByLink(link);
+    var view = LinkedOrder.PageView(link);
     Assert.Equal(ana, view.Reference);
     Assert.Equal(1, view.Lines.Count);
     Assert.Equal(1, OrdersSeenWith(link));        // its order, and not the other
@@ -88,10 +88,10 @@ void an_altered_or_expired_link_opens_nothing() {
   var ana = Buy("v-ana", "Loafer", "38", 1);
   var token = $"{LinkOf(ana)}";
   runas (new Visitor { Id = "v-stranger" }) {
-    Assert.Equal(ana, OrderByLink(OrderLink.From(token)).Reference);      // control: the link as it was made
+    Assert.Equal(ana, LinkedOrder.PageView(OrderLink.From(token)).Reference);      // control: the link as it was made
     Assert.Throws<NotAuthorized>(() => OrderLink.From(Altered(token)));
     Assert.Throws<NotAuthorized>(() => OrderLink.From("g1.not-a-link"));
-    Assert.Throws<NotAuthorized>(() => OrderByLink(OrderLink.From(ana)));  // the reference is not a link
+    Assert.Throws<NotAuthorized>(() => LinkedOrder.PageView(OrderLink.From(ana)));  // the reference is not a link
   }
   TestClock.Advance(TimeSpan.FromDays(366));
   runas (new Visitor { Id = "v-stranger" }) { Assert.Throws<NotAuthorized>(() => OrderLink.From(token)); }
@@ -113,7 +113,7 @@ void every_mail_about_an_order_links_to_it_and_the_link_outlives_the_orders_paym
     confirmation = OrderLinkIn(mail.Html ?? "");
     Assert.DoesNotContain("/account", mail.Html ?? "");                    // "See your order" opens the order itself
   }
-  Assert.Equal("Reserved", OrderByLink(OrderLink.From(confirmation)).StatusText);
+  Assert.Equal("Reserved", LinkedOrder.PageView(OrderLink.From(confirmation)).StatusText);
 
   // Paid: the payment link has done its job and is taken back; the link to the order is not.
   runas (Desk) {
@@ -121,10 +121,10 @@ void every_mail_about_an_order_links_to_it_and_the_link_outlives_the_orders_paym
     MarkPaid(order, "");
     Workflow.Settle(order);
     var paidMail = ShopMail.Single(m => m.Subject.StartsWith($"Paid — order {reference}"));
-    Assert.Equal(reference, OrderByLink(OrderLink.From(OrderLinkIn(paidMail.Html ?? ""))).Reference);
+    Assert.Equal(reference, LinkedOrder.PageView(OrderLink.From(OrderLinkIn(paidMail.Html ?? ""))).Reference);
   }
   Assert.Throws<NotAuthorized>(() => Pay.From(TokenOf(pay)));
-  var view = OrderByLink(OrderLink.From(confirmation));
+  var view = LinkedOrder.PageView(OrderLink.From(confirmation));
   Assert.Equal(reference, view.Reference);
   Assert.NotEqual("", view.PaidOn);
 }
@@ -134,8 +134,8 @@ void every_mail_about_an_order_links_to_it_and_the_link_outlives_the_orders_paym
 
 [AllowAnonymous] int ReturnsSeenWith(OrderLink link) { return ReturnRequest.Count() + ReturnLine.Count(); }
 [AllowAnonymous] int InvoicesSeenWith(OrderLink link) { return Invoice.Count(); }
-/// The receipt as the link's holder gets it — the same document `ReceiptLinkWith` writes.
-[AllowAnonymous] byte[] ReceiptSeenWith(OrderLink link) { return ReceiptPdf(link.Row); }
+/// The receipt as the link's holder gets it — the same document `LinkedOrder.ReceiptLink` writes.
+[AllowAnonymous] byte[] ReceiptSeenWith(OrderLink link) { return link.Row.ReceiptPdf(); }
 
 /// An order line's id, as staff read it — what a return names.
 Guid LineOf(string reference) {
@@ -150,37 +150,37 @@ void a_guest_sends_something_back_from_the_orders_page_through_its_link() {
   var link = LinkOf(ana);
   runas (new Visitor { Id = "v-ana-phone" }) {
     // Not sent yet: nothing to send back.
-    Assert.False(OrderByLink(link).CanReturn);
-    Assert.Contains("nothing in it can be returned", ReturnWithLink(link, LineOf(ana), 1, ""));
+    Assert.False(LinkedOrder.PageView(link).CanReturn);
+    Assert.Contains("nothing in it can be returned", ReturnAsk.WithLink(link, LineOf(ana), 1, ""));
   }
   runas (Desk) { PayAndSend(ana); }
   runas (new Visitor { Id = "v-ana-phone" }) {
-    var view = OrderByLink(link);
+    var view = LinkedOrder.PageView(link);
     Assert.True(view.CanReturn);
     Assert.NotEqual("", view.ReturnsUntil);
     var line = view.Returnable.Single();
     Assert.Equal(1, line.Left);
-    Assert.Equal("", ReturnWithLink(link, line.LineId, 1, "Too small"));
+    Assert.Equal("", ReturnAsk.WithLink(link, line.LineId, 1, "Too small"));
     // Started — the order's page follows it, and the line is not offered again.
-    view = OrderByLink(link);
+    view = LinkedOrder.PageView(link);
     Assert.False(view.CanReturn);
     Assert.Equal("Waiting for the parcel", view.Returns.Single().StatusText);
     Assert.Equal(["1 × Loafer (38): Too small"], view.Returns.Single().Lines);
     // The same rules as an account's return: never more than was bought.
-    Assert.Contains("already on its way back", ReturnWithLink(link, line.LineId, 1, ""));
+    Assert.Contains("already on its way back", ReturnAsk.WithLink(link, line.LineId, 1, ""));
   }
   // The desk takes it in as any return; the money goes back the way it was paid, and the page says so.
   runas (Desk) {
     var ret = ReturnRequest.Single();
     Assert.Equal(ana, ret.Order.Reference);
     Assert.False(ret.AsCredit);
-    ReceiveReturn(ret, true);
+    ret.Receive(true);
     Workflow.Settle(ret);
     Assert.Equal(ReturnStatus.Refunded, ret.Status);
     Assert.True(ShopMail.Any(m => m.To == "maja@example.test" && m.Subject.StartsWith("Refunded — your return")));
   }
   runas (new Visitor { Id = "v-ana-phone" }) {
-    Assert.Equal("Refunded €120", OrderByLink(link).Returns.Single().Outcome);
+    Assert.Equal("Refunded €120", LinkedOrder.PageView(link).Returns.Single().Outcome);
   }
 }
 
@@ -194,7 +194,7 @@ void a_link_returns_only_its_own_orders_lines() {
   var bos = LinkOf(bo);
   runas (new Visitor { Id = "v-stranger" }) {
     // Ana's link naming Bo's line: refused, and no return is started on either order.
-    Assert.Equal("That is not part of this order.", ReturnWithLink(anas, LineOf(bo), 1, ""));
+    Assert.Equal("That is not part of this order.", ReturnAsk.WithLink(anas, LineOf(bo), 1, ""));
     // A question written by hand: a made-up link, or Ana's link with Bo's line — the shop starts nothing.
     var forged = new ReturnAsk { Link = "g1.not-a-link", LineId = LineOf(bo), Quantity = 1, VisitId = "v-stranger" };
     var crossed = new ReturnAsk { Link = $"{anas}", LineId = LineOf(bo), Quantity = 1, VisitId = "v-stranger" };
@@ -205,10 +205,10 @@ void a_link_returns_only_its_own_orders_lines() {
   }
   runas (Desk) { Assert.Equal(0, ReturnRequest.Count()); }
   // Bo starts one with his own link: Ana's link reads none of it, and nobody without a link reads any.
-  runas (new Visitor { Id = "v-bo-phone" }) { Assert.Equal("", ReturnWithLink(bos, LineOf(bo), 1, "")); }
+  runas (new Visitor { Id = "v-bo-phone" }) { Assert.Equal("", ReturnAsk.WithLink(bos, LineOf(bo), 1, "")); }
   runas (new Visitor { Id = "v-stranger" }) {
     Assert.Equal(0, ReturnsSeenWith(anas));
-    Assert.Equal(0, OrderByLink(anas).Returns.Count);
+    Assert.Equal(0, LinkedOrder.PageView(anas).Returns.Count);
     Assert.Equal(2, ReturnsSeenWith(bos));                                       // his return and its line
     Assert.Equal(0, ReturnRequest.Count());
     Assert.Equal(0, ReturnLine.Count());
@@ -217,7 +217,7 @@ void a_link_returns_only_its_own_orders_lines() {
 
 [Test(Floor)]
 void a_link_fetches_its_orders_receipt_and_no_one_elses() {
-  runas (Desk) { var shop = TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
+  runas (Desk) { var shop = ShopSettings.TheShop(); shop.VatPercent = 25m; UnitOfWork.Commit(); }
   var ana = Buy("v-ana", "Loafer", "38", 1);
   var bo = Buy("v-bo", "Chelsea", "38", 1);
   runas (Desk) { PayAndSend(ana); PayAndSend(bo); }
@@ -229,7 +229,7 @@ void a_link_fetches_its_orders_receipt_and_no_one_elses() {
     boId = Order.Single(o => o.Reference == bo).Id;
   }
   runas (new Visitor { Id = "v-stranger" }) {
-    var url = ReceiptLinkWith(anas);
+    var url = LinkedOrder.ReceiptLink(anas);
     Assert.Contains($"link-{anaId}", url);
     Assert.DoesNotContain($"{boId}", url);
     // The receipt is the order's — its reference, its invoice, its VAT — and never who it is for.

@@ -1,0 +1,264 @@
+// What staff and the buyer read and do with a gift card after it is sold: reissue, adjust, void, the desk's list and ledger.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+partial entity GiftCard {
+  /// `amount` of `card`'s money in the shop's own, at the rate the card was sold at — to the cent.
+  internal static decimal InShopMoney(decimal amount, GiftCard card) {
+    return card.Rate <= 0 || card.Rate == 1m ? amount : Math.Round(amount / card.Rate, 2, MidpointRounding.AwayFromZero);
+  }
+
+  /// "1 EUR = 11.3205 SEK" — the rate a card in another currency was sold at.
+  public string RateAsSold() {
+    var shop = ShopSettings.TheShop();
+    if (this.Rate <= 0 || this.Rate == 1m || this.Currency == null) { return "1:1"; }
+    return $"1 {this.Currency} = {Math.Round(1m / this.Rate, 4):0.0000} {shop.Currency}";
+  }
+
+  /// Why `card` cannot be reissued in the shop's own currency — "" when it can: it is active, has something left, and
+  /// is in a currency the shop no longer SELLS in (one merely out of date with its rate is still sold, and spends again
+  /// once the rate is fresh).
+  internal string ReissueRefusal() {
+    var shop = ShopSettings.TheShop();
+    if (this.Currency == null || this.Currency == "" || this.Currency == shop.Currency) { return $"That card is in {shop.Currency} already."; }
+    var code = this.Currency!;
+    if (ExchangeRate.Any(r => r.Currency == code && r.Sold)) {
+      return $"The shop still sells in {code}, so the card pays for an order in {code} as it is.";
+    }
+    if (this.Status != GiftCardStatus.Active) { return $"That card is {this.Status.Label}."; }
+    if (this.Balance <= 0) { return "Nothing is left on that card."; }
+    return "";
+  }
+
+  /// Staff reissue a card in a currency the shop no longer sells: what is left on it goes onto a new card in the shop's
+  /// own currency, at the rate it was sold at, mailed to whoever the card went to; the old code stops working. Answers
+  /// the new card (its code is only ever in the mail).
+  [Authorize(IsShopStaff)]
+  public GiftCard Reissue(string reason) {
+    var said = reason.Trim() == "" ? $"{this.Currency} is no longer sold" : reason.Trim();
+    var no = this.ReissueRefusal();
+    if (no != "") { throw new Exception(no); }
+    var change = new GiftCardChange { Kind = GiftCardChangeKind.Reissue, Card = this, Reason = said, By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    GiftCardLife.RaiseReissue(this, said);
+    return this.ReissuedAs!;
+  }
+
+  /// Staff issue a gift card, mailed to `email` at once — a goodwill gesture, a prize. The reason is kept with it.
+  /// Answers the card (its code is only ever in the mail).
+  [Authorize(IsShopStaff)]
+  public static GiftCard Issue(decimal amount, string email, string name, string message, string reason) {
+    var to = email.Trim().ToLower();
+    if (amount <= 0) { throw new Exception("Give an amount above nothing."); }
+    if (amount > 100000m) { throw new Exception("That is more than the desk issues in one go."); }
+    if (!to.Contains("@")) { throw new Exception("Say who it goes to: an email address."); }
+    if (reason.Trim() == "") { throw new Exception("Say why. It is kept with the card, for whoever reads it next."); }
+    var change = new GiftCardChange { Kind = GiftCardChangeKind.Issue, Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero), ToEmail = to,
+                                      ToName = name.Trim() == "" ? null : name.Trim(), Message = message.Trim() == "" ? null : message.Trim(),
+                                      Reason = reason.Trim(), By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return change.Card!;
+  }
+
+  /// Staff add to a card, or take from it (a negative amount), with the reason.
+  [Authorize(IsShopStaff)]
+  public void Adjust(decimal amount, string reason) {
+    if (amount == 0) { throw new Exception("Say how much to add, or (below nothing) to take."); }
+    if (reason.Trim() == "") { throw new Exception("Say why. It is kept with the card."); }
+    if (this.Status != GiftCardStatus.Active && this.Status != GiftCardStatus.Waiting) { throw new Exception($"That card is {this.Status.Label}."); }
+    if (this.Balance + amount < 0) { throw new Exception($"The card holds {ShopSettings.MoneyIn(this.Balance, this.Currency, ShopSettings.TheShop())} . Take no more than that."); }
+    // A single-purpose card's VAT was paid on what it was SOLD for — money added to it would buy goods on which no VAT is
+    // ever declared.
+    if (this.SinglePurpose && amount > 0) {
+      throw new Exception("That card is a single-purpose voucher: its VAT was paid on what it was sold for, so nothing can be added to it. Issue a new card, or give store credit.");
+    }
+    new GiftCardChange { Kind = GiftCardChangeKind.Adjust, Card = this, Amount = Math.Round(amount, 2, MidpointRounding.AwayFromZero), Reason = reason.Trim(),
+                         By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+  }
+
+  /// Staff void a card — what is left on it is written off, and its code stops working.
+  [Authorize(IsShopStaff)]
+  public void Void(string reason) {
+    if (reason.Trim() == "") { throw new Exception("Say why. It is kept with the card."); }
+    if (this.Status == GiftCardStatus.Voided || this.Status == GiftCardStatus.Expired) { throw new Exception($"That card is {this.Status.Label} already."); }
+    new GiftCardChange { Kind = GiftCardChangeKind.Void, Card = this, Reason = reason.Trim(), By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    GiftCardLife.RaiseVoid(this, reason.Trim(), Session.CurrentUser == null ? "" : Session.CurrentUser!.Email);
+  }
+
+  /// Staff give a card a new code — its mail was lost — and send it again. The old code stops working.
+  [Server, Authorize(IsShopStaff)]
+  public void ReplaceCode(string reason) {
+    if (reason.Trim() == "") { throw new Exception("Say why. It is kept with the card."); }
+    if (this.Status != GiftCardStatus.Active) { throw new Exception($"That card is {this.Status.Label} . Only an active card gets a new code."); }
+    new GiftCardChange { Kind = GiftCardChangeKind.Replace, Card = this, Reason = reason.Trim(), By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+  }
+
+  /// Staff send a card now that was waiting for its date.
+  [Server, Authorize(IsShopStaff)]
+  public void SendNow() {
+    if (this.Status != GiftCardStatus.Waiting) { throw new Exception("That card has been sent already."); }
+    new GiftCardChange { Kind = GiftCardChangeKind.SendNow, Card = this, Reason = "Sent before its date", By = Session.CurrentUser, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    GiftCardLife.RaiseSendNow(this);
+  }
+
+  /// Why selling single-purpose gift cards is wrong for this shop as it stands — a sentence per reason, empty when it is
+  /// not (or when the shop sells multi-purpose ones). A single-purpose voucher is one whose place of supply AND VAT are
+  /// known when it is sold (VAT Directive 2006/112/EC art. 30a(2)); a card that may pay for goods at two rates, or be
+  /// spent by a customer abroad, is not one, whatever the shop calls it — it is multi-purpose (art. 30a(3)).
+  [Authorize(IsShopStaff)]
+  public static List<string> KindWarnings() {
+    var shop = ShopSettings.TheShop();
+    List<string> said = [];
+    if (!shop.GiftCardsAreSinglePurpose) { return said; }
+    // Every rate the goods on sale carry — an exempt product (0 %) is a rate too.
+    var rates = Product.Where(p => p.Status == ProductStatus.Listed && !p.IsGiftCard).ToList()
+      .Select(p => ShopCheckout.VatRate(p, shop)).Distinct().OrderByDescending(r => r).ToList();
+    if (rates.Count > 1) {
+      said.Add($"The goods on sale carry {rates.Count} VAT rates ({string.Join(", ", rates.Select(r => $"{r:0.##} %"))}). A card that may pay for any of them "
+        + "does not know its VAT when it is sold, so it is a multi-purpose voucher (VAT Directive, article 30a(3)): charging the standard rate on "
+        + "the sale over-pays the VAT on what is sold at a lower rate. Turn this off, or sell only goods at one rate.");
+    }
+    // Customers in another country: the place of supply — whose VAT — is not known until a card is spent.
+    var home = shop.HomeCountry.Trim().ToUpper();
+    var since = DateTime.UtcNow.AddDays(-365);
+    var abroad = OrderContact.Where(c => c.Country != null && c.Order.PlacedAt >= since).ToList()
+      .Select(c => StockLocation.CountryCode(c.Country!)).Where(c => c.Length == 2 && c != home).Distinct().OrderBy(c => c).ToList();
+    List<string> why = [];
+    if (shop.OssRegistered) { why.Add("it is registered for the One-Stop Shop, charging other EU countries' VAT"); }
+    if (ShopVat.SellsToBusinesses()) { why.Add("it sells VAT-free to businesses in other EU countries"); }
+    if (abroad.Count > 0) { why.Add($"it sent orders to {string.Join(", ", abroad)} this past year"); }
+    if (why.Count > 0) {
+      said.Add($"The shop sells to other countries — {string.Join("; ", why)}. A card that may be spent by a customer abroad does not know "
+        + "whose VAT is due when it is sold, so it is a multi-purpose voucher (VAT Directive, article 30a(3)). Turn this off, or sell only at home.");
+    }
+    return said;
+  }
+
+  /// Every gift card, newest first — or the one a typed code, or its last four characters, names.
+  [Server, Authorize(IsShopStaff)]
+  public static List<GiftCardRow> DeskRows(string search) {
+    var s = search.Trim();
+    List<GiftCard> cards = [];
+    var normal = NormalCode(s);
+    if (normal.Length == 16) {
+      var hash = Hash(normal);
+      cards = GiftCard.Include(c => c.SoldWith).Include(c => c.ReissuedAs).Include(c => c.ReissuedFrom).Where(c => c.CodeHash == hash).ToList();
+    } else {
+      cards = GiftCard.Include(c => c.SoldWith).Include(c => c.ReissuedAs).Include(c => c.ReissuedFrom).OrderByDescending(c => c.IssuedAt).ToList();
+      if (s != "") { cards = cards.Where(c => c.Last4 == s.ToUpper() || c.SendTo.Contains(s.ToLower())).ToList(); }
+    }
+    var own = ShopSettings.TheShop().Currency;
+    return cards.Take(200).Select(c => new GiftCardRow {
+      Card = c, Currency = c.Currency ?? own, Ending = c.Last4, Amount = c.Amount, Balance = c.Balance, Status = c.Status.Label,
+      ValidUntil = LocalDay(c.ExpiresAt.AddSeconds(-1)),
+      Source = c.SoldWith != null ? $"Order {c.SoldWith!.Reference}"
+             : c.ReissuedFrom != null ? $"Reissued from …{c.ReissuedFrom!.Last4} ({c.ReissuedFrom!.Currency ?? own})" : $"From the shop: {c.Reason ?? ""}",
+      SentTo = c.ToName == null ? c.SendTo : $"{c.ToName} ({c.SendTo})",
+      SendsOn = c.Status == GiftCardStatus.Waiting && c.SendAt != null ? LocalDay(c.SendAt!.Value) : "",
+      Kind = c.SinglePurpose ? $"Single-purpose, VAT {c.VatPercent:0.##} % paid when sold" : "Multi-purpose",
+      Reissue = c.ReissuedAs != null ? $"Reissued in {own} as …{c.ReissuedAs!.Last4}" : "",
+      CanReissue = c.ReissueRefusal() == "",
+      InShopMoney = GiftCard.InShopMoney(c.Balance, c),
+    }).ToList();
+  }
+
+  /// A card's ledger, newest first — the audit of every change to it.
+  [Authorize(IsShopStaff)]
+  public List<GiftCardLedgerLine> Ledger() {
+    return GiftCardEntry.Include(e => e.Order).Include(e => e.By).Where(e => e.Card == this).OrderByDescending(e => e.At).ToList()
+      .Select(e => new GiftCardLedgerLine { At = e.At, What = e.Kind.Label, Amount = e.Amount, BalanceAfter = e.BalanceAfter,
+                                           Note = e.LedgerNote(), Who = e.By == null ? "" : AccountName(e.By!),
+                                           OrderReference = e.Order == null ? "" : e.Order!.Reference }).ToList();
+  }
+
+  /// The gift cards the signed-in customer bought, newest first.
+  [Server]
+  public static List<BoughtGiftCard> Mine() {
+    var me = Session.CurrentUser;
+    if (me == null) { return []; }
+    var own = ShopSettings.TheShop().Currency;
+    return GiftCard.Include(c => c.SoldWith).Where(c => c.Buyer == me).OrderByDescending(c => c.IssuedAt).ToList()
+      .Select(c => new BoughtGiftCard {
+        Currency = c.Currency ?? own, Ending = c.Last4, Amount = c.Amount, To = c.ToName ?? c.SendTo,
+        OrderReference = c.SoldWith == null ? "" : c.SoldWith!.Reference,
+        State = c.Status == GiftCardStatus.Voided ? "Voided"
+              : c.Status == GiftCardStatus.Waiting && c.SendAt != null ? $"Goes on {LocalDay(c.SendAt!.Value)}"
+              : c.SentAt != null ? $"Sent {LocalDay(c.SentAt!.Value)}" : c.Status.Label,
+        ValidUntil = LocalDay(c.ExpiresAt.AddSeconds(-1)),
+      }).ToList();
+  }
+
+  /// Who a gift card line is for, as the bag and the order say it — "For Anna, 24 December", or "".
+  internal static string ForWhom(string? toName, string? toEmail, DateOnly? sendOn) {
+    var who = toName ?? toEmail ?? "";
+    var when = sendOn == null ? "" : sendOn!.Value.ToString("d MMMM");
+    if (who == "" && when == "") { return ""; }
+    if (who == "") { return $"Mailed to you on {when}"; }
+    return when == "" ? $"For {who}" : $"For {who}, {when}";
+  }
+
+  /// How many of the gift cards a line sold are still whole — sent or waiting, nothing spent from them.
+  internal static int UnusedOf(OrderLine line) {
+    return GiftCard.Where(c => c.Line == line).ToList()
+      .Count(c => (c.Status == GiftCardStatus.Active || c.Status == GiftCardStatus.Waiting) && c.Balance == c.Amount);
+  }
+}
+
+/// A card as the desk lists it.
+public class GiftCardRow {
+  public GiftCard? Card = null;
+  /// The card's currency (ISO 4217).
+  public string Currency = "";
+  public string Ending = "";
+  public decimal Amount = 0;
+  public decimal Balance = 0;
+  public string Status = "";
+  public string ValidUntil = "";
+  /// "Order GG-1043", or "From the shop: <reason>".
+  public string Source = "";
+  public string SentTo = "";
+  /// When it goes, for a card waiting for its date.
+  public string SendsOn = "";
+  /// "Single-purpose, VAT 25 % paid when sold", or "Multi-purpose" — how it was sold, which is how it is booked.
+  public string Kind = "";
+  /// "Reissued in SEK as …ABCD" — the card it went to — or "". (The new card says where it came from as its `Source`.)
+  public string Reissue = "";
+  /// In a currency the shop no longer sells, with something left: the desk offers to reissue it in the shop's own.
+  public bool CanReissue = false;
+  /// What it would be in the shop's own money, at the rate it was sold at — what a reissue would give.
+  public decimal InShopMoney = 0;
+}
+
+/// One change to a card, as the desk reads it.
+public class GiftCardLedgerLine {
+  public DateTime At;
+  public string What = "";
+  public decimal Amount = 0;
+  public decimal BalanceAfter = 0;
+  public string Note = "";
+  public string Who = "";
+  public string OrderReference = "";
+}
+
+// ── the customer's side ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// A gift card the signed-in customer bought, as their account shows it — to whom, when, for how much. Never what is
+/// left on it: that is the recipient's.
+public class BoughtGiftCard {
+  /// The card's currency (ISO 4217).
+  public string Currency = "";
+  public string Ending = "";
+  public decimal Amount = 0;
+  public string To = "";
+  public string OrderReference = "";
+  /// "Sent 3 October", "Goes on 24 December", "Voided".
+  public string State = "";
+  public string ValidUntil = "";
+}

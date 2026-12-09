@@ -1,0 +1,29 @@
+// A price the shop agreed for one bag line.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Blocks;
+using Osysharp.Payments;
+using Osysharp.Shipping;
+
+/// The price the shop agreed for one bag line, in place of the catalogue's — written by staff or by a workflow acting for
+/// the shop (a subscription's renewal), never by the customer whose bag it is: the bag line is theirs, this row is not.
+// SECURITY-INVARIANT(agreed-price-is-the-shops): only the shop writes an agreed price. As a field on the customer-writable
+//   BagLine it would let a customer set their own price to 0. Guarded by order-integrity.test.osy
+//   a_customer_cannot_agree_their_own_price.
+public entity AgreedLinePrice {
+  [Required] BagLine Line;
+  decimal Price;
+  /// The currency `Price` is in (ISO 4217) — null: the shop's own. A subscription chosen in a currency the shop SELLS in
+  /// is agreed in it, and is placed only in a bag bought in it (`Bag.SoldCurrencyProblem`).
+  [MaxLength(3)] string? Currency;
+  /// What the line is, as the order and invoice say it — "Pro, rest of the period" — instead of the variant's label.
+  [MaxLength(160)] string? Label;
+  security {
+    allow read when IsAnonymous || IsAuthenticated
+      where Line.Bag.Owner == null && Line.Bag.VisitId == Visitor.Id
+         || Line.Bag.Owner == user;
+    allow read when IsShopStaff;
+    allow create, update, delete when IsShopStaff;
+  }
+}

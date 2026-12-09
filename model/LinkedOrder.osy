@@ -1,0 +1,49 @@
+// An order reached through its link (an `OrderLink`), by whoever holds the link: its page, its receipt, and the link itself.
+namespace Osysharp.Shop;
+
+public static class LinkedOrder {
+  /// The link to one of the caller's OWN orders, found by its reference among the orders the caller reads — its
+  /// account's, and its visit's — or "" for any other reference. For a page the customer reaches from their own checkout
+  /// that carries the reference rather than the link (a payment provider's waiting page), to go on to the order's pages.
+  /// It opens nothing new: a link is minted only for an order the caller can read already.
+  [AllowAnonymous]
+  public static string ForReference(string reference) {
+    var order = Order.SingleOrDefault(o => o.Reference == reference);
+    return order == null ? "" : $"{OrderLink.For(order!)}";
+  }
+
+  /// The order a link opens, as its page shows it.
+  [Server, AllowAnonymous]
+  public static OrderPageView PageView(OrderLink link) {
+    return link.Row.PageView();
+  }
+
+  /// The receipt for the order a link opens — what the "thank you" page and the order page show. It carries no personal
+  /// data. (By its link, never its reference: a reference opens nothing.)
+  [AllowAnonymous]
+  public static Receipt ReceiptOf(OrderLink link) {
+    var order = link.Row;
+    return new Receipt {
+      Reference = order.Reference, Status = order.Status, Currency = ExchangeRate.OrderCurrency(order), Total = order.Total, Fulfilment = order.Fulfilment,
+      Credit = order.CreditUsed, ToPay = ReturnRequest.AmountDue(order),
+      PaymentLabel = order.PaymentLabel ?? order.PaymentMethod, DeliveryLabel = order.DeliveryLabel ?? "",
+      PayInstructions = order.PayInstructions ?? "", Link = $"{link}",
+    };
+  }
+
+  /// The receipt for whoever holds the order's link — a guest keeps it from the order's page. The same document as the
+  /// account's, read under the link: so it carries the order, its invoice and its VAT, and never the block naming who it
+  /// is for and where it went (a link can be forwarded, and `OrderContact` names no grant). Written to a path of its own,
+  /// so it never overwrites the account's copy that does name them.
+  ///
+  /// SECURITY-INVARIANT(a-link-opens-only-its-own-orders-return-and-receipt): the link fetches ITS order's receipt and no
+  ///   other — the order is the link's row, never a parameter. Guarded by order-link.test.osy
+  ///   a_link_fetches_its_orders_receipt_and_no_one_elses.
+  [AllowAnonymous]
+  public static string ReceiptLink(OrderLink link) {
+    var order = link.Row;
+    var path = $"receipts/link-{order.Id}.pdf";
+    File.WriteAllBytes(path, order.ReceiptPdf());
+    return File.SignedUrl(path);
+  }
+}

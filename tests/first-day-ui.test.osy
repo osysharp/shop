@@ -25,7 +25,7 @@ void staff_sign_in_to_a_shop_with_no_settings_and_set_it_up_from_the_desk() {
   Ui.Click("Set up the shop");
   Assert.Visible("Contact email");
   runas (Desk) {
-    Assert.Equal("First Day Shop", TheShop().Name);
+    Assert.Equal("First Day Shop", ShopSettings.TheShop().Name);
     Assert.Equal(1, ShopSettings.Count());
   }
 }

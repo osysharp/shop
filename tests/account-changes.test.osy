@@ -45,11 +45,11 @@ void staff_list_their_customers_and_nobody_else_may() {
   runas (Desk) {
     var reference = Order.Single().Reference;
     MarkPaid(Order.Single(), "");
-    var maja = Customers("berg").Single();
+    var maja = ShopAccount.Customers("berg").Single();
     Assert.Equal(1, maja.Orders);
     Assert.Equal(120m, maja.Spent);
-    Assert.Equal(reference, OrdersOf(maja.Account).Single().Reference);
-    Assert.True(Customers("").Any(c => c.Account.Email == "olle@example.test"));
+    Assert.Equal(reference, maja.Account.PlacedOrders().Single().Reference);
+    Assert.True(ShopAccount.Customers("").Any(c => c.Account.Email == "olle@example.test"));
   }
-  runas (Maja) { Assert.Throws<Exception>(() => Customers("")); }
+  runas (Maja) { Assert.Throws<Exception>(() => ShopAccount.Customers("")); }
 }

@@ -8,7 +8,7 @@ using Osysharp.Ui;
 /// and the invoices waiting for their money.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskWholesale() {
+internal component DeskWholesale() {
   live var shop = ShopSettings.FirstOrDefault();
   live var lists = PriceList.Include(l => l.Prices).OrderBy(l => l.Name).Take(200).ToList();
   live var accounts = WholesaleAccount.Include(w => w.Account).Include(w => w.PriceList).OrderBy(w => w.Company).Take(500).ToList();
@@ -40,7 +40,7 @@ public component DeskWholesale() {
   string problem = "";
   string said = "";
 
-  on mount { unpaid = UnpaidInvoices(); }
+  on mount { unpaid = WholesaleAccount.UnpaidInvoices(); }
 
   action NewList() { editingList = true; list = null; listName = ""; percentOff = 0; minimumOrder = 0; invoiceDays = 30; problem = ""; }
   action EditList(PriceList l) {
@@ -48,7 +48,7 @@ public component DeskWholesale() {
   }
   action SaveList() {
     problem = "";
-    try { SavePriceList(list, listName, percentOff, minimumOrder, invoiceDays); editingList = false; }
+    try { PriceList.Save(list, listName, percentOff, minimumOrder, invoiceDays); editingList = false; }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Show(PriceList l) { showing = l; prices = l.Prices.ToList(); }
@@ -60,29 +60,29 @@ public component DeskWholesale() {
     problem = "";
     if (pick == null) { problem = "Find the size first."; return; }
     try {
-      SetListPrice(showing!, pick!.Variant!, "", price, minQuantity);
+      showing!.SetPrice(pick!.Variant!, "", price, minQuantity);
       pricing = false;
       prices = PriceListPrice.Include(p => p.Variant.Product).Where(p => p.List == showing).ToList();
     }
     catch (Exception ex) { problem = ex.Message; }
   }
   action RemovePrice(PriceListPrice p) {
-    SetListPrice(showing!, p.Variant, p.Currency ?? "", -1m, 0);
+    showing!.SetPrice(p.Variant, p.Currency ?? "", -1m, 0);
     prices = PriceListPrice.Include(x => x.Variant.Product).Where(x => x.List == showing).ToList();
   }
   action AddAccount() { adding = true; who = ""; customers = []; account = null; onList = lists.FirstOrDefault(); vatNumber = ""; invoice = true; problem = ""; said = ""; }
-  action FindCustomer() { customers = Customers(who).Take(6).ToList(); }
+  action FindCustomer() { customers = ShopAccount.Customers(who).Take(6).ToList(); }
   action ChooseCustomer(ShopAccount a) { account = a; }
   action SaveAccount() {
     problem = "";
     if (account == null || onList == null) { problem = "Choose the customer and the price list."; return; }
-    try { said = MakeWholesale(account!, onList!, vatNumber, invoice); adding = false; }
+    try { said = WholesaleAccount.Grant(account!, onList!, vatNumber, invoice); adding = false; }
     catch (Exception ex) { problem = ex.Message; }
   }
-  action End(WholesaleAccount w) { EndWholesale(w.Account); }
+  action End(WholesaleAccount w) { WholesaleAccount.Withdraw(w.Account); }
   action Paid(Order o) {
     problem = "";
-    try { MarkInvoicePaid(o, ""); unpaid = UnpaidInvoices(); }
+    try { WholesaleAccount.MarkInvoicePaid(o, ""); unpaid = WholesaleAccount.UnpaidInvoices(); }
     catch (Exception ex) { problem = ex.Message; }
   }
   action Close() { editingList = false; pricing = false; adding = false; }
@@ -104,7 +104,7 @@ public component DeskWholesale() {
           Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap, label: l.Name) {
             Stack(gap: 0, minW: "0") {
               Text(l.Name, fontWeight: FontWeight.Semibold);
-              Text(PriceListTerms(l, shop), color: Colors.TextMuted, fontSize: FontSize.Label);
+              Text(l.Terms(shop), color: Colors.TextMuted, fontSize: FontSize.Label);
             }
             Row(gap: 2) {
               Button("Prices", onPress: () => Show(l), size: Size.Sm);
@@ -116,9 +116,9 @@ public component DeskWholesale() {
               if (prices.Count == 0) { Text("No prices of its own: everything is the retail price less its percentage.", color: Colors.TextMuted, fontSize: FontSize.Label); }
               foreach (var p in prices) {
                 Row(justify: Justify.Between, align: Align.Center, gap: 3, wrap: Wrapping.Wrap) {
-                  Text(VariantName(p.Variant));
+                  Text(BagLine.VariantName(p.Variant));
                   Row(gap: 3, align: Align.Center) {
-                    Text(MoneyIn(p.Price, p.Currency, shop) + (p.MinQuantity > 0 ? $", {p.MinQuantity} or more" : ""), color: Colors.TextMuted);
+                    Text(ShopSettings.MoneyIn(p.Price, p.Currency, shop) + (p.MinQuantity > 0 ? $", {p.MinQuantity} or more" : ""), color: Colors.TextMuted);
                     Button("Remove", onPress: () => RemovePrice(p), size: Size.Sm);
                   }
                 }
@@ -157,7 +157,7 @@ public component DeskWholesale() {
           foreach (var o in unpaid) {
             Row(justify: Justify.Between, align: Align.Center, gap: 3, py: 2, borderTW: 1, border: Colors.Border, wrap: Wrapping.Wrap, label: o.Reference) {
               Stack(gap: 0, minW: "0") {
-                Text($"{o.Reference} · {MoneyIn(o.Total, o.Currency, shop)}");
+                Text($"{o.Reference} · {ShopSettings.MoneyIn(o.Total, o.Currency, shop)}");
                 Text($"{o.BuyerCompany ?? ""} · due {o.InvoiceDueAt!.Value.ToString("d MMM yyyy")}",
                      color: o.InvoiceDueAt!.Value < DateTime.UtcNow ? Colors.Danger : Colors.TextMuted, fontSize: FontSize.Label);
               }
@@ -194,7 +194,7 @@ public component DeskWholesale() {
           }
           Stack(gap: 1) {
             foreach (var f in found) {
-              Button($"{f.Name}, {Money(f.Price, shop)}", onPress: () => Choose(f), size: Size.Sm,
+              Button($"{f.Name}, {ShopSettings.Money(f.Price, shop)}", onPress: () => Choose(f), size: Size.Sm,
                      tone: pick != null && pick!.Name == f.Name ? Tone.Primary : Tone.Default);
             }
           }
@@ -240,12 +240,3 @@ public component DeskWholesale() {
   }
 }
 
-/// A price list's terms in a line — "20 % off · orders from 300 kr · 30 days to pay".
-public string PriceListTerms(PriceList l, ShopSettings? shop) {
-  List<string> said = [];
-  said.Add(l.PercentOff > 0 ? $"{l.PercentOff:0.##} % off" : "Retail prices");
-  if (l.Prices.Count() > 0) { said.Add(l.Prices.Count() == 1 ? "1 price of its own" : $"{l.Prices.Count()} prices of its own"); }
-  if (l.MinimumOrder > 0) { said.Add($"orders from {Money(l.MinimumOrder, shop)}"); }
-  said.Add(l.InvoiceDays > 0 ? $"{l.InvoiceDays} days to pay" : "no invoice");
-  return string.Join(" · ", said);
-}

@@ -6,7 +6,7 @@
 //   app like an add-on (`App.Implementations<IProductWriter>()`) — `Osysharp.Shop.Agents` is one, an agent that drafts
 //   from the product's details. With none in the app, the editor offers nothing and the settings say nothing.
 //
-// ⚑ THE WRITER READS WHAT THE ASKING STAFF MEMBER READS. `DraftDescription` runs as them and hands the writer the
+// ⚑ THE WRITER READS WHAT THE ASKING STAFF MEMBER READS. `Product.DraftDescription` runs as them and hands the writer the
 //   product they opened; what it is told about the product is read with their own access.
 
 namespace Osysharp.Shop;
@@ -46,6 +46,43 @@ public class ProductWriterState {
   /// The drafts it wrote in the last 30 days, and what they cost, in millionths of a US dollar.
   public int Drafts;
   public long CostMicros;
+
+  /// The app's writer of product descriptions — the first one it has — or null.
+  internal static IProductWriter? Writer() {
+    var writers = App.Implementations<IProductWriter>();
+    return writers.Count == 0 ? null : writers[0];
+  }
+
+  /// The writer as the desk's settings show it — null when the app has none.
+  [Authorize(IsShopStaff)]
+  public static ProductWriterState? Now() {
+    var w = Writer();
+    if (w == null) { return null; }
+    return w.State();
+  }
+
+  /// Whether the product editor offers "Draft a description".
+  [Authorize(IsShopStaff)]
+  public static bool IsOn() {
+    var w = Writer();
+    return w != null && w.IsOn();
+  }
+
+  /// Switch the app's writer on — the staff member doing so answers for it.
+  [Authorize(IsShopStaff)]
+  public static void TurnOn() {
+    var w = Writer();
+    if (w == null) { throw new ValidationException("This shop has no description writer."); }
+    w.TurnOn();
+  }
+
+  /// Switch the app's writer off. What it already drafted stays offered.
+  [Authorize(IsShopStaff)]
+  public static void TurnOff() {
+    var w = Writer();
+    if (w == null) { throw new ValidationException("This shop has no description writer."); }
+    w.TurnOff();
+  }
 }
 
 /// A description a writer drafted for a product, offered in the product editor until somebody takes it or discards
@@ -61,6 +98,25 @@ public entity OfferedDescription {
   [CreatedAt] DateTime? At;
   security {
     allow read, create, update, delete when IsShopStaff;
+  }
+
+  /// Take offer `offerId` into the editor: it is no longer on offer, and its words are answered — for the staff member
+  /// to change and save as the product's description.
+  [Authorize(IsShopStaff)]
+  public static string Adopt(Guid offerId) {
+    var o = OfferedDescription.FirstOrDefault(x => x.Id == offerId);
+    if (o == null) { throw new ValidationException("That draft is gone — somebody else took it or discarded it."); }
+    var text = o.Text;
+    o.Delete();
+    UnitOfWork.Commit();
+    return text;
+  }
+
+  /// Discard offer `offerId`.
+  [Server, Authorize(IsShopStaff)]
+  public static void Discard(Guid offerId) {
+    foreach (var o in OfferedDescription.Where(x => x.Id == offerId).ToList()) { o.Delete(); }
+    UnitOfWork.Commit();
   }
 }
 
@@ -78,89 +134,3 @@ public class DescriptionDraft {
   public DescriptionOffer? Offer;
 }
 
-/// The app's writer of product descriptions — the first one it has — or null.
-public IProductWriter? ProductWriter() {
-  var writers = App.Implementations<IProductWriter>();
-  return writers.Count == 0 ? null : writers[0];
-}
-
-/// The writer as the desk's settings show it — null when the app has none.
-[Authorize(IsShopStaff)]
-public ProductWriterState? ProductWriterNow() {
-  var w = ProductWriter();
-  if (w == null) { return null; }
-  return w.State();
-}
-
-/// Whether the product editor offers "Draft a description".
-[Authorize(IsShopStaff)]
-public bool ProductWriterIsOn() {
-  var w = ProductWriter();
-  return w != null && w.IsOn();
-}
-
-/// Switch the app's writer on — the staff member doing so answers for it.
-[Authorize(IsShopStaff)]
-public void TurnProductWriterOn() {
-  var w = ProductWriter();
-  if (w == null) { throw new ValidationException("This shop has no description writer."); }
-  w.TurnOn();
-}
-
-/// Switch the app's writer off. What it already drafted stays offered.
-[Authorize(IsShopStaff)]
-public void TurnProductWriterOff() {
-  var w = ProductWriter();
-  if (w == null) { throw new ValidationException("This shop has no description writer."); }
-  w.TurnOff();
-}
-
-/// Have the writer draft a description of `product`, for whoever asks. It is offered in the product editor — never
-/// saved onto the product. Answers the offer, or what stopped it.
-[Authorize(IsShopStaff)]
-[SuppressWarning("cost-unbounded-read")]   // the one offer a product holds
-public DescriptionDraft DraftDescription(Product product) {
-  var w = ProductWriter();
-  if (w == null) { return new DescriptionDraft { Problem = "This shop has no description writer." }; }
-  if (!w.IsOn()) {
-    return new DescriptionDraft { Problem = "The " + w.Name().ToLower() + " is off. Switch it on in the desk's Settings." };
-  }
-  var text = "";
-  try { text = w.Write(product).Trim(); }
-  catch (ValidationException ex) { return new DescriptionDraft { Problem = ex.Message }; }
-  if (text == "") {
-    return new DescriptionDraft { Problem = "The " + w.Name().ToLower() + " wrote nothing this time. Try again, or write it yourself." };
-  }
-  if (text.Length > 4000) { text = text.Substring(0, 4000); }
-  foreach (var old in OfferedDescription.Where(o => o.Product == product).ToList()) { old.Delete(); }
-  var asker = Session.CurrentUser == null ? null : Principal.FirstOrDefault(p => p.Id == Session.CurrentUser!.Id);
-  var offer = new OfferedDescription { Product = product, Text = text, PreparedBy = w.Name(), AskedBy = asker };
-  UnitOfWork.Commit();
-  return new DescriptionDraft { Offer = new DescriptionOffer { Id = offer.Id, Text = offer.Text, PreparedBy = offer.PreparedBy } };
-}
-
-/// The description on offer for `product`, or null.
-[Authorize(IsShopStaff)]
-public DescriptionOffer? OfferedDescriptionOf(Product product) {
-  var o = OfferedDescription.FirstOrDefault(x => x.Product == product);
-  return o == null ? null : new DescriptionOffer { Id = o.Id, Text = o.Text, PreparedBy = o.PreparedBy };
-}
-
-/// Take offer `offerId` into the editor: it is no longer on offer, and its words are answered — for the staff member
-/// to change and save as the product's description.
-[Authorize(IsShopStaff)]
-public string TakeOfferedDescription(Guid offerId) {
-  var o = OfferedDescription.FirstOrDefault(x => x.Id == offerId);
-  if (o == null) { throw new ValidationException("That draft is gone — somebody else took it or discarded it."); }
-  var text = o.Text;
-  o.Delete();
-  UnitOfWork.Commit();
-  return text;
-}
-
-/// Discard offer `offerId`.
-[Authorize(IsShopStaff)]
-public void DiscardOfferedDescription(Guid offerId) {
-  foreach (var o in OfferedDescription.Where(x => x.Id == offerId).ToList()) { o.Delete(); }
-  UnitOfWork.Commit();
-}

@@ -64,7 +64,7 @@ public OrderNote MessageCustomer(Order order, string text) {
   var contact = order.Contact.FirstOrDefault();
   if (contact == null || !contact.Email.Contains("@")) { throw new Exception("This order has no address to write to."); }
   var note = new OrderNote { Order = order, Text = t, ToCustomer = true, By = Session.CurrentUser, At = DateTime.UtcNow };
-  Mail(contact.Email, App.Setting<ShopSetup>().Mails.OrderMessage(order, t), order: order);
+  ShopMail.Send(contact.Email, App.Setting<ShopSetup>().Mails.OrderMessage(order, t), order: order);
   UnitOfWork.Commit();
   return note;
 }
@@ -125,7 +125,7 @@ public List<TimelineEntry> OrderTimeline(Order order) {
   all.Add(new TimelineEntry { At = order.PlacedAt, Kind = "status",
     What = taken == null ? "Placed" : "Placed on the desk",
     Detail = $"{order.DeliveryLabel ?? order.Fulfilment.Label} · {order.PaymentLabel ?? order.PaymentMethod}"
-           + (staff ? $" · {OrderMoney(order.Total, order)}" : ""),
+           + (staff ? $" · {ShopSettings.OrderMoney(order.Total, order)}" : ""),
     Who = taken == null ? "" : taken.Who ?? "" });
 
   // Every status the order moved to — its workflow's own history.
@@ -166,7 +166,7 @@ public List<TimelineEntry> OrderTimeline(Order order) {
   }
   if (order.CreditUsed > 0 && staff) {
     all.Add(new TimelineEntry { At = order.PlacedAt, Kind = "status", What = "Paid in part with store credit",
-                                Detail = $"{OrderMoney(order.CreditUsed, order)} of {OrderMoney(order.Total, order)}" });
+                                Detail = $"{ShopSettings.OrderMoney(order.CreditUsed, order)} of {ShopSettings.OrderMoney(order.Total, order)}" });
   }
   // An exchange's replacement says what it replaces; the original says it on its return (below).
   if (order.ExchangeFor != null) {
@@ -174,8 +174,8 @@ public List<TimelineEntry> OrderTimeline(Order order) {
                                 Detail = "Held until what is sent back arrives" });
     if (order.ExchangeCredit > 0 && staff) {
       all.Add(new TimelineEntry { At = order.PaidAt ?? order.PlacedAt, Kind = "return", What = "The goods sent back arrived",
-                                  Detail = $"{OrderMoney(order.ExchangeCredit, order)} set against this order"
-                                         + (AmountDue(order) > 0 ? $" · {OrderMoney(AmountDue(order), order)} to pay" : "") });
+                                  Detail = $"{ShopSettings.OrderMoney(order.ExchangeCredit, order)} set against this order"
+                                         + (ReturnRequest.AmountDue(order) > 0 ? $" · {ShopSettings.OrderMoney(ReturnRequest.AmountDue(order), order)} to pay" : "") });
     }
   }
   foreach (var r in ReturnRequest.Include(x => x.Lines).Where(x => x.Order == order).ToList()) {
@@ -198,10 +198,10 @@ public List<TimelineEntry> OrderTimeline(Order order) {
                                   Detail = r.Restock && !r.NotSent ? "Back in stock" : "" });
     }
     if (r.RefundedAt != null) {
-      var credit = r.CreditAmount > 0 ? $"{OrderMoney(r.CreditAmount, r.Order)} to store credit" : "";
+      var credit = r.CreditAmount > 0 ? $"{ShopSettings.OrderMoney(r.CreditAmount, r.Order)} to store credit" : "";
       all.Add(new TimelineEntry { At = r.RefundedAt.Value, Kind = "return",
                                   What = exchange ? "Exchange settled" : r.CreditAmount >= r.Amount && r.Amount > 0 ? "Return given as store credit" : "Return refunded",
-                                  Detail = staff ? (exchange || r.CreditAmount >= r.Amount ? credit : OrderMoney(r.Amount - r.CreditAmount, r.Order) + (credit == "" ? "" : " · " + credit)) : "" });
+                                  Detail = staff ? (exchange || r.CreditAmount >= r.Amount ? credit : ShopSettings.OrderMoney(r.Amount - r.CreditAmount, r.Order) + (credit == "" ? "" : " · " + credit)) : "" });
     }
     if (r.Status == ReturnStatus.Declined) {
       all.Add(new TimelineEntry { At = r.ReceivedAt ?? r.RequestedAt, Kind = "return", What = "Return declined", Detail = r.Problem ?? "" });
@@ -249,7 +249,7 @@ string StatusDetail(Order order, string state, bool staff) {
   if (state == "Cancelled" || state == "Voided") { return order.CancelReason ?? ""; }
   if (state == "Unavailable") { return order.Problem ?? ""; }
   if (state == "RefundRequested") { return order.RefundReason ?? ""; }
-  if (state == "Refunded") { return staff ? OrderMoney(order.Total, order) : ""; }
+  if (state == "Refunded") { return staff ? ShopSettings.OrderMoney(order.Total, order) : ""; }
   return "";
 }
 
@@ -262,7 +262,7 @@ string WhoIs(Guid? actor) {
 }
 
 string AccountName(Principal a) {
-  return ShopNameOf(a);
+  return ShopAccount.NameOf(a);
 }
 
 // ── a new address ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -270,17 +270,17 @@ string AccountName(Principal a) {
 /// Whether an order may still go to another address — delivered, not yet out of the door, with no label made.
 public bool AddressCanChange(Order order) {
   return order.Fulfilment == Fulfilment.Deliver
-      && (order.Status == OrderStatus.Reserved || IsBeingPrepared(order))
+      && (order.Status == OrderStatus.Reserved || order.IsBeingPrepared())
       && order.Tracking == null && order.LabelPath == null;
 }
 
 /// Why an order's address cannot change now — "" when it can.
 public string AddressLocked(Order order) {
   if (order.Fulfilment != Fulfilment.Deliver) { return $"Order {order.Reference} is not delivered — there is no address to change."; }
-  if (order.Tracking != null || order.LabelPath != null || IsSent(order)) {
+  if (order.Tracking != null || order.LabelPath != null || order.IsSent()) {
     return $"Order {order.Reference} has gone out already — the carrier has the address on its label.";
   }
-  if (order.Status != OrderStatus.Reserved && !IsBeingPrepared(order)) { return $"Order {order.Reference} is {order.Status.Label}."; }
+  if (order.Status != OrderStatus.Reserved && !order.IsBeingPrepared()) { return $"Order {order.Reference} is {order.Status.Label}."; }
   return "";
 }
 
@@ -316,8 +316,8 @@ void AskToMove(Order order, string street, string postCode, string city, string 
   if (street.Trim() == "" || postCode.Trim() == "" || city.Trim() == "") { throw new Exception("Give the whole address — street, post code and town."); }
   var contact = order.Contact.FirstOrDefault();
   if (contact == null) { throw new Exception($"Order {order.Reference} has nobody to deliver to."); }
-  var was = CountryCode(contact.Country ?? "");
-  var now = country.Trim() == "" ? was : CountryCode(country);
+  var was = StockLocation.CountryCode(contact.Country ?? "");
+  var now = country.Trim() == "" ? was : StockLocation.CountryCode(country);
   if (was != "" && now != was) {
     throw new Exception($"Order {order.Reference} was priced for delivery to {contact.Country} — its delivery and its VAT depend "
       + "on the country. To send it to another country, cancel it (or refund it) and place it again.");
@@ -347,7 +347,7 @@ public string AddressLine(string? street, string? postCode, string? city) {
 // ── an order taken on the desk ────────────────────────────────────────────────────────────────────────────────────
 //
 // ⚑ THE SAME ORDER AS THE WEB'S. Staff fill a bag of the desk's own and place it through the checkout's own path
-//   (`PlaceBag`): priced again from the catalogue, delivery and VAT from the address, the stock taken by the order's
+//   (`Bag.Place`): priced again from the catalogue, delivery and VAT from the address, the stock taken by the order's
 //   workflow, the confirmation mailed. Only the payment differs — nobody is at a payment page, so it is paid by a link
 //   mailed to the customer, or by hand.
 
@@ -368,11 +368,11 @@ public void AddToDeskOrder(Bag bag, Variant variant, int quantity) {
   if (variant.Product.Status != ProductStatus.Listed) { throw new Exception($"{variant.Product.Name} is not for sale."); }
   var line = bag.Lines.FirstOrDefault(l => l.Variant == variant);
   var want = (line == null ? 0 : line.Quantity) + quantity;
-  var have = Buyable(variant);
+  var have = variant.Buyable();
   if (!variant.Unlimited && want > have) {
-    throw new Exception(have == 0 ? $"{VariantName(variant)} has sold out." : $"There are only {have} of {VariantName(variant)}.");
+    throw new Exception(have == 0 ? $"{BagLine.VariantName(variant)} has sold out." : $"There are only {have} of {BagLine.VariantName(variant)}.");
   }
-  if (line == null) { new BagLine { Bag = bag, Variant = variant, Quantity = quantity, PriceWhenAdded = PriceOf(variant) }; }
+  if (line == null) { new BagLine { Bag = bag, Variant = variant, Quantity = quantity, PriceWhenAdded = variant.PriceOf() }; }
   else { line.Quantity = want; }
   UnitOfWork.Commit();
 }
@@ -393,7 +393,7 @@ public List<DeskPick> DeskFindVariants(string search) {
   if (s == "") { return []; }
   return Variant.Include(v => v.Product).Where(v => v.Product.Status == ProductStatus.Listed).ToList()
     .Where(v => v.Product.Name.ToLower().Contains(s) || (v.Sku ?? "").ToLower() == s).Take(8)
-    .Select(v => new DeskPick { Variant = v, Name = VariantName(v), Price = PriceOf(v), Stock = v.Stock, Unlimited = v.Unlimited }).ToList();
+    .Select(v => new DeskPick { Variant = v, Name = BagLine.VariantName(v), Price = v.PriceOf(), Stock = v.Stock, Unlimited = v.Unlimited }).ToList();
 }
 
 /// One line of a desk order, as its form shows it.
@@ -409,8 +409,8 @@ public class DeskLine {
 /// What a desk order holds so far.
 [Authorize(IsShopStaff)]
 public List<DeskLine> DeskOrderLines(Bag bag) {
-  return bag.Lines.ToList().Select(l => new DeskLine { Line = l, Name = VariantName(l.Variant), Quantity = l.Quantity,
-                                                       Amount = LinePrice(l) * l.Quantity, MinimumAge = l.Variant.Product.MinimumAge }).ToList();
+  return bag.Lines.ToList().Select(l => new DeskLine { Line = l, Name = BagLine.VariantName(l.Variant), Quantity = l.Quantity,
+                                                       Amount = l.UnitPrice() * l.Quantity, MinimumAge = l.Variant.Product.MinimumAge }).ToList();
 }
 
 /// Takes a line out of a desk order.
@@ -423,17 +423,17 @@ public void RemoveFromDeskOrder(BagLine line) {
 /// What a desk order costs, delivered `delivery` way to `country` — the checkout's own totals for this bag.
 [Authorize(IsShopStaff)]
 public CheckoutTotals DeskOrderQuote(Bag bag, string delivery, string country) {
-  var shop = TheShop();
-  var totals = new CheckoutTotals { Goods = BagSubtotal(bag) };
-  totals.Adjustments = AdjustmentsFor(BasketOf(bag, country));
+  var shop = ShopSettings.TheShop();
+  var totals = new CheckoutTotals { Goods = bag.Subtotal() };
+  totals.Adjustments = StockLocation.AdjustmentsFor(StockLocation.BasketOf(bag, country));
   totals.Discount = totals.Adjustments.Sum(a => a.Amount);
-  var way = DeliveryChoicesFor(bag, country).FirstOrDefault(d => d.Id == delivery);
+  var way = StockLocation.DeliveryChoicesFor(bag, country).FirstOrDefault(d => d.Id == delivery);
   totals.Delivery = way == null ? 0m : way.Price;
   totals.DeliveryLabel = way == null ? "" : way.Label;
   totals.Total = totals.Goods - totals.Discount + totals.Delivery;
-  var vatCountry = way != null && way.NeedsAddress ? CountryCode(country) : "";
+  var vatCountry = way != null && way.NeedsAddress ? StockLocation.CountryCode(country) : "";
   // A desk order carries no gift cards to pay with; one it sells as a single-purpose voucher carries its VAT.
-  totals.Vat = VatDue(bag, totals.Delivery, totals.Discount, shop, vatCountry, 0m).Sum(r => r.Vat);
+  totals.Vat = bag.VatDue(totals.Delivery, totals.Discount, shop, vatCountry, 0m).Sum(r => r.Vat);
   totals.Net = totals.Total - totals.Vat;
   totals.ToPay = totals.Total;
   return totals;
@@ -443,7 +443,7 @@ public CheckoutTotals DeskOrderQuote(Bag bag, string delivery, string country) {
 [Authorize(IsShopStaff)]
 public List<DeliveryChoice> DeskDeliveryChoices(Bag bag, string country) {
   // A carrier's pickup point is chosen by the customer at a checkout — a phone sale goes by the others.
-  return DeliveryChoicesFor(bag, country).Where(d => !d.ChoosePoint).ToList();
+  return StockLocation.DeliveryChoicesFor(bag, country).Where(d => !d.ChoosePoint).ToList();
 }
 
 /// Who a desk order is for, and how it reaches them and is paid.
@@ -468,17 +468,17 @@ public Receipt PlaceDeskOrder(Bag bag, DeskCustomer customer, string delivery, s
   if (bag.Lines.Count() == 0) { throw new Exception("Add what they are buying first."); }
   if (customer.Name.Trim() == "") { throw new Exception("Who is it for? Give their name."); }
   if (!customer.Email.Contains("@")) { throw new Exception("We need their email address — the confirmation goes there."); }
-  var shop = TheShop();
+  var shop = ShopSettings.TheShop();
   var country = customer.Country.Trim() == "" ? shop.HomeCountry : customer.Country.Trim();
   var way = DeskDeliveryChoices(bag, country).FirstOrDefault(d => d.Id == delivery);
   if (way == null) { throw new Exception("Choose how it reaches them."); }
   if (way.NeedsAddress && (customer.Street.Trim() == "" || customer.PostCode.Trim() == "" || customer.City.Trim() == "")) {
     throw new Exception("For delivery we need the whole address.");
   }
-  var pay = PaymentChoices(!way.NeedsAddress).FirstOrDefault(p => p.Key == payment);
+  var pay = ProviderChoice.PaymentChoices(!way.NeedsAddress).FirstOrDefault(p => p.Key == payment);
   if (pay == null) { throw new Exception("That way to pay is not on offer for this order — choose another."); }
-  if (AgeNeeded(bag) > 0) {
-    if (customer.BornOn == null) { throw new Exception($"Something in it is sold only to people {AgeNeeded(bag)} or older — give the date of birth you checked."); }
+  if (bag.AgeNeeded() > 0) {
+    if (customer.BornOn == null) { throw new Exception($"Something in it is sold only to people {bag.AgeNeeded()} or older — give the date of birth you checked."); }
     bag.BuyerBornOn = customer.BornOn;
   }
   var email = customer.Email.Trim().ToLower();
@@ -487,12 +487,12 @@ public Receipt PlaceDeskOrder(Bag bag, DeskCustomer customer, string delivery, s
     Name = customer.Name, Email = email, Phone = customer.Phone, Street = customer.Street, PostCode = customer.PostCode,
     City = customer.City, Country = way.NeedsAddress ? country : "", Way = way, Pay = pay,
     Fulfilment = way.NeedsAddress ? Fulfilment.Deliver : Fulfilment.Collect,
-    VatCountry = way.NeedsAddress ? CountryCode(country) : "",
+    VatCountry = way.NeedsAddress ? StockLocation.CountryCode(country) : "",
     // Nobody is at a payment page: it is paid through a link, or by hand.
     StartPayment = false,
     ByShop = true,
   };
-  var receipt = PlaceBag(bag, placement, account);
+  var receipt = bag.Place(placement, account);
   var order = Order.Single(o => o.Reference == receipt.Reference);
   var me = Session.CurrentUser;
   new OrderEvent { Order = order, Kind = OrderEventKind.TakenOnTheDesk, At = DateTime.UtcNow,
@@ -524,12 +524,12 @@ public string SendPayLink(Order order, bool mail) {
   if (order.Status != OrderStatus.Reserved) { throw new Exception($"{order.Reference} is {order.Status.Label}, not waiting for payment."); }
   var contact = order.Contact.FirstOrDefault();
   if (mail && (contact == null || !contact.Email.Contains("@"))) { throw new Exception("This order has no address to mail the link to."); }
-  var link = ShopLink($"{App.Setting<ShopSetup>().PayLinkPath}/{Pay.For(order)}");
+  var link = ShopSettings.Link($"{App.Setting<ShopSetup>().PayLinkPath}/{Pay.For(order)}");
   var me = Session.CurrentUser;
   new OrderEvent { Order = order, Kind = OrderEventKind.PayLinkSent, At = DateTime.UtcNow,
                    Text = mail ? $"Mailed to {contact!.Email}" : "Made to hand over",
                    Who = me == null ? "the shop" : $"{AccountName(me!)} (staff)" };
-  if (mail) { Mail(contact!.Email, App.Setting<ShopSetup>().Mails.PayLink(order, link), order: order); }
+  if (mail) { ShopMail.Send(contact!.Email, App.Setting<ShopSetup>().Mails.PayLink(order, link), order: order); }
   UnitOfWork.Commit();
   return link;
 }
@@ -581,15 +581,15 @@ public PayLinkView PayLinkFor(Pay pay) {
   var order = pay.Row;
   var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
   view.Reference = order.Reference;
-  view.Currency = OrderCurrency(order);
+  view.Currency = ExchangeRate.OrderCurrency(order);
   view.State = order.Status == OrderStatus.Reserved ? "open" : order.PaidAt != null ? "paid" : "closed";
-  view.StatusText = StatusText(order);
+  view.StatusText = order.StatusText();
   view.Total = order.Total;
   view.Delivery = order.Delivery;
   view.Discount = order.Discount;
   view.Vat = order.Vat;
   view.PaidAlready = order.CreditUsed + order.ExchangeCredit;
-  view.ToPay = AmountDue(order);
+  view.ToPay = ReturnRequest.AmountDue(order);
   view.ExchangeFor = order.ExchangeFor == null ? "" : order.ExchangeFor!.Reference;
   view.DeliveryLabel = order.DeliveryLabel ?? order.Fulfilment.Label;
   view.PaymentLabel = order.PaymentLabel ?? order.PaymentMethod;
@@ -609,7 +609,7 @@ public PayLinkView PayLinkFor(Pay pay) {
 public string PayByLink(Pay pay) {
   var order = pay.Row;
   if (order.Status != OrderStatus.Reserved) {
-    throw new Exception(order.PaidAt != null ? $"Order {order.Reference} is paid already — thank you." : $"Order {order.Reference} is {StatusText(order)} and can no longer be paid.");
+    throw new Exception(order.PaidAt != null ? $"Order {order.Reference} is paid already — thank you." : $"Order {order.Reference} is {order.StatusText()} and can no longer be paid.");
   }
   var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
   if (provider == null) { throw new Exception("This shop no longer takes that payment — ask the shop."); }
@@ -627,50 +627,50 @@ public string PayByLink(Pay pay) {
 }
 
 /// The payment request for a placed order, from what the order recorded — its lines at the prices and VAT they were
-/// sold at, delivery and any discount shared over the VAT rates as the order's VAT was (`Share`, the same parts
-/// `PlaceBag` made). The lines add up to the total.
+/// sold at, delivery and any discount shared over the VAT rates as the order's VAT was (`Bag.Share`, the same parts
+/// `Bag.Place` made). The lines add up to the total.
 public PaymentRequest PaymentRequestFor(Order order) {
-  var shop = TheShop();
+  var shop = ShopSettings.TheShop();
   var contact = order.Contact.FirstOrDefault();
   List<PaymentLine> lines = [];
   List<decimal> rates = [];
   List<decimal> goods = [];
   foreach (var l in order.Lines) {
     lines.Add(new PaymentLine { Name = l.VariantLabel == null ? l.ProductName : $"{l.ProductName} — {l.VariantLabel}",
-                                Quantity = l.Quantity, UnitPrice = Minor(l.Price), TaxRate = (long)Math.Round(l.VatPercent * 100m) });
+                                Quantity = l.Quantity, UnitPrice = ShopPayments.MinorUnits(l.Price), TaxRate = (long)Math.Round(l.VatPercent * 100m) });
     var at = rates.IndexOf(l.VatPercent);
     if (at < 0) { rates.Add(l.VatPercent); goods.Add(l.Price * l.Quantity); }
     else { goods[at] = goods[at] + l.Price * l.Quantity; }
   }
   var offLabel = string.Join(", ", order.Adjustments.ToList().Where(a => a.Amount > 0).Select(a => a.Label));
   if (order.ReverseCharge || order.Exported) {
-    if (order.Delivery > 0) { lines.Add(new PaymentLine { Name = order.DeliveryLabel ?? "Delivery", UnitPrice = Minor(order.Delivery) }); }
-    if (order.Discount > 0) { lines.Add(new PaymentLine { Name = offLabel, UnitPrice = -Minor(order.Discount) }); }
+    if (order.Delivery > 0) { lines.Add(new PaymentLine { Name = order.DeliveryLabel ?? "Delivery", UnitPrice = ShopPayments.MinorUnits(order.Delivery) }); }
+    if (order.Discount > 0) { lines.Add(new PaymentLine { Name = offLabel, UnitPrice = -ShopPayments.MinorUnits(order.Discount) }); }
   } else {
-    var deliveryShares = Share(order.Delivery, goods);
-    var discountShares = Share(order.Discount, goods);
+    var deliveryShares = Bag.Share(order.Delivery, goods);
+    var discountShares = Bag.Share(order.Discount, goods);
     var many = rates.Count > 1;
     for (var i = 0; i < rates.Count; i = i + 1) {
       var tax = (long)Math.Round(rates[i] * 100m);
       if (deliveryShares[i] > 0) {
         var name = order.DeliveryLabel ?? "Delivery";
-        lines.Add(new PaymentLine { Name = many ? $"{name} ({rates[i]:0.##} %)" : name, UnitPrice = Minor(deliveryShares[i]), TaxRate = tax });
+        lines.Add(new PaymentLine { Name = many ? $"{name} ({rates[i]:0.##} %)" : name, UnitPrice = ShopPayments.MinorUnits(deliveryShares[i]), TaxRate = tax });
       }
       if (discountShares[i] > 0) {
-        lines.Add(new PaymentLine { Name = many ? $"{offLabel} ({rates[i]:0.##} %)" : offLabel, UnitPrice = -Minor(discountShares[i]), TaxRate = tax });
+        lines.Add(new PaymentLine { Name = many ? $"{offLabel} ({rates[i]:0.##} %)" : offLabel, UnitPrice = -ShopPayments.MinorUnits(discountShares[i]), TaxRate = tax });
       }
     }
   }
   // What is already paid another way — store credit, goods sent back in exchange — goes as one line without VAT of its
   // own, so the lines add up to what is asked.
-  if (order.CreditUsed > 0) { lines.Add(new PaymentLine { Name = "Store credit", UnitPrice = -Minor(order.CreditUsed) }); }
-  if (order.ExchangeCredit > 0) { lines.Add(new PaymentLine { Name = "Goods sent back in exchange", UnitPrice = -Minor(order.ExchangeCredit) }); }
+  if (order.CreditUsed > 0) { lines.Add(new PaymentLine { Name = "Store credit", UnitPrice = -ShopPayments.MinorUnits(order.CreditUsed) }); }
+  if (order.ExchangeCredit > 0) { lines.Add(new PaymentLine { Name = "Goods sent back in exchange", UnitPrice = -ShopPayments.MinorUnits(order.ExchangeCredit) }); }
   // Whose country the payment is for: where it is delivered (or, with nothing to ship, the buyer's) — none for a collection.
-  var vatCountry = order.Fulfilment == Fulfilment.Collect || contact == null || contact.Country == null ? null : CountryCode(contact.Country!);
+  var vatCountry = order.Fulfilment == Fulfilment.Collect || contact == null || contact.Country == null ? null : StockLocation.CountryCode(contact.Country!);
   // The customer's link to the order: the provider's page sends them back to it, never to a bare reference.
   var link = $"{OrderLink.For(order)}";
   return new PaymentRequest {
-    Reference = order.Reference, Currency = OrderCurrency(order), Amount = Minor(AmountDue(order)), Lines = lines,
+    Reference = order.Reference, Currency = ExchangeRate.OrderCurrency(order), Amount = ShopPayments.MinorUnits(ReturnRequest.AmountDue(order)), Lines = lines,
     CustomerEmail = contact == null ? null : contact.Email, Description = $"{shop.Name} — order {order.Reference}",
     Country = vatCountry,
     ReturnUrl = $"{App.BaseUrl}/paid/{link}/{order.PaymentMethod}-{{token}}",

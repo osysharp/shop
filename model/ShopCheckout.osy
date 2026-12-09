@@ -1,0 +1,144 @@
+// The checkout's steps on the visitor's bag: its quote, its terms, the newsletter at checkout and a saved method.
+namespace Osysharp.Shop;
+
+using Osysharp.MailingLists;
+
+public static class ShopCheckout {
+  /// Prices the caller's bag for a delivery choice and a country ("" before the customer says) — by the same
+  /// computation `Order.Place` uses, so what is shown is what is charged.
+  [AllowAnonymous]
+  public static CheckoutTotals Quote(string delivery, string country) {
+    var shop = ShopSettings.TheShop();
+    var bag = MyBag.Current(false);
+    var totals = new CheckoutTotals { Currency = shop.Currency };
+    if (bag == null) { return totals; }
+    totals.Currency = ExchangeRate.BagCurrency(bag);
+    totals.Goods = bag.Subtotal();
+    totals.Problem = PriceListPrice.WholesaleProblem(bag);
+    var trade = WholesaleAccount.OfBag(bag);
+    totals.PriceList = trade == null ? "" : trade.PriceList.Name;
+    var way = StockLocation.DeliveryChoices(country).FirstOrDefault(d => d.Id == delivery);
+    var digital = way != null && way.NothingToShip;
+    // Priced for where it goes, as `Bag.PriceFor` prices it — a collection for no country, since it is sold at the shop.
+    totals.Adjustments = StockLocation.AdjustmentsFor(StockLocation.BasketOf(bag, way != null && !way.NeedsAddress && !digital ? "" : country));
+    totals.Discount = totals.Adjustments.Sum(a => a.Amount);
+    totals.Delivery = way == null ? 0m : way.Price;
+    totals.DeliveryLabel = way == null ? "" : way.Label;
+    var vatCountry = way == null || (!way.NeedsAddress && !digital) ? "" : StockLocation.CountryCode(country);
+    var reverse = ShopSettings.ReverseChargeApplies(bag, shop, vatCountry);
+    var exported = !reverse && shop.Exported(vatCountry);
+    if (reverse || exported) {
+      // Priced as PlaceOrder prices it: every figure without VAT — the buyer accounts for it, or it is paid at the border.
+      var net = ShopSettings.ReverseChargePricing(bag, totals.Delivery, totals.Discount, shop);
+      totals.Goods = net.Goods;
+      totals.Discount = net.Discount;
+      totals.Delivery = net.Delivery;
+      totals.Total = net.Total;
+      totals.Vat = 0m;
+      totals.Net = net.Total;
+      totals.ReverseCharge = reverse;
+      totals.Exported = exported;
+      totals.VatNote = reverse ? "No VAT — reverse charge: your company accounts for it."
+                               : "No VAT — the goods leave the EU. Import VAT and duty may be charged on delivery.";
+      return WithCredit(totals, bag);
+    }
+    totals.Total = totals.Goods - totals.Discount + totals.Delivery;
+    totals = WithCredit(totals, bag);
+    // What single-purpose gift cards pay carries no second VAT; a single-purpose card bought now carries its VAT now.
+    totals.Vat = bag.VatDue(totals.Delivery, totals.Discount, shop, vatCountry, totals.SinglePurposePaid).Sum(r => r.Vat);
+    totals.Net = totals.Total - totals.Vat;
+    var cardRate = GiftCard.VatPercentIn(shop);
+    totals.GiftCardsSoldVat = cardRate > 0 ? bag.Lines.ToList().Where(l => l.Variant.Product.IsGiftCard).Sum(l => ReturnRequest.VatIn(l.UnitPrice() * l.Quantity, cardRate)) : 0m;
+    totals.GiftCardVatNote = GiftCardVatNote(totals, cardRate, shop);
+    return totals;
+  }
+
+  /// What the checkout says about gift cards and VAT: a card bought now (a multi-purpose one carries none; a
+  /// single-purpose one carries the standard rate, paid now), and goods paid by a single-purpose card (no VAT again).
+  internal static string GiftCardVatNote(CheckoutTotals totals, decimal cardRate, ShopSettings shop) {
+    List<string> said = [];
+    if (totals.GiftCardsSold > 0) {
+      said.Add(cardRate > 0 ? $"A gift card's VAT ({cardRate:0.##} %) is paid when it is bought — nothing more when it is spent."
+                            : "Gift cards carry no VAT: it is paid on what they buy.");
+    }
+    if (totals.SinglePurposePaid > 0) {
+      said.Add($"{ShopSettings.MoneyIn(totals.SinglePurposePaid, totals.Currency, shop)} is paid with a gift card whose VAT was paid when it was bought.");
+    }
+    return string.Join(" ", said);
+  }
+
+  /// The totals with what pays before the customer's chosen way: the gift cards on the bag first (the one that expires
+  /// first first), then the store credit they chose to use — as much as each holds, never for a gift card being bought.
+  internal static CheckoutTotals WithCredit(CheckoutTotals totals, Bag bag) {
+    totals.GiftCardsSold = bag.Lines.ToList().Where(l => l.Variant.Product.IsGiftCard).Sum(l => l.UnitPrice() * l.Quantity);
+    var payable = totals.Total - totals.GiftCardsSold;
+    totals.GiftCardUses = BagGiftCard.Uses(bag, payable);
+    totals.GiftCards = totals.GiftCardUses.Sum(u => u.Amount);
+    totals.SinglePurposePaid = GiftCard.SinglePurposePaid(totals.GiftCardUses);
+    totals.Credit = StoreCredit.Covers(bag, payable - totals.GiftCards);
+    totals.ToPay = totals.Total - totals.GiftCards - totals.Credit;
+    return totals;
+  }
+
+  /// Whether the caller's bag is bought in the shop's own currency — where store credit can pay.
+  [Server, AllowAnonymous]
+  public static bool InShopCurrency() {
+    var bag = MyBag.Current(false);
+    return bag == null || ExchangeRate.BagCurrency(bag) == ShopSettings.TheShop().Currency;
+  }
+
+  /// The customer accepts (or no longer accepts) the shop's terms for this bag — kept on the order it becomes.
+  [Server, AllowAnonymous]
+  public static void AcceptTerms(bool accepted) {
+    var bag = MyBag.Current(true);
+    bag.TermsAcceptedAt = accepted ? DateTime.UtcNow : null;
+    UnitOfWork.Commit();
+  }
+
+  /// The customer asks the shop to keep the way they pay, for charges they are not there for — a subscription's
+  /// renewals. Only for a signed-in customer, and only where the provider they choose can keep it.
+  [AllowAnonymous]
+  public static void KeepPaymentMethod(bool keep) {
+    var bag = MyBag.Current(true);
+    bag.SaveMethod = keep;
+    UnitOfWork.Commit();
+  }
+
+  /// Which version of the terms was accepted — a fingerprint of their text, so an order says which words it agreed to.
+  public static string TermsVersion(ShopSettings shop) {
+    return shop.Terms == null ? "" : Crypto.ToHex(Crypto.Sha256(Text.ToBytes(shop.Terms))).Substring(0, 16);
+  }
+
+  /// The rate a product's price includes, at the shop's current rates.
+  internal static decimal VatRate(Product product, ShopSettings shop) {
+    // A gift card is a voucher: no VAT when it is sold — its goods carry theirs when it is spent.
+    if (product.IsGiftCard) { return 0m; }
+    return product.Vat == VatClass.Reduced ? shop.VatReducedPercent
+         : product.Vat == VatClass.Lower ? shop.VatLowerPercent
+         : product.Vat == VatClass.Exempt ? 0m
+         : shop.VatPercent;
+  }
+
+  // ── the newsletter at the checkout and on the account ────────────────────────────────────────────────────────
+
+  /// The words beside the checkout's newsletter box — exactly what is recorded when it is ticked. "" when the shop offers
+  /// no newsletter.
+  [AllowAnonymous]
+  public static string NewsletterWords() {
+    var key = App.Setting<ShopSetup>().NewsletterList;
+    if (key == "") { return ""; }
+    var list = ListInfo.AllDeclared().FirstOrDefault(l => l.Key == key);
+    if (list == null) { return ""; }
+    var reminders = App.Setting<ShopSetup>().BagReminderList == key;
+    return $"Yes, send me {list.Name}{(reminders ? ", and one reminder if I leave something in my bag" : "")}. I can leave at any time.";
+  }
+
+  /// The checkout's box was ticked: `email` (and the name they gave) joins the shop's newsletter, from the checkout, with
+  /// the words it showed — and is asked to confirm it from their inbox. Answers "" or the sentence to show.
+  [AllowAnonymous]
+  public static string JoinNewsletter(string email, string name = "") {
+    var words = NewsletterWords();
+    if (words == "") { return ""; }
+    return MailingList.SignUp(email, App.Setting<ShopSetup>().NewsletterList, "checkout", words, name);
+  }
+}

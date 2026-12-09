@@ -1,0 +1,19 @@
+// Words the shop's mails share: a customer's first name and what happens next with a return.
+namespace Osysharp.Shop;
+
+public static class ShopMailText {
+  /// What a mail greets somebody by: their first name when they gave more than one ("Ada Lovelace" → "Ada"), and
+  /// the name as given otherwise.
+  internal static string FirstName(string name) {
+    var trimmed = name.Trim();
+    var space = trimmed.IndexOf(" ");
+    return space > 0 ? trimmed.Substring(0, space) : trimmed;
+  }
+
+  /// What happens once the parcel is in — the refund, the store credit, or the exchange going out.
+  internal static string ReturnWhatNext(ReturnRequest ret) {
+    if (ret.Replacement != null) { return $"When it is in, your exchange goes out as order {ret.Replacement!.Reference}."; }
+    if (ret.AsCredit) { return "When it is in, what it is worth goes to your store credit."; }
+    return "When it is in, we refund it the way you paid.";
+  }
+}

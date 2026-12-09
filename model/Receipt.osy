@@ -1,0 +1,41 @@
+// What placing an order answers: the order's reference and what the customer does next.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+using Osysharp.Blocks;
+using Osysharp.PdfWriter;
+
+/// What the customer is shown once their order is placed. `PayUrl` is the provider's page — the checkout sends the
+/// browser there — and empty for a payment with nowhere to go (then `PayInstructions` says how to pay), or when the
+/// provider could not be reached (`PayProblem` says so).
+public class Receipt {
+  public string Reference;
+  public OrderStatus Status;
+  /// The currency every amount below is in — the order's (ISO 4217).
+  public string Currency = "";
+  public decimal Total;
+  /// Paid from store credit — part of `Total`.
+  public decimal Credit = 0;
+  /// Paid with gift cards — part of `Total`.
+  public decimal GiftCard = 0;
+  /// What is left to pay once the store credit is taken off `Total`.
+  public decimal ToPay = 0;
+  /// What came off — already taken out of `Total`.
+  public decimal Discount;
+  public string PaymentLabel = "";
+  public string DeliveryLabel = "";
+  /// Where the customer collects it — "ICA Supermarket Hornstull, Långholmsgatan 21, 11733 Stockholm" — when they
+  /// chose a point; "" otherwise. Only on the receipt placing answers, never on one read back by reference.
+  public string PickupPoint = "";
+  public Fulfilment Fulfilment;
+  public string PayUrl = "";
+  public string PayInstructions = "";
+  public string PayProblem = "";
+  /// The customer's signed link to the order (`OrderLink`) — the store's order page is `ShopSetup.OrderPath` + `/` +
+  /// this. The link, never the reference, is what opens an order to somebody who is not signed in.
+  public string Link = "";
+}

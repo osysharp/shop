@@ -1,0 +1,111 @@
+// A change a customer asked for on a gift card (another currency, another recipient), and its run.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+public enum GiftCardChangeKind {
+  /// A new card, from the shop — a goodwill gesture, a prize.
+  [Label("Issued")] Issue,
+  [Label("Adjusted")] Adjust,
+  [Label("Voided")] Void,
+  /// A new code for a card whose mail was lost — the old code stops working, the balance moves with it.
+  [Label("New code")] Replace,
+  [Label("Sent now")] SendNow,
+  /// Its currency is no longer sold: a new card in the shop's own, at the rate it was sold at; this one voided.
+  [Label("Reissued")] Reissue,
+}
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum GiftCardChangeStatus {
+  [Label("Asked")] Asked,
+  [Label("Done")] Done,
+}
+
+/// Staff change something about a gift card — or issue one. The row is the request and the record of who asked and
+/// why; its workflow makes the change, as the shop. The desk's alone.
+public entity GiftCardChange {
+  [Required] GiftCardChangeKind Kind;
+  /// The card — null for a new one.
+  GiftCard? Card;
+  /// Issue: its amount; Adjust: what is added (negative: taken).
+  decimal Amount = 0;
+  [Required, MaxLength(300)] string Reason;
+  /// Issue: to whom, and the words in its mail.
+  [MaxLength(200)] string? ToEmail;
+  [MaxLength(120)] string? ToName;
+  [MaxLength(500)] string? Message;
+  Principal? By;
+  DateTime At;
+  GiftCardChangeStatus Status;                       // no default — GiftCardChanging owns it
+  security {
+    allow read, create when IsShopStaff;
+  }
+
+  /// Makes a desk change, as the shop.
+  public void Apply() {
+    var by = this.By;
+    var who = by == null ? "" : by!.Email;
+    if (this.Kind == GiftCardChangeKind.Issue) {
+      // Given, never sold: a multi-purpose card whatever the setting — no VAT fell due on nothing paid, and what it buys
+      // carries its VAT.
+      var card = GiftCard.Mint(this.Amount, GiftCardEntryKind.Issued, this.Reason, null, null, null, by, this.ToEmail ?? "",
+                             this.ToName, ShopSettings.TheShop().Name, this.Message, null, this.Reason, null);
+      this.Card = card;
+      return;
+    }
+    var target = this.Card!;
+    if (this.Kind == GiftCardChangeKind.Adjust) {
+      target.Post(this.Amount, GiftCardEntryKind.Adjusted, this.Reason, null, null, by);
+    }
+    // A void and an early send are the card's own events — the staff function raises them once this row is recorded.
+    if (this.Kind == GiftCardChangeKind.Replace) {
+      var code = GiftCard.NewCode();
+      var normal = GiftCard.NormalCode(code);
+      target.CodeHash = GiftCard.Hash(normal);
+      target.Last4 = normal.Substring(12, 4);
+      target.SealedCode = Crypto.Encrypt(code);
+      new GiftCardEntry { Card = target, Amount = 0m, BalanceAfter = target.Balance, Kind = GiftCardEntryKind.Adjusted,
+                          Note = $"New code: {this.Reason}", By = by, At = DateTime.UtcNow };
+      if (target.Status == GiftCardStatus.Active) { target.Deliver(); }
+    }
+    if (this.Kind == GiftCardChangeKind.Reissue) { this.Reissue(target, by); }
+  }
+
+  /// The desk's reissue, as the shop: what is left on `card` moves to a NEW card in the shop's own currency — converted
+  /// at the rate the card was SOLD at (`GiftCard.Rate`), the rate its debt is booked at — and is taken off `card` in the
+  /// same step, both entries naming the other. The new card keeps what the old one was: its kind (single- or
+  /// multi-purpose, and the VAT a single-purpose one's sale paid), its last day, whom it is for and from; its code is
+  /// new and is mailed to the holder the old one went to. Not a sale and not a write-off — the same debt, moved.
+  public void Reissue(GiftCard card, Principal? by) {
+    var shop = ShopSettings.TheShop();
+    var from = card.Currency ?? shop.Currency;
+    var left = card.Balance;
+    var amount = GiftCard.InShopMoney(left, card);
+    // Both sides of the move name the other — said from `ReissuedFrom`/`ReissuedAs` when the ledger is read.
+    var again = GiftCard.Mint(amount, GiftCardEntryKind.Reissued, null,
+                            null, null, card.Buyer, by, card.SendTo, card.ToName, card.FromName, card.Message, null, this.Reason, null);
+    again.SinglePurpose = card.SinglePurpose;
+    again.VatPercent = card.VatPercent;
+    again.ExpiresAt = card.ExpiresAt;
+    again.ReissuedFrom = card;
+    card.ReissuedAs = again;
+    card.Post(-left, GiftCardEntryKind.Reissued, null, null, null, by);
+    this.Amount = amount;
+  }
+}
+
+public workflow GiftCardChanging {
+  Tracks    = GiftCardChange.Status;
+  Autostart = true;
+  Initial   = Asked;
+
+  state Asked {
+    enter {
+      this.Item.Apply();
+      goto Done;
+    }
+  }
+  terminal success Done { }
+}

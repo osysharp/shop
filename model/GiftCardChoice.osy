@@ -1,0 +1,79 @@
+// A gift card being bought: the choice on a bag line.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Workflow;
+
+/// What a bag's gift card line is: the amount (for a card whose buyer chooses it), and who it is for.
+///
+/// ⚑ THE CUSTOMER'S TO WRITE — it is their gift. What a card COSTS is still the shop's: a card of a fixed amount costs
+///   its variant's price whatever is written here, and a chosen amount must lie between the shop's bounds or the order
+///   is refused (`Bag.PriceFor`). A card is worth exactly what was paid for it, so nothing written here buys more.
+public entity GiftCardChoice {
+  [Required, Unique] BagLine Line;
+  /// The chosen amount — used only for a variant with `AnyAmount`.
+  decimal Amount;
+  [MaxLength(120)] string? FromName;
+  [MaxLength(120)] string? ToName;
+  /// Empty: the card is mailed to the buyer.
+  [MaxLength(200)] string? ToEmail;
+  [MaxLength(500)] string? Message;
+  /// When to mail it — null: as soon as the order is paid.
+  DateOnly? SendOn;
+  security {
+    allow create, update, delete when IsAnonymous || IsAuthenticated
+      where Line.Bag.Owner == null && Line.Bag.VisitId == Visitor.Id
+         || Line.Bag.Owner == user;
+    allow create, update, delete when IsShopCounter where Line.Bag.Owner == null && Line.Bag.AtCounter && SellsAt(Line.Bag.SoldAt);
+    allow create, update, delete when IsShopStaff;
+    allow read when IsAnonymous || IsAuthenticated
+      where Line.Bag.Owner == null && Line.Bag.VisitId == Visitor.Id
+         || Line.Bag.Owner == user
+         || Line.Bag == ResumeBag.Row;
+    allow read when IsShopCounter where Line.Bag.Owner == null && Line.Bag.AtCounter && SellsAt(Line.Bag.SoldAt);
+    allow read when IsShopStaff;
+    deny read ToEmail, Message when !IsShopStaff where Line.Bag.Owner != null && Line.Bag.Owner != user;
+  }
+
+  // ── buying one ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Puts a gift card in the caller's bag — its own line, for one recipient — for `amount` when the card lets the buyer
+  /// choose it (else the variant's price), from `fromName` to `toName` at `toEmail` ("": to the buyer), with a message,
+  /// mailed on `sendOn` (null: as soon as it is paid). Answers "" when it went in, or the sentence to show.
+  [AllowAnonymous]
+  public static string PutInBag(Variant variant, decimal amount, string fromName, string toName, string toEmail,
+                                 string message, DateOnly? sendOn) {
+    var shop = ShopSettings.TheShop();
+    if (!variant.Product.IsGiftCard) { return "That is not a gift card."; }
+    if (variant.Product.Status != ProductStatus.Listed) { return "That is no longer for sale."; }
+    // In the currency the bag is bought in: a chosen amount is in it, and the shop's bounds are converted into it.
+    var inBag = MyBag.Current(false);
+    var sale = inBag == null ? ExchangeRate.SaleRate(VisitCurrency.SaleCurrency(Visitor.Id)) : ExchangeRate.SaleRate(inBag.Currency);
+    var currency = sale == null ? shop.Currency : sale.Currency;
+    var price = variant.AnyAmount ? Math.Round(amount, 2, MidpointRounding.AwayFromZero) : sale == null ? variant.PriceOf() : variant.SoldPrice(sale);
+    var min = ExchangeRate.Converted(shop.GiftCardMin, sale);
+    var max = ExchangeRate.Converted(shop.GiftCardMax, sale);
+    if (variant.AnyAmount && (price < min || price > max)) {
+      return $"Choose an amount from {ShopSettings.MoneyIn(min, currency, shop)} to {ShopSettings.MoneyIn(max, currency, shop)}.";
+    }
+    var email = toEmail.Trim().ToLower();
+    if (email != "" && !email.Contains("@")) { return "Write the recipient's email address, or leave it empty to have it mailed to you."; }
+    if (message.Trim().Length > 500) { return "Keep the message to 500 characters."; }
+    var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, shop.TimeZone));
+    if (sendOn != null && sendOn!.Value < today) { return "Choose today or a day to come."; }
+    if (sendOn != null && sendOn!.Value > today.AddYears(1)) { return "Choose a day within a year."; }
+    var bag = MyBag.Current(true)!;
+    var line = new BagLine { Bag = bag, Variant = variant, Quantity = 1, PriceWhenAdded = price };
+    new GiftCardChoice { Line = line, Amount = price, FromName = Bag.Blank(fromName), ToName = Bag.Blank(toName), ToEmail = email == "" ? null : email,
+                         Message = Bag.Blank(message), SendOn = sendOn != null && sendOn!.Value > today ? sendOn : null };
+    bag.ArmReminder();
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// The gift card choice on a bag line, or null for a line that is not a gift card.
+  internal static GiftCardChoice? OnLine(BagLine line) {
+    return line.Gift.FirstOrDefault();
+  }
+}

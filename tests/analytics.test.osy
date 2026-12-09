@@ -28,19 +28,19 @@ void a_card_sale_waits_for_the_payment() {
 void a_reported_sale_is_not_offered_again_and_only_its_own_visit_can_say_so() {
   var reference = Buy("v-told", "Loafer", "38", 1);
   runas (new Visitor { Id = "v-someone-else" }) {
-    ShopPurchaseReported(reference);          // another visit naming the order changes nothing…
+    ShopPurchaseReport.Reported(reference);          // another visit naming the order changes nothing…
     Assert.Empty(ShopPurchaseReport.Where(r => r.VisitId == "v-told").ToList());   // …and it cannot even see the report
   }
   runas (new Visitor { Id = "v-told" }) {
     Assert.Equal(1, ShopPurchaseReport.Where(r => r.VisitId == "v-told").Count());
-    ShopPurchaseReported(reference);
+    ShopPurchaseReport.Reported(reference);
     Assert.Empty(ShopPurchaseReport.Where(r => r.VisitId == "v-told").ToList());
   }
 }
 
 [Test(Floor)]
 void the_store_frame_learns_where_its_product_pages_and_checkout_are() {
-  var paths = ShopAnalyticsPaths();
+  var paths = ShopAnalyticsSetup.Current();
   Assert.Equal("/p/{slug}", paths.ProductPath);
   Assert.Equal("/checkout", paths.CheckoutPath);
   Assert.Equal("EUR", paths.Currency);

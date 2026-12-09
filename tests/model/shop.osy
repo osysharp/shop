@@ -14,7 +14,7 @@ using Osysharp.WebAnalytics;
 
 // Who signs in is Osysharp.UserAccounts' — the shop's `ShopAccount` for every sign-up, with the Customer role. Off, as a store
 // starts: a test stubs `AddressProofRequired` to see an account that must prove its address (confirm-email.test.osy).
-app.Accounts = ShopAccounts("Kit Test Shop", requireVerifiedEmail: AddressProofRequired());
+app.Accounts = ShopAccount.Setup("Kit Test Shop", requireVerifiedEmail: AddressProofRequired());
 
 // Staff see who holds which role — the desk's packers and counter staff (Osysharp.Identity's grants are the app's to show).
 partial entity RoleGrant { security { allow read when IsShopStaff; } }
@@ -72,7 +72,7 @@ app.Apis = [
     // Open, because a provider has no account here to sign in with. Each provider verifies its own events.
     Auth  = new ApiAuth { Anonymous = true },
     Endpoints = [
-      new Endpoint(ShopPaymentEvents) { Method = HttpMethod.Post, Path = "/{provider}/events", Raw = true, Headers = ["Stripe-Signature"] },
+      new Endpoint(ShopPayments.ReceiveEvents) { Name = "ShopPaymentEvents", Method = HttpMethod.Post, Path = "/{provider}/events", Raw = true, Headers = ["Stripe-Signature"] },
     ],
   },
 ];

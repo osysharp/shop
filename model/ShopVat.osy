@@ -1,0 +1,66 @@
+// VAT and customs at the shop: who buys as a business, a buyer's VAT number, an order's customs lines.
+namespace Osysharp.Shop;
+
+using Osysharp.Shipping;
+
+public static class ShopVat {
+  /// Whether this shop sells VAT-free to businesses in other EU countries — it lists a VAT-number check.
+  [Server, AllowAnonymous]
+  public static bool SellsToBusinesses() { return App.Setting<ShopSetup>().VatNumbers != null; }
+
+  /// The buyer's company VAT number for this bag — checked now. Answers the registered company's name, or throws the
+  /// sentence to show. An empty number takes it off.
+  [AllowAnonymous]
+  public static string SetBuyerNumber(string vatNumber) {
+    var bag = MyBag.Current(true);
+    var cleaned = vatNumber.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpper();
+    if (cleaned == "") {
+      bag.BuyerVatNumber = null; bag.BuyerCompany = null; bag.BuyerVatValid = false; bag.BuyerVatSeal = null;
+      UnitOfWork.Commit();
+      return "";
+    }
+    var check = App.Setting<ShopSetup>().VatNumbers;
+    if (check == null) { throw new Exception("This shop does not sell VAT-free to businesses."); }
+    if (cleaned.Length < 4 || !WholesaleAccount.IsEuPrefix(cleaned.Substring(0, 2))) {
+      throw new Exception("Write the VAT number with its country prefix — DE123456789.");
+    }
+    var shop = ShopSettings.TheShop();
+    if (ShopSettings.PrefixCountry(cleaned.Substring(0, 2)) == shop.HomeCountry.ToUpper()) {
+      throw new Exception($"A business in {shop.HomeCountry} pays VAT as everyone here does.");
+    }
+    VatNumberResult result;
+    try { result = check.Check(cleaned.Substring(0, 2), cleaned.Substring(2)); }
+    catch (Exception ex) { throw new Exception("The EU's VAT register cannot be reached just now — try again shortly."); }
+    if (!result.Valid) { throw new Exception($"{cleaned} is not a valid VAT number in the EU's register."); }
+    bag.BuyerVatNumber = cleaned;
+    bag.BuyerCompany = result.Name == "" ? null : result.Name;
+    bag.BuyerVatValid = true;
+    bag.BuyerVatSeal = ShopSettings.VatSeal(bag, cleaned, bag.BuyerCompany);
+    UnitOfWork.Commit();
+    return result.Name == "" ? cleaned : result.Name;
+  }
+
+  /// The customs lines for an order going to `country` — empty when it stays inside the EU. Throws the sentence staff
+  /// need when a product lacks what customs asks for, before anything is booked.
+  internal static List<CustomsLine> CustomsFor(Order order, string country) {
+    List<CustomsLine> lines = [];
+    if (ShopSettings.InsideEuCustoms(country)) { return lines; }
+    var shop = ShopSettings.TheShop();
+    if ((shop.Eori ?? "").Trim() == "") { throw new Exception("To send outside the EU the shop needs its EORI number — add it in the settings."); }
+    // Only what is in the parcel: a gift card or a download never crosses a border.
+    foreach (var l in order.Lines.ToList().Where(x => x.Kind == LineKind.Goods)) {
+      var p = l.Variant.Product;
+      if ((p.HsCode ?? "").Trim().Length < 6) {
+        throw new Exception($"Customs needs a tariff number (HS code, six digits or more) for {p.Name} — add it on the product.");
+      }
+      if ((p.OriginCountry ?? "").Trim().Length != 2) {
+        throw new Exception($"Customs needs the country {p.Name} was made in — add it on the product.");
+      }
+      lines.Add(new CustomsLine { Description = (p.CustomsDescription ?? "").Trim() == "" ? p.Name : p.CustomsDescription!,
+                                  Quantity = l.Quantity, WeightGrams = l.Variant.WeightGrams * l.Quantity,
+                                  Value = l.Price * l.Quantity, Currency = ExchangeRate.OrderCurrency(order),
+                                  HsCode = p.HsCode!.Trim(), OriginCountry = p.OriginCountry!.Trim().ToUpper() });
+    }
+    return lines;
+  }
+}

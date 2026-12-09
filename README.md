@@ -22,27 +22,27 @@ Each of these is its own app on this one package: the design is the app's, the s
 | **Catalogue** | categories as a tree, products with variants (size, colour) and their own stock and price, a spec sheet per product, photos, draft/listed/archived |
 | **Accounts** | customers and staff are one kind of account — `ShopAccount`, an Osysharp.UserAccounts `User` — so sign-up (which never says an address is taken — the mail tells its owner), sign-in, two-step sign-in, a reset by mail, a changed password, a changed address (moved once the new address confirms it), an address proven before the first sign-in (off by default) and erasure are that kit's, with the shop's own screens and mail; Customer, Staff, Packer and Counter roles; guest checkout still works |
 | **The bag** | kept per visit and saved on the account, merged at sign-in, re-checked against stock on return; "mail me when it is back"; one reminder about a bag left behind (to a reader of the list the store names), whose "Back to your bag" is a `ResumeBag` link that opens the bag on any device, signed in or not (`ShopResumeBag`), at today's prices and stock, and stops once the bag is ordered or emptied |
-| **Orders** | placing an order reserves its goods; an unpaid order lapses after the shop's hold days and puts them back; paid → sent → refunded, each step mailed. An order is read by the account it was placed from, the browser that placed it, staff — and whoever holds its link: every mail about it, the page a payment comes back to and the receipt carry an `OrderLink` (a year), opened by `ShopOrderByLink(link)` at `ShopSetup.OrderPath`; the reference alone opens nothing, and nobody lists orders. An order is priced by the shop: its workflow prices every customer's order again from the bag it came from, with the checkout's own computation, before it holds anything — an order written at any other price is refused. The link also sends things back — a guest has no account to return from: `ReturnWithLink`, by the account's own rules, refunded the way it was paid — and fetches the receipt. "Bought together" is a tally the order's workflow keeps; `BoughtTogetherRecount` (a row in the store's data, or `RecountBoughtTogether` at the desk) counts it again from every order, once or as often as asked, for orders paid before it existed |
+| **Orders** | placing an order reserves its goods; an unpaid order lapses after the shop's hold days and puts them back; paid → sent → refunded, each step mailed. An order is read by the account it was placed from, the browser that placed it, staff — and whoever holds its link: every mail about it, the page a payment comes back to and the receipt carry an `OrderLink` (a year), opened by `ShopOrderByLink(link)` at `ShopSetup.OrderPath`; the reference alone opens nothing, and nobody lists orders. An order is priced by the shop: its workflow prices every customer's order again from the bag it came from, with the checkout's own computation, before it holds anything — an order written at any other price is refused. The link also sends things back — a guest has no account to return from: `ReturnAsk.WithLink`, by the account's own rules, refunded the way it was paid — and fetches the receipt. "Bought together" is a tally the order's workflow keeps; `BoughtTogetherRecount` (a row in the store's data, or `BoughtTogetherRecount.Start` at the desk) counts it again from every order, once or as often as asked, for orders paid before it existed |
 | **Payments** | Stripe Checkout (card, wallets) with its signed webhook; Klarna's hosted page (charged when the order is sent); bank transfer; pay on collection; a payment link for an order staff took by phone, or an exchange's difference — a `Pay` grant (`SendPayLink`, `ShopPayByLink`) that works for seven days and is taken back once the order is paid or called off |
-| **Receipts** | a PDF per order, kept private and handed to its owner as a signed link — to the account (`ReceiptLink`) and to whoever holds the order's link (`ReceiptLinkWith`, the same document without the buyer's name and address) |
+| **Receipts** | a PDF per order, kept private and handed to its owner as a signed link — to the account (`Order.ReceiptLink`) and to whoever holds the order's link (`LinkedOrder.ReceiptLink`, the same document without the buyer's name and address) |
 | **Returns** | the customer returns lines from their order history within the shop's return window; staff accept them (the carrier that delivered books the return label, mailed as a PDF with its tracking; a carrier that cannot says so and the customer is told where to post it) and receive them; the refund goes back the way the money came, or as store credit |
-| **Exchanges** | another size, colour or product instead of the money (`ExchangeItem`, or `ExchangeForCustomer` at the desk): the replacement is placed and held by its own order at once, linked to the original, sent free when the parcel is in; a dearer one is paid through a payment link for the difference, a cheaper one leaves the rest in store credit |
+| **Exchanges** | another size, colour or product instead of the money (`ReturnRequest.Exchange`, or `ReturnRequest.ExchangeForCustomer` at the desk): the replacement is placed and held by its own order at once, linked to the original, sent free when the parcel is in; a dearer one is paid through a payment link for the difference, a cheaper one leaves the rest in store credit |
 | **Store credit** | a ledger per account in the shop's currency, written only by the shop's workflows: given for a return or by staff with a reason, spent at the checkout in part or in full (`CheckoutStoreCredit`), given back when an order it paid is refunded or called off; the customer reads their own (`ShopMyStoreCredit`) |
-| **Gift cards** | a product whose sizes are amounts, or the buyer's own amount (`Variant.AnyAmount`, between `GiftCardMin` and `GiftCardMax`), bought for somebody with a message and a day it arrives (`AddGiftCardToBag`); issued when the order is paid and mailed with its code, now or on that day. The code is never stored — only its keyed fingerprint (`Security.Fingerprint`) — and no card is ever listed: a shopper asks about a code (`GiftCardBalance`, `ApplyGiftCard`) and the shop answers. Spent at the checkout in part or in full beside any way to pay (`CheckoutGiftCard`); given back onto the card when the order is refused, cancelled or refunded, and in the part it paid when goods come back. Staff issue, adjust, void, re-code or send one early, each with a reason, and read its ledger (`DeskGiftCards`); what is left at expiry is written off. The buyer reads the cards they bought (`ShopMyGiftCards`), never what is left on them |
-| **Digital products** | a variant that is a FILE — a PDF, an audio file, a zip — uploaded privately on the desk (`DeskDownloadFile`, `Upload(privately: true)`); never out of stock and never posted. A bag of nothing but files and gift cards has one delivery, "By email", free; paid is delivered. A download opens from the link in its mail (`DownloadLink`, `ShopDownload`) or from the account (`ShopMyDownloads`), `DownloadLimit` times for `DownloadDays` days, each time as a 15-minute signed link; staff open one again (`ReopenDownload`), a refund closes it. The checkout asks for, and the order keeps, the consent to have it at once (`CheckoutDigitalConsent`) |
-| **Prices in the visitor's currency** | the visitor picks a currency (`ShowPricesIn`, kept per visit in `VisitCurrency`). Rates come from a provider the app lists (`ShopSetup.ExchangeRates` — `Osysharp.Shop.ExchangeRates` asks the European Central Bank), fetched by a job (`StartExchangeRates`, or the desk's settings) as it starts and every six hours, never per page view, and kept per day (`ExchangeRateDay`); a rate older than `RatesStaleAfterDays` (6) converts nothing. Each offered currency is **SHOWN** or **SOLD** (below) |
-| **Shown** | an estimate: "≈ €14.58", and where money changes hands "≈ €14.58 · charged as 165 kr" (`InTheirMoney`, `ShownMoney`, `ChargedAs`); the order, its invoice, VAT and payment are in the shop's own currency |
-| **Sold** | real prices in that currency (`SellInCurrency`, the desk's "Sell in EUR"): each size's own price there (`VariantPrice` — the price list, edited in a size's details and carried by the spreadsheet as a "Price EUR" column), else its own price converted at the day's rate and rounded by the currency's rule (`PriceRounding`: .95, .90, whole units, 5s, 10s — the nearest such price). The bag is bought in it (`Bag.Currency`), the order is placed, invoiced and charged in it (`Order.Currency`, the day's `Rate` recorded on the order and on its invoice), and its invoice and credit notes state the VAT in the shop's own currency too. Delivery has its own price per option (`SoldDeliveryPrice`) and its own free-from (`ExchangeRate.FreeDeliveryFrom`), else both converted and rounded. A currency with no minor unit (the yen) can be shown, not sold |
-| **Goods with an age** | `Product.MinimumAge` (wine at 20 in Sweden's retail, 18 elsewhere): the checkout asks for a date of birth (`SetBirthDate`) and refuses the underage; the carrier is booked to hand the parcel over against ID. Or the buyer PROVES it with an identity provider the app lists (`ShopSetup.AgeVerifier` — `Osysharp.Shop.BankIdAgeCheck` for Swedish BankID): `StartAgeCheck`, then `AgeCheckNow` every second for the QR code (`AgeCheckView.Qr`) or the provider's app link, until the provider — asked by the server, never the page — says so. A verified order keeps only "at least N, when, by whom" (`Order.AgeVerifiedBy/At`), no date of birth; a declared one keeps the date and says "check ID". `AgeMustBeVerified` refuses a declared date. The desk and the packing slip say which (`DeskAgeLine`) |
-| **Stock in several places** | locations (`StockLocation`) — a warehouse, a counter, a pop-up — each holding its own stock of each variant (`StockLevel`), with an address, and sending parcels, handing orders over, or both. A shop with ONE place has no locations and nothing changes; the first one added (`AddLocation`, the desk's Stock tab) makes the shop's own stock its DEFAULT location. An order is picked from one location (`Order.Location`, chosen by its workflow); holds, sales, lapses and refunds move stock there; transfers between locations are on the road until received (`SendTransfer`, `ReceiveTransfer`, `CancelTransfer`), every step a `StockMove`; returns go back where staff say (`ReceiveReturnAt`); a carrier books a parcel from its location's address (`ShipmentRequest.SendFrom`); a packer may be limited to one location (`LimitPacker`) |
-| **Wholesale** | price lists (`PriceList`): a price of its own per variant, per sold currency where it matters (`PriceListPrice`), else a percentage off the retail price; minimum quantities and a minimum order; invoice terms. Staff make an account wholesale with its VAT number checked against the register (`MakeWholesale`, `ShopSetup.VatNumbers`); its bag is priced on its list, and an invoice (`ShopSetup.OnlyForWholesale`) is offered to it alone. The desk's Wholesale tab keeps the lists, the accounts and the invoices to be paid (`MarkInvoicePaid`) |
+| **Gift cards** | a product whose sizes are amounts, or the buyer's own amount (`Variant.AnyAmount`, between `GiftCardMin` and `GiftCardMax`), bought for somebody with a message and a day it arrives (`GiftCardChoice.PutInBag`); issued when the order is paid and mailed with its code, now or on that day. The code is never stored — only its keyed fingerprint (`Security.Fingerprint`) — and no card is ever listed: a shopper asks about a code (`GiftCard.BalanceOf`, `BagGiftCard.Apply`) and the shop answers. Spent at the checkout in part or in full beside any way to pay (`CheckoutGiftCard`); given back onto the card when the order is refused, cancelled or refunded, and in the part it paid when goods come back. Staff issue, adjust, void, re-code or send one early, each with a reason, and read its ledger (`DeskGiftCards`); what is left at expiry is written off. The buyer reads the cards they bought (`ShopMyGiftCards`), never what is left on them |
+| **Digital products** | a variant that is a FILE — a PDF, an audio file, a zip — uploaded privately on the desk (`DeskDownloadFile`, `Upload(privately: true)`); never out of stock and never posted. A bag of nothing but files and gift cards has one delivery, "By email", free; paid is delivered. A download opens from the link in its mail (`DownloadLink`, `ShopDownload`) or from the account (`ShopMyDownloads`), `DownloadLimit` times for `DownloadDays` days, each time as a 15-minute signed link; staff open one again (`Download.Reopen`), a refund closes it. The checkout asks for, and the order keeps, the consent to have it at once (`CheckoutDigitalConsent`) |
+| **Prices in the visitor's currency** | the visitor picks a currency (`VisitCurrency.ShowPricesIn`, kept per visit in `VisitCurrency`). Rates come from a provider the app lists (`ShopSetup.ExchangeRates` — `Osysharp.Shop.ExchangeRates` asks the European Central Bank), fetched by a job (`RateWatch.Start`, or the desk's settings) as it starts and every six hours, never per page view, and kept per day (`ExchangeRateDay`); a rate older than `RatesStaleAfterDays` (6) converts nothing. Each offered currency is **SHOWN** or **SOLD** (below) |
+| **Shown** | an estimate: "≈ €14.58", and where money changes hands "≈ €14.58 · charged as 165 kr" (`ExchangeRate.InTheirMoney`, `ShopSettings.ShownMoney`, `ShopSettings.ChargedAs`); the order, its invoice, VAT and payment are in the shop's own currency |
+| **Sold** | real prices in that currency (`ExchangeRate.SellInCurrency`, the desk's "Sell in EUR"): each size's own price there (`VariantPrice` — the price list, edited in a size's details and carried by the spreadsheet as a "Price EUR" column), else its own price converted at the day's rate and rounded by the currency's rule (`PriceRounding`: .95, .90, whole units, 5s, 10s — the nearest such price). The bag is bought in it (`Bag.Currency`), the order is placed, invoiced and charged in it (`Order.Currency`, the day's `Rate` recorded on the order and on its invoice), and its invoice and credit notes state the VAT in the shop's own currency too. Delivery has its own price per option (`SoldDeliveryPrice`) and its own free-from (`ExchangeRate.FreeDeliveryFrom`), else both converted and rounded. A currency with no minor unit (the yen) can be shown, not sold |
+| **Goods with an age** | `Product.MinimumAge` (wine at 20 in Sweden's retail, 18 elsewhere): the checkout asks for a date of birth (`MyBag.SetBirthDate`) and refuses the underage; the carrier is booked to hand the parcel over against ID. Or the buyer PROVES it with an identity provider the app lists (`ShopSetup.AgeVerifier` — `Osysharp.Shop.BankIdAgeCheck` for Swedish BankID): `AgeCheck.Start`, then `AgeCheck.Now` every second for the QR code (`AgeCheckView.Qr`) or the provider's app link, until the provider — asked by the server, never the page — says so. A verified order keeps only "at least N, when, by whom" (`Order.AgeVerifiedBy/At`), no date of birth; a declared one keeps the date and says "check ID". `AgeMustBeVerified` refuses a declared date. The desk and the packing slip say which (`DeskAgeLine`) |
+| **Stock in several places** | locations (`StockLocation`) — a warehouse, a counter, a pop-up — each holding its own stock of each variant (`StockLevel`), with an address, and sending parcels, handing orders over, or both. A shop with ONE place has no locations and nothing changes; the first one added (`StockLocation.Open`, the desk's Stock tab) makes the shop's own stock its DEFAULT location. An order is picked from one location (`Order.Location`, chosen by its workflow); holds, sales, lapses and refunds move stock there; transfers between locations are on the road until received (`Variant.SendTransfer`, `StockTransfer.Receive`, `StockTransfer.Cancel`), every step a `StockMove`; returns go back where staff say (`ReturnRequest.ReceiveAt`); a carrier books a parcel from its location's address (`ShipmentRequest.SendFrom`); a packer may be limited to one location (`StockLocation.LimitPacker`) |
+| **Wholesale** | price lists (`PriceList`): a price of its own per variant, per sold currency where it matters (`PriceListPrice`), else a percentage off the retail price; minimum quantities and a minimum order; invoice terms. Staff make an account wholesale with its VAT number checked against the register (`WholesaleAccount.Grant`, `ShopSetup.VatNumbers`); its bag is priced on its list, and an invoice (`ShopSetup.OnlyForWholesale`) is offered to it alone. The desk's Wholesale tab keeps the lists, the accounts and the invoices to be paid (`WholesaleAccount.MarkInvoicePaid`) |
 | **The counter** | a till for a tablet on the shop's counter (`ShopCounter`, for a `ShopRole.Counter` clerk or staff): scan a barcode or search into a sale at the clerk's counter, with what that location has on the shelf; a customer brought in by a code mailed to their account (their store credit, their trade prices); a gift card or discount code; paid by card on the shop's own terminal (recorded), Swish's QR code or a Stripe reader (`ShopSetup.CounterPayments`, `ICounterPayment`); handed over the moment it is paid, with a receipt printed or mailed; goods taken back over the counter the way they were paid. A counter sale is an ORDER — priced again by its workflow, invoiced, in the VAT report and the books like the web's (below) |
-| **Figures** | top sellers, most viewed, slow movers, totals over a period. A product page's opening is counted by `ViewedProduct` alone, one row a product a day (`ProductDayViews`), which staff read and no visitor does |
-| **Drafted descriptions** | with a writer in the app (`IProductWriter` — `Osysharp.Shop.Agents`' description writer, an agent), "Draft a description" on a product offers a draft under "Prepared by …" (`DraftDescription`, `OfferedDescription`); staff take it into the description and save, or discard it — it is never saved by itself. The writer is off until staff switch it on in the desk's Settings, which show who answers for it and what its drafts cost |
+| **Figures** | top sellers, most viewed, slow movers, totals over a period. A product page's opening is counted by `ProductDayViews.ViewedProduct` alone, one row a product a day (`ProductDayViews`), which staff read and no visitor does |
+| **Drafted descriptions** | with a writer in the app (`IProductWriter` — `Osysharp.Shop.Agents`' description writer, an agent), "Draft a description" on a product offers a draft under "Prepared by …" (`Product.DraftDescription`, `OfferedDescription`); staff take it into the description and save, or discard it — it is never saved by itself. The writer is off until staff switch it on in the desk's Settings, which show who answers for it and what its drafts cost |
 | **Clearance** | mark a product down by a percentage until a date; a sale shelf |
 | **Mail** | designed templates in your theme (`Osysharp.EmailTemplates`) — confirmations, dispatch, refunds, returns, resets — sent as HTML with a plain-text twin through Resend, or held in an outbox the desk can read and preview until a key is set |
 | **Your words** | the confirmation, "on its way" and the refund each have a part staff rewrite on the desk in the Markdown editor, beside a live preview on a real order — with the mail's own `{placeholders}`, an unknown one refused at publish, and a reset to the default. Kept PER LANGUAGE: a customer gets the words written in the language they shopped in, else the template's own in that language, and the desk says which languages have the shop's words |
-| **Newsletters** | staff write a newsletter's whole body in the Markdown editor, see it live in the shop's own mail, and send one test through the outbox. `CampaignFor(campaign, name, unsubscribe)` renders it for one reader — the seam a mailing list (not included) builds on |
+| **Newsletters** | staff write a newsletter's whole body in the Markdown editor, see it live in the shop's own mail, and send one test through the outbox. `campaign.MailTo(name, unsubscribe)` renders it for one reader — the seam a mailing list (not included) builds on |
 | **The desk** | the kit's own staff pages — staff sign-in (`/staff`), the desk (`/staff/desk`, `ShopDesk`: tabs for figures, products, stock per location with transfers, returns, customers, wholesale, mail, newsletters and settings), the counter (`/staff/counter`) and the returns (`/staff/returns`) — standing in YOUR shell and listed in your navigation, with nothing written for them (below) |
 
 The storefront pieces ship as components that take your theme's tokens, so they look like your shop: `ShopSearchPage`,
@@ -52,7 +52,7 @@ The storefront pieces ship as components that take your theme's tokens, so they 
 `ShopDownload(link)` and `ShopDesk`. A download's page is `[Route("/download/{link}")] component P(DownloadLink link)`
 at `ShopSetup.DownloadPath`; the page a gift card's mail sends its holder to is `ShopSetup.GiftCardBalancePath`. The link pages take a grant, so a store puts them on a route that carries it —
 `[Route("/order/{link}")] component O(OrderLink link)` at `ShopSetup.OrderPath`, the payment return
-`[Route("/paid/{link}/{session}")] component R(OrderLink link, string session)` (calling `CheckPayment(link, session)`),
+`[Route("/paid/{link}/{session}")] component R(OrderLink link, string session)` (calling `ShopPayments.Check(link, session)`),
 `[Route("/pay/{pay}")] component P(Pay pay)` at `ShopSetup.PayLinkPath`, `[Route("/bag/back/{link}")] component
 B(ResumeBag link)` at `ShopSetup.ResumeBagPath` — and names its own page for a link that has run out with
 `app.Ui = new AppUi { InvalidLinkSurface = … }`.
@@ -86,7 +86,7 @@ app MyShop {
   use Osysharp.Storage;
   use Osysharp.Http;
   // The shop reaches Stripe, Klarna and Resend and reads their keys. This is where the app allows each one.
-  use Osysharp.Shop@1 {
+  use Osysharp.Shop@2 {
     egress "api.stripe.com"; egress "api.resend.com"; egress "api.klarna.com"; egress "api.playground.klarna.com";
     secret "StripeApiKey"; secret "StripeWebhookSecret"; secret "ResendApiKey";
     secret "KlarnaUsername"; secret "KlarnaPassword";
@@ -112,7 +112,7 @@ using Osysharp.Shop;
 
 // Every sign-up makes a ShopAccount with the Customer role, and the account's mail is the shop's. Osysharp.UserAccounts
 // wires the sign-in itself.
-app.Accounts = ShopAccounts("My Shop");
+app.Accounts = ShopAccount.Setup("My Shop");
 // Staff see who holds which role — the desk's packers and counter staff.
 partial entity RoleGrant { security { allow read when IsShopStaff; } }
 
@@ -151,7 +151,17 @@ component VerifyEmailPage(string token) { render { ShopConfirmAddress(token); } 
 [Route("/account")] [Layout(Shop)] component AccountPage() { render { ShopAccountPanel(); } }
 ```
 
-**Proving an address before the first sign-in** is one argument — `app.Accounts = ShopAccounts("My Shop",
+A store that lays its account page out itself, instead of `ShopAccountPanel`, places the account's parts where its
+design wants them, each `[Composable]` (the panel draws the first, third and fourth; the newsletters are the store's to
+place):
+
+- `ShopMyDetails` — the customer's name, phone and the address the checkout fills in, saved from the page.
+- `ShopMyNewsletters` — one switch per mailing list the store keeps; turning one on asks for confirmation from the inbox.
+- `ShopMyData` — a copy of everything the shop holds about the customer, and erasing the account.
+- `ShopMySignIn` — how the account signs in (password, address, two-step sign-in, phone, providers), as
+  Osysharp.UserAccounts' own settings.
+
+**Proving an address before the first sign-in** is one argument — `app.Accounts = ShopAccount.Setup("My Shop",
 requireVerifiedEmail: true);`. Sign-up and sign-in then ask for the six-digit code the mail carries (`ShopSignUp` and
 `ShopSignIn` show the step themselves), a new address and a taken one are answered alike (the mail says which), and the
 FIRST proof of an address takes the account's password — or a new one, which signs every other session out — so
@@ -171,15 +181,15 @@ own `use`, so a shop that shows one currency grants nothing):
 app.Shop = new ShopSetup { …, ExchangeRates = new EcbRates(), DisplayCurrencies = ["EUR", "NOK", "DKK", "USD"] };
 ```
 
-Then press "Show prices in other currencies" on the desk's settings (or call `StartExchangeRates()` as staff). A store
+Then press "Show prices in other currencies" on the desk's settings (or call `RateWatch.Start()` as staff). A store
 reads `VisitCurrency.Include(v => v.Rate).SingleOrDefault(v => v.VisitId == Visitor.Id)` once per page and hands it
 to its own price function; the Grounds & Grapes demo store shows the picker, the estimates and the checkout's total in
 kronor. A visitor starts in the shop's own currency and chooses another from the picker.
 
-To SELL in a currency rather than show it, press "Sell in EUR" beside its rate (`SellInCurrency("EUR", true)`), then
+To SELL in a currency rather than show it, press "Sell in EUR" beside its rate (`ExchangeRate.SellInCurrency("EUR", true)`), then
 "Prices and delivery…" for its rounding rule, its free-delivery threshold and each delivery option's own price. A
-size's own price goes in its details on the desk (`SetVariantPrice`) or in the spreadsheet's "Price EUR" column; a
-page renders it with `SoldPriceFrom(prices, ownPrice, rate)` over the `VariantPrice` rows it loaded. Grounds & Grapes
+size's own price goes in its details on the desk (`Variant.SetPrice`) or in the spreadsheet's "Price EUR" column; a
+page renders it with `ExchangeRate.SoldPriceFrom(prices, ownPrice, rate)` over the `VariantPrice` rows it loaded. Grounds & Grapes
 sells in euros this way (its `data/08–10`) while Norwegian and Danish kroner and dollars stay shown.
 
 ![Grounds & Grapes, the coffee shelf sold in euros](docs/sold-in-euros.png)
@@ -194,7 +204,7 @@ art. 65). An invoice in another currency than the country's must state the VAT i
 converted at the rate art. 91(2) allows — the latest selling rate on the most representative exchange market, or the
 ECB's; Skatteverket accepts the ECB's rate. The receipt/invoice PDF and every credit note say "Prices in EUR. VAT in
 SEK at the European Central Bank's rate of …: 1 EUR = 11.3205 SEK", and the VAT per rate in kronor
-(`VatInShopCurrency`). A credit note is converted at its invoice's rate, so the VAT given back is the VAT declared.
+(`Invoice.VatInShopCurrency`). A credit note is converted at its invoice's rate, so the VAT given back is the VAT declared.
 
 **Discounts.** A percent works in any currency. An amount-off code is a promise in one currency — "100 kr off" on a
 flyer is 100 kr — so it applies in a sold currency only once staff give it an amount there (`Osysharp.Shop.Discounts`'
@@ -208,7 +218,7 @@ currency, it says which currency to choose to spend it. A buyer shopping in euro
 euros; the shop's bounds (`GiftCardMin`/`Max`) are converted into it.
 
 **A card in a currency the shop no longer sells is reissued, at the rate it was sold at** (
-`ReissueGiftCard`, the desk's "Reissue in SEK and mail it"). What is left moves to a NEW card in the shop's own
+`GiftCard.Reissue`, the desk's "Reissue in SEK and mail it"). What is left moves to a NEW card in the shop's own
 currency at `GiftCard.Rate` — never the day's rate: the card's debt is booked at the rate it was sold at, so moving it
 at that rate earns and costs the shop nothing (the day's rate would book a currency gain or loss on a debt the shop
 chose to move, and hand the holder more or less than was paid for), and the voucher stays what the buyer paid for.
@@ -225,7 +235,7 @@ currencies would be two debts to revalue at every closing. An order in a sold cu
 was paid — never into store credit — and an exchange's leftover on it goes back the way it was paid too.
 
 **An agreed price is in ONE currency** (`AgreedLinePrice.Currency`; a subscription's, from the subscriptions kit): it
-is placed only in a bag bought in that currency (`SoldCurrencyProblem`), and an add-on that agreed one agrees it again
+is placed only in a bag bought in that currency (`Osysharp.Shop.Bag.SoldCurrencyProblem`), and an add-on that agreed one agrees it again
 when the bag moves to another (`IShopAddOn.BagCurrencyChanged`). A subscription bought in a sold currency renews in it —
 see the subscriptions kit's README.
 
@@ -267,7 +277,7 @@ the setting on:
   charge, an export): a card whose place of supply is not the shop's is a multi-purpose one.
 - **Redemption.** What a single-purpose card pays is out of the order's VAT rows — shared over the rates as the goods
   are — with the VAT paid inside it recorded (`Order.SinglePurposeUsed`, `VoucherVat`); the checkout
-  (`CheckoutQuote`, `CheckoutTotals.GiftCardVatNote`), the receipt and the mail say so. Multi-purpose cards on the
+  (`ShopCheckout.Quote`, `CheckoutTotals.GiftCardVatNote`), the receipt and the mail say so. Multi-purpose cards on the
   same bag pay as before.
 - **Refund.** Refunding an unspent card gives its VAT back on the credit note; refunding goods a card paid for gives
   back VAT only on the part paid in money (`CreditNote.SinglePurposeBack`, `VoucherVat`) — what goes back onto the card
@@ -284,7 +294,7 @@ the setting on:
 ⚠ **Only right for a shop whose goods all carry ONE VAT rate and which sells in ONE country.** A card that may pay for
 goods at 25 % and at 12 %, or be spent by a customer abroad, does not know its VAT when it is sold — it is
 multi-purpose whatever the shop calls it (art. 30a(3)), and charging the standard rate on its sale over-pays. The desk
-says so while the setting is on (`GiftCardKindWarnings`): when the goods on sale carry more than one rate, and when the
+says so while the setting is on (`GiftCard.KindWarnings`): when the goods on sale carry more than one rate, and when the
 shop sells abroad — One-Stop Shop registration, VAT-free sales to businesses in other EU countries, or orders sent to
 another country in the past year. Sources: Council Directive 2006/112/EC articles 30a, 30b and 73a as inserted by
 Council Directive (EU) 2016/1065; the Commission's explanatory notes on the voucher directive (2019); Skatteverket's
@@ -304,14 +314,14 @@ limitation period of three years (preskriptionslagen, 1981:130, § 2) — the ki
 **Refunds.** Money paid with a card goes back onto that card — on a whole-order refund, a cancellation or a lapse, and
 on a return in the part the card paid (as store credit goes back to store credit). A card that has since expired or
 been voided gets a NEW card for it, mailed to whoever placed the order. An unused card that was bought can be refunded
-by staff (`RefundPart`); it is then voided. One that has been spent from cannot.
+by staff (`ReturnRequest.RefundPart`); it is then voided. One that has been spent from cannot.
 
 **Files and the right of withdrawal.** A consumer has 14 days to withdraw from a distance purchase — but not for digital
 content that is not on a tangible medium once its supply has begun with the consumer's prior express consent and
 acknowledgement that they thereby lose the right (Directive 2011/83/EU, article 16(m); in Sweden 2 kap. 11 § lagen
 (2005:59) om distansavtal och avtal utanför affärslokaler), and the trader must confirm that consent on a durable
 medium (article 8(7)(b)). So a bag holding a file cannot be placed until the customer ticks
-`DigitalConsentWords()`; the order keeps when (`Order.DigitalConsentAt`); the confirmation and the downloads mail
+`Download.ConsentWords()`; the order keeps when (`Order.DigitalConsentAt`); the confirmation and the downloads mail
 repeat the words; and a file cannot be returned from the account. A gift card is not digital content: its withdrawal
 right stands, which is why an unused one can be refunded.
 
@@ -327,7 +337,7 @@ evidence of where they live; a file in a bag that is collected at the counter is
 location keeps whatever the others do not — its share is the totals less theirs, and it has no `StockLevel` rows — so
 adding a second location moves nothing, and a data file's or a spreadsheet's `Stock` still means "in the shop" (the
 difference is counted at the default, which can never go below nothing). Every move of stock goes through
-`MoveStockAt`, which writes the location and the totals together and records the move as a `StockMove` — a
+`StockLocation.MoveStockAt`, which writes the location and the totals together and records the move as a `StockMove` — a
 delivery, a count, an order holding, selling or giving back its goods, a return, a transfer — so `Variant.Stock` is the
 running total of those rows, each saying who, when and why. Every number moves by `-=`/`+=`, one statement held to its
 `[Min(0)]`: two orders for the last one cannot both have it, and two for a shirt there are two of both land. "Mail me
@@ -338,11 +348,11 @@ counters, each is its own delivery choice, `collect@<code>`); a parcel from the 
 sends parcels and holds EVERY line. When no single place holds it all the checkout says so on that delivery
 (`DeliveryChoice.Problem`) and it is not placed: the shop does not split an order into parcels: one
 charge for delivery, one tracking number, one return. What a bag lets a
-customer take is what the fullest selling location holds (`Buyable`).
+customer take is what the fullest selling location holds (`Variant.Buyable`).
 
-**A wholesale price is the bag owner's.** `LinePrice` asks whose bag it is, not who is asking, so the checkout and the
+**A wholesale price is the bag owner's.** `BagLine.UnitPrice` asks whose bag it is, not who is asking, so the checkout and the
 order's workflow — which prices every customer's order again — agree; a guest's bag and a retail customer's are
-retail. A price list's prices include VAT, as every price in the shop does (`ShownPrice` shows them without). A price
+retail. A price list's prices include VAT, as every price in the shop does (`ShopSettings.ShownPrice` shows them without). A price
 list and its prices are read by staff and the accounts on it alone. An order on invoice terms goes out before it is
 paid: its workflow sells the goods, issues the invoice with its due date (`Invoice.DueAt`) and moves it to `Paid` with
 no `PaidAt`; the invoice names the company and its VAT number, and says when and how to pay. The bookkeeping kit keeps
@@ -393,8 +403,52 @@ Z report are a cash register's job.
 - **Your goods.** A spec sheet is data, so staff add "Frame size" or "Material" in the desk without a release. A
   subtype of your own, `entity Bike : Product { … }`, adds the fields every product you sell has.
 - **Your pages.** Every page is yours. Place the kit's components where your design wants them, or write your own
-  page against the same functions (`BagFor`, `PlaceOrder`, `MyOrders`, `TopSellers`, …). They are the same calls the
+  page against the same functions (`MyBag.Current`, `Order.Place`, `OrderHistory.Mine`, `Product.TopSellers`, …). They are the same calls the
   kit's components make.
+  Beyond what the kit's own pages show, a page or job of yours reads and writes the shop through these:
+
+  ```osy
+  static class MyShopPages {
+    // An order's amount as the customer paid it, and the same in the shop's own money for your figures.
+    static string Paid(Order order) { return ShopSettings.OrderMoney(order.Total, order); }
+    static decimal InOurMoney(Order order) { return Product.InShopMoney(order.Total, order); }
+    // The ways to pay in a currency, for a buyer in a country — what your own checkout offers.
+    static List<PaymentChoice> WaysToPay(string currency, string country) { return ProviderChoice.PaymentChoicesIn(false, currency, country); }
+    // A trade buyer's unit price and least quantity for a variant, from their price list.
+    static decimal TradePrice(Variant v, decimal retail, string currency) { return PriceListPrice.ListUnit(PriceListPrice.MyPriceList(), v.Id, retail, currency); }
+    static int LeastQuantity(Variant v) { return PriceListPrice.ListMinimum(PriceListPrice.MyPriceList(), v.Id); }
+    // Products from a spreadsheet of your own: check first (false), then apply (true) — all rows or none.
+    static ProductImport FromSheet(string csv, bool apply) { return ProductSheet.Import(csv, apply); }
+    // Events from a payment endpoint of your own, once you have read and verified them.
+    static string Apply(List<PaymentEvent> events) { return ShopPayments.ApplyEvents(events); }
+    // Your own bag page: whether something in the bag changed since it was added, and setting it right (what changed, in words).
+    static string SetBagRight() { return MyBag.NeedsFixing() ? MyBag.Fix() : ""; }
+    // A variant as the shop names it on its pages and in its mails: "Dress (Blue, M)".
+    static string Named(Variant v) { return BagLine.VariantName(v); }
+    // The pictures a queued mail carries inline, for a mailer of your own.
+    static int Pictures(ShopMail mail) { return mail.InlineAttachments().Count; }
+    // What a bag costs as the shop prices it for a placement — the same computation the checkout places from — and its VAT per rate.
+    static decimal Priced(Bag bag, Placement p, ShopAccount? buyer) { return bag.PriceFor(p, buyer).Total; }
+    static List<RateShare> VatPerRate(Bag bag, decimal delivery) { return bag.RateShares(delivery, 0m, ShopSettings.TheShop(), ""); }
+    // Whether an order has left the shop, and its receipt as a PDF, for an order page of your own.
+    static bool HasLeft(Order order) { return order.IsSent(); }
+    static byte[] ReceiptFile(Order order) { return order.ReceiptPdf(); }
+    // Whether an order was placed under the terms the shop has now, and a pickup point's distance as the checkout writes it ("1.2 km").
+    static bool UnderTodaysTerms(Order order) { return order.TermsVersion == ShopCheckout.TermsVersion(ShopSettings.TheShop()); }
+    static string Distance(PickupPoint point) { return PickupChoice.DistanceText(point.DistanceMetres); }
+    // A sale of your own: a mark-down for a season, what is on sale now, and a product's price on a day among its sales.
+    static Sale Season(Product p, DateTime from, DateTime until) { return Sale.ScheduleMarkDown(p, 25, from, until); }
+    static int OnSaleNow() { return Sale.ProductsNow().Count; }
+    static PriceOnDate PriceThen(Product p, List<Sale> sales, DateTime day) { return Sale.PriceAt(p, sales, day); }
+    // An order's gift card VAT in words, and how many of a line can still come back, for an order page of your own.
+    static List<string> CardVat(Order order) { return GiftCard.VatSentences(order, true); }
+    static int CanStillReturn(OrderLine line) { return ReturnLine.RefundableOf(line); }
+    // The customer's data as one file, how long the books keep an invoice, and a job of yours that forgets what is past it.
+    static string MyData() { return ShopAccount.Mine().PersonalData(); }
+    static DateTime KeptUntil(Invoice invoice) { return ShopAccount.BooksKeepUntil(invoice.IssuedAt); }
+    static void Forget() { ShopAccount.PurgeExpiredRetention(); }
+  }
+  ```
 - **Your staff's frame.** The sign-in (`/staff` — signed in, it lists the staff pages each person may open), the desk,
   the counter and the returns are the kit's own pages, and every add-on puts its desk beside them (`/staff/codes`,
   `/staff/reviews`, `/staff/books`, `/staff/subscriptions`). Each stands in `[Layout(WorkspaceFrame)]` and puts
@@ -411,7 +465,7 @@ Z report are a cash register's job.
   }
   ```
   Your own staff pages stand in the same frame (`[Layout(WorkspaceFrame)] [Nav("Orders", Order = 15)]`). To change one
-  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@1 { without
+  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@2 { without
   ShopCounterPage; }`. Their headings are `PageTitle`, which your own `PageTitle` dresses.
 - **Your look.** The components read your theme's tokens (`Bg`, `Surface`, `Primary`, `TextMuted`, your fonts). Change
   the theme and the account pages, the search and the desk change with it.
@@ -445,6 +499,22 @@ Z report are a cash register's job.
     public override RenderedEmail OrderConfirmation(Order order, string? language = null) {
       return MyConfirmation(order, language: language);    // the desk previews it in the language it is editing
     }
+    // A collected order in your own words; a delivered one keeps the kit's mail. A refund likewise.
+    public override RenderedEmail Shipped(Order order, string? language = null) {
+      return order.Fulfilment == Fulfilment.Deliver ? ShopShipped(order, language: language) : MyCollected(order, language: language);
+    }
+    public override RenderedEmail Refunded(Order order, string? language = null) {
+      return order.CreditUsed > 0 ? MyRefundedToCredit(order, language: language) : ShopRefunded(order, language: language);
+    }
+  }
+
+  // Your own confirmation keeps the kit's frame and its table of the order's lines.
+  public component MyConfirmation(Order order) {
+    language => order.Language;
+    subject => $"Thank you — order {order.Reference}";
+    render {
+      ShopMailLayout($"Thank you for order {order.Reference}") { ShopMailOrderLines(order); }
+    }
   }
   ```
 - **What happens to an order — events.** The shop tells it as events: `OrderPlaced`, `OrderPaid`, `OrderSent`,
@@ -464,7 +534,7 @@ Z report are a cash register's job.
   `Frame` (a QR code's text for a second, or ""), `Collect` (answer `Verified` with the date of birth, `Waiting` or
   `Failed` with a sentence) and `Cancel`. The shop seals what it keeps and never shows the handle to the page.
 - **Prices without VAT, for a shop selling to businesses.** `PricesExcludeVat` on the desk; a page shows
-  `Money(ShownPrice(p.Price, p.Vat, shop), shop)` and `PriceNote(shop)` ("excl. VAT"), and `CheckoutTotals.Net` is the
+  `ShopSettings.Money(ShopSettings.ShownPrice(p.Price, p.Vat, shop), shop)` and `shop.PriceNote()` ("excl. VAT"), and `CheckoutTotals.Net` is the
   total without its VAT. Prices are still entered, stored and charged with VAT in them. A shop selling to consumers in
   the EU must show prices with VAT, so it stays off there.
 
@@ -533,8 +603,8 @@ using Osysharp.Workflow;
 void an_add_on_takes_its_share_off_and_the_order_keeps_the_line() {
   runas (new Visitor { Id = "v-promo-1" }) {
     Bag("v-promo-1", "Loafer", "38", 2);
-    Assert.Equal(24m, BagAdjustments("SE").Single().Amount);
-    var receipt = PlaceOrder("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
+    Assert.Equal(24m, ShopCheckout.Quote("courier", "SE").Adjustments.Single().Amount);
+    var receipt = Order.Place("Maja Berg", "maja@example.test", "", "courier", "banktransfer",
                              "Storgatan 1", "11122", "Stockholm", "SE");
     Assert.Equal(24m, receipt.Discount);
     Assert.Equal(240m - 24m + 50m, receipt.Total);

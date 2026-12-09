@@ -168,9 +168,9 @@ translations ar {
   /// shown through Exception
   error "That card is a single-purpose voucher: its VAT was paid on what it was sold for, so nothing can be added to it. Issue a new card, or give store credit." => "هذه البطاقة قسيمة أحادية الغرض: دُفعت ضريبة القيمة المضافة عليها عند بيعها، فلا يمكن إضافة شيء إليها. أصدر بطاقة جديدة، أو امنح رصيدًا في المتجر.";
   /// AdjustGiftCard · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label}." => "حالة هذه البطاقة: {card.Status.Label}.";
+  error "That card is {this.Status.Label}." => "حالة هذه البطاقة: {this.Status.Label}.";
   /// AdjustGiftCard · an error message
   /// placeholders: {MoneyIn} = MoneyIn(…) (string)
   /// shown through Exception
@@ -299,6 +299,8 @@ translations ar {
   /// also in SendPayLink
   /// also in ChargeSavedMethod
   error "{order.Reference} is {order.Status.Label}, not waiting for payment." => "حالة الطلب {order.Reference} هي {order.Status.Label}، وهو لا ينتظر الدفع.";
+  /// shown through ChargeSavedMethod (a member of its receiver)
+  error "{this.Reference} is {this.Status.Label}, not waiting for payment." => "حالة الطلب {this.Reference} هي {this.Status.Label}، وهو لا ينتظر الدفع.";
 
   // ── CategoryTiles ──
   /// CategoryTiles · a title
@@ -533,14 +535,14 @@ translations ar {
   // ── CreditNote ──
   /// CreditNote · note
   /// placeholders: {order} = order (string)
-  /// shown through CreditNote()
+  /// shown through CreditEntryNote()
   note "Order {order}" => "الطلب {order}";
 
   // ── CreditNoteCode ──
   /// CreditNoteCode · a title
-  /// placeholders: {OrderPrefix} = ….OrderPrefix (string), {note.Number} = note.Number (int) — {note.Number} is a count: give one text per plural form
+  /// placeholders: {OrderPrefix} = ….OrderPrefix (string), {this.Number} = this.Number (int) — {this.Number} is a count: give one text per plural form
   /// shown through CreditNoteCode()
-  title "{OrderPrefix}CN-{note.Number}" => { zero: "{OrderPrefix}CN-{note.Number}", one: "{OrderPrefix}CN-{note.Number}", two: "{OrderPrefix}CN-{note.Number}", few: "{OrderPrefix}CN-{note.Number}", many: "{OrderPrefix}CN-{note.Number}", other: "{OrderPrefix}CN-{note.Number}" };
+  title "{OrderPrefix}CN-{this.Number}" => { zero: "{OrderPrefix}CN-{this.Number}", one: "{OrderPrefix}CN-{this.Number}", two: "{OrderPrefix}CN-{this.Number}", few: "{OrderPrefix}CN-{this.Number}", many: "{OrderPrefix}CN-{this.Number}", other: "{OrderPrefix}CN-{this.Number}" };
 
   // ── CreditNoteLink ──
   /// CreditNoteLink · an error message
@@ -3640,9 +3642,9 @@ translations ar {
 
   // ── PackingSlipPdf ──
   /// PackingSlipPdf · a title
-  /// placeholders: {order.Reference} = order.Reference (string), {shop.Name} = shop.Name (string)
+  /// placeholders: {this.Reference} = this.Reference (string), {shop.Name} = shop.Name (string)
   /// shown through PdfDocument.Title
-  title "Packing slip {order.Reference} — {shop.Name}" => "قائمة التعبئة {order.Reference}، {shop.Name}";
+  title "Packing slip {this.Reference} — {shop.Name}" => "قائمة التعبئة {this.Reference}، {shop.Name}";
 
   // ── PayByLink ──
   /// PayByLink · an error message
@@ -3671,6 +3673,8 @@ translations ar {
   /// also in PlaceBag
   /// also in ChargeSavedMethod
   description "{shop.Name} — order {order.Reference}" => "{shop.Name}، الطلب {order.Reference}";
+  /// shown through ChargeSavedMethod (a member of its receiver)
+  description "{shop.Name} — order {this.Reference}" => "{shop.Name}، الطلب {this.Reference}";
 
   // ── PickupPointsFor ──
   /// PickupPointsFor · an error message
@@ -3850,13 +3854,13 @@ translations ar {
   /// shown through PriceListTerms()
   text "{Count} prices of its own" => { zero: "أسعار خاصة: {Count}", one: "أسعار خاصة: {Count}", two: "أسعار خاصة: {Count}", few: "أسعار خاصة: {Count}", many: "أسعار خاصة: {Count}", other: "أسعار خاصة: {Count}" };
   /// PriceListTerms · text on the page
-  /// placeholders: {l.InvoiceDays} = l.InvoiceDays (int) — {l.InvoiceDays} is a count: give one text per plural form
+  /// placeholders: {this.InvoiceDays} = this.InvoiceDays (int) — {this.InvoiceDays} is a count: give one text per plural form
   /// shown through PriceListTerms()
-  text "{l.InvoiceDays} days to pay" => { zero: "{l.InvoiceDays} يوم للسداد", one: "{l.InvoiceDays} يوم للسداد", two: "{l.InvoiceDays} يوم للسداد", few: "{l.InvoiceDays} أيام للسداد", many: "{l.InvoiceDays} يومًا للسداد", other: "{l.InvoiceDays} يوم للسداد" };
+  text "{this.InvoiceDays} days to pay" => { zero: "{this.InvoiceDays} يوم للسداد", one: "{this.InvoiceDays} يوم للسداد", two: "{this.InvoiceDays} يوم للسداد", few: "{this.InvoiceDays} أيام للسداد", many: "{this.InvoiceDays} يومًا للسداد", other: "{this.InvoiceDays} يوم للسداد" };
   /// PriceListTerms · text on the page
-  /// placeholders: {l.PercentOff} = l.PercentOff (decimal)
+  /// placeholders: {this.PercentOff} = this.PercentOff (decimal)
   /// shown through PriceListTerms()
-  text "{l.PercentOff} % off" => "خصم {l.PercentOff} %";
+  text "{this.PercentOff} % off" => "خصم {this.PercentOff} %";
 
   // ── PriceNote ──
   /// PriceNote · text on the page
@@ -3883,9 +3887,9 @@ translations ar {
 
   // ── ReceiptPdf ──
   /// ReceiptPdf · a title
-  /// placeholders: {order.Reference} = order.Reference (string), {shop.Name} = shop.Name (string)
+  /// placeholders: {this.Reference} = this.Reference (string), {shop.Name} = shop.Name (string)
   /// shown through PdfDocument.Title
-  title "Receipt {order.Reference} — {shop.Name}" => "إيصال {order.Reference}، {shop.Name}";
+  title "Receipt {this.Reference} — {shop.Name}" => "إيصال {this.Reference}، {shop.Name}";
 
   // ── ReceiveTransfer ──
   /// ReceiveTransfer · an error message
@@ -3946,9 +3950,9 @@ translations ar {
 
   // ── ReplaceGiftCardCode ──
   /// ReplaceGiftCardCode · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label} . Only an active card gets a new code." => "حالة هذه البطاقة: {card.Status.Label}. لا تحصل على رمز جديد إلا البطاقة النشطة.";
+  error "That card is {this.Status.Label} . Only an active card gets a new code." => "حالة هذه البطاقة: {this.Status.Label}. لا تحصل على رمز جديد إلا البطاقة النشطة.";
 
   // ── ResetPasswordForm ──
   /// ResetPasswordForm · a button's label · at most ~23 characters
@@ -4155,12 +4159,12 @@ translations ar {
   /// shown through Exception
   error "Choose what to send back first." => "اختر أولًا ما تريد إرجاعه.";
   /// SendItBack · an error message
-  /// placeholders: {ret.Status.Label} = ret.Status.Label (string)
+  /// placeholders: {this.Status.Label} = ret.Status.Label (string)
   /// shown through Exception
   /// also in AcceptReturn
   /// also in SettleReturn
   /// also in DeclineReturn
-  error "That return is {ret.Status.Label}." => "حالة هذا الإرجاع: {ret.Status.Label}.";
+  error "That return is {this.Status.Label}." => "حالة هذا الإرجاع: {this.Status.Label}.";
 
   // ── SendPayLink ──
   /// SendPayLink · an error message
@@ -6351,9 +6355,9 @@ translations ar {
 
   // ── VoidGiftCard ──
   /// VoidGiftCard · an error message
-  /// placeholders: {card.Status.Label} = card.Status.Label (string)
+  /// placeholders: {this.Status.Label} = card.Status.Label (string)
   /// shown through Exception
-  error "That card is {card.Status.Label} already." => "حالة هذه البطاقة {card.Status.Label} بالفعل.";
+  error "That card is {this.Status.Label} already." => "حالة هذه البطاقة {this.Status.Label} بالفعل.";
 
   // ── WholesaleProblem ──
   /// WholesaleProblem · text on the page
@@ -6367,9 +6371,9 @@ translations ar {
 
   // ── WithdrawalText ──
   /// WithdrawalText · text on the page
-  /// placeholders: {days} = days (int), {value} = … (string), {WithdrawalAddressee} = WithdrawalAddressee(…) (string), {value2} = … (string), {order.Reference} = order.Reference (string) — {days} is a count: give one text per plural form
+  /// placeholders: {days} = days (int), {value} = … (string), {WithdrawalAddressee} = WithdrawalAddressee(…) (string), {value2} = … (string), {this.Reference} = this.Reference (string) — {days} is a count: give one text per plural form
   /// shown through WithdrawalText()
-  text "\n\nYour right of withdrawal: you may cancel this purchase within {days} days of receiving the goods, without giving a reason — return it from your order's page, or tell us{value}\n\nWithdrawal form (fill in and send only if you want to withdraw):\n  To: {WithdrawalAddressee}{value2}\n  I hereby give notice that I withdraw from my contract of sale of the following goods: order {order.Reference}\n  Ordered on / received on:\n  Name:\n  Address:\n  Date:" => { zero: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", one: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", two: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", few: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} أيام من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", many: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يومًا من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", other: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {order.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:" };
+  text "\n\nYour right of withdrawal: you may cancel this purchase within {days} days of receiving the goods, without giving a reason — return it from your order's page, or tell us{value}\n\nWithdrawal form (fill in and send only if you want to withdraw):\n  To: {WithdrawalAddressee}{value2}\n  I hereby give notice that I withdraw from my contract of sale of the following goods: order {this.Reference}\n  Ordered on / received on:\n  Name:\n  Address:\n  Date:" => { zero: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", one: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", two: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", few: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} أيام من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", many: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يومًا من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:", other: "\n\nحقك في الانسحاب: يمكنك إلغاء هذا الشراء خلال {days} يوم من استلام السلع، دون إبداء أي سبب، وذلك بإرجاعها من صفحة طلبك، أو بإبلاغنا{value}\n\nنموذج الانسحاب (املأه وأرسله فقط إذا أردت الانسحاب):\n  إلى: {WithdrawalAddressee}{value2}\n  أُعلمكم بموجبه بأنني أنسحب من عقد بيع السلع التالية: الطلب {this.Reference}\n  تاريخ الطلب / تاريخ الاستلام:\n  الاسم:\n  العنوان:\n  التاريخ:" };
   /// WithdrawalText · text on the page
   /// placeholders: {shop.ContactEmail} = shop.ContactEmail (string)
   /// shown through WithdrawalText()

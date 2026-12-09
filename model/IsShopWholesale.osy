@@ -1,0 +1,7 @@
+// A trade buyer, as the shop's security reads it: written bare in the price lists' rules, so it stays a policy of its own.
+
+namespace Osysharp.Shop;
+
+/// WHO a trade price is for: an account the shop sells to at a price list (`WholesaleAccount`, active) — a fact about
+/// the caller, so a retail shopper's read never asks which list a price is on.
+policy IsShopWholesale => WholesaleAccount.Any(w => w.Account == user && w.Active);

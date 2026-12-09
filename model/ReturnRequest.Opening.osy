@@ -1,0 +1,167 @@
+// How a return or an exchange is started, by the customer or by staff, and what it costs or gives back.
+
+namespace Osysharp.Shop;
+
+using Osysharp.Identity;
+using Osysharp.Shipping;
+using Osysharp.Payments;
+using Osysharp.Workflow;
+
+partial entity ReturnRequest {
+  /// Adds `quantity` of a line to the order's waiting return, starting one if there is none. For the customer whose
+  /// account placed the order, while it is inside the shop's return window. `asCredit`: they would rather have store
+  /// credit than the money back — said when the return is started. Throws the sentence to show.
+  [Server]
+  public static ReturnRequest Open(OrderLine line, int quantity, string reason, bool asCredit = false) {
+    var me = Session.CurrentUser;
+    var order = line.Order;
+    if (me == null || order.Account != me) { throw new Exception("Sign in with the account that placed the order to return from it."); }
+    ReturnLine.CheckReturnable(line, quantity, false);
+    if (asCredit && ExchangeRate.OrderCurrency(order) != ShopSettings.TheShop().Currency) {
+      throw new Exception($"Order {order.Reference} was paid in {ExchangeRate.OrderCurrency(order)}, so it is refunded the way it was paid — store credit is kept in {ShopSettings.TheShop().Currency}.");
+    }
+    // An exchange is a return of its own: this one is for money (or credit).
+    var open = ReturnRequest.Where(r => r.Order == order && r.Status == ReturnStatus.Requested && r.Replacement == null).FirstOrDefault();
+    if (open == null) { open = new ReturnRequest { Order = order, RequestedAt = DateTime.UtcNow, AsCredit = asCredit }; }
+    new ReturnLine { Return = open, Line = line, Quantity = quantity, Reason = reason.Trim() == "" ? null : reason.Trim() };
+    UnitOfWork.Commit();
+    return open;
+  }
+
+  // ── exchanges ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// What `line` can be exchanged for: the product's other sizes and colours first, then — when `search` names
+  /// something — other listed products, all in stock. Never the very thing being sent back.
+  [Server]
+  public static List<DeskPick> ExchangeChoices(OrderLine line, string search) {
+    var me = Session.CurrentUser;
+    var staff = me != null && RoleGrant.Any(g => g.Member == me && g.Role == ShopRole.Staff);
+    if (me == null || (line.Order.Account != me && !staff)) { return []; }
+    var product = line.Variant.Product;
+    var sale = ExchangeRate.SaleRate(line.Order.Currency);
+    var s = search.Trim().ToLower();
+    var same = Variant.Where(v => v.Product == product && v.Product.Status == ProductStatus.Listed).ToList()
+      .Where(v => v.Id != line.Variant.Id && (v.Unlimited || v.Stock > 0)).ToList();
+    List<Variant> others = [];
+    if (s != "") {
+      others = Variant.Include(v => v.Product).Where(v => v.Product.Status == ProductStatus.Listed).ToList()
+        .Where(v => v.Product.Id != product.Id && (v.Unlimited || v.Stock > 0) && v.Product.Name.ToLower().Contains(s)).Take(8).ToList();
+    }
+    return same.Concat(others)
+      // Priced in the order's currency — an exchange is set against what that order was paid.
+      .Select(v => new DeskPick { Variant = v, Name = BagLine.VariantName(v), Price = sale == null ? v.PriceOf() : v.SoldPrice(sale!), Stock = v.Stock, Unlimited = v.Unlimited })
+      .ToList();
+  }
+
+  /// The customer asks to exchange `quantity` of a line they bought for `wanted` — another size, colour or product.
+  /// The replacement is placed and held for them at once; it goes out when the parcel is in (see the file's head).
+  /// Answers the return. Throws the sentence to show.
+  public static ReturnRequest Exchange(OrderLine line, int quantity, Variant wanted, string reason) {
+    var me = Session.CurrentUser;
+    if (me == null || line.Order.Account != me) { throw new Exception("Sign in with the account that placed the order to exchange from it."); }
+    ReturnLine.CheckReturnable(line, quantity, false);
+    return MakeExchange(line, quantity, wanted, reason, false);
+  }
+
+  /// Staff exchange part of an order for the customer — asked at the counter, on the phone, by mail. The same as the
+  /// customer's own, without the return window.
+  [Authorize(IsShopStaff)]
+  public static ReturnRequest ExchangeForCustomer(OrderLine line, int quantity, Variant wanted, string reason) {
+    ReturnLine.CheckReturnable(line, quantity, true);
+    return MakeExchange(line, quantity, wanted, reason, true);
+  }
+
+  /// `byShop`: staff arranged it, so the replacement is placed as the shop (`Placement.ByShop`); the customer's own is
+  /// priced again by its workflow like any order they place.
+  internal static ReturnRequest MakeExchange(OrderLine line, int quantity, Variant wanted, string reason, bool byShop) {
+    var order = line.Order;
+    var shop = ShopSettings.TheShop();
+    if (wanted.Id == line.Variant.Id) { throw new Exception("That is what you have — choose another size, colour or product."); }
+    if (wanted.Product.Status != ProductStatus.Listed) { throw new Exception($"{wanted.Product.Name} is not for sale."); }
+    if (!wanted.Unlimited && wanted.Buyable() < quantity) {
+      throw new Exception(wanted.Buyable() == 0 ? $"{BagLine.VariantName(wanted)} has sold out — choose another." : $"There are only {wanted.Buyable()} of {BagLine.VariantName(wanted)}.");
+    }
+    var contact = order.Contact.FirstOrDefault();
+    if (contact == null || !contact.Email.Contains("@")) { throw new Exception("This order has no address to send an exchange to — write to the shop."); }
+
+    // A bag the shop fills and places at once, holding what goes out instead — never the bag anybody shops in (BagFor
+    // passes it over). It is the ORDER's customer's (null for a guest's order, which only staff exchange): a guest bag is
+    // its visit's alone (SECURITY-INVARIANT(a-guest-row-is-its-visits)), and this one belongs to no visit.
+    // In the original's currency: what goes back is worth that order's money, and it is set against the replacement.
+    var bag = new Bag { Owner = order.Account, VisitId = "exchange-" + Security.RandomHex(16), BuyerBornOn = contact.BornOn,
+                        Currency = order.Currency };
+    if (order.Currency != null && ExchangeRate.SaleRate(order.Currency) == null) {
+      bag.Delete();
+      throw new Exception($"The shop does not sell in {order.Currency} just now, so it cannot price an exchange for this order — return it for your money back.");
+    }
+    var wantedLine = new BagLine { Bag = bag, Variant = wanted, Quantity = quantity };
+    wantedLine.PriceWhenAdded = wantedLine.UnitPrice();
+    UnitOfWork.Commit();
+    var country = contact.Country ?? shop.HomeCountry;
+    // An exchange goes out at the shop's cost, the way the original did.
+    var way = bag.ExchangeWay(order, country);
+    if (way == null) { throw new Exception("The shop cannot send an exchange to you just now — write to us."); }
+    if (way.ChoosePoint) {
+      // The point the original was collected from, if it had one — else the carrier picks the nearest.
+      bag.PickupPointFor = way.Id;
+      bag.PickupPointId = contact.PickupPointId;
+      bag.PickupPointName = contact.PickupPointName;
+      bag.PickupPointStreet = contact.PickupPointStreet;
+      bag.PickupPointPostCode = contact.PickupPointPostCode;
+      bag.PickupPointCity = contact.PickupPointCity;
+      bag.PickupPointCountry = contact.PickupPointCountry;
+    }
+    var pays = ProviderChoice.PaymentChoicesIn(!way.NeedsAddress, ExchangeRate.OrderCurrency(order), way.NeedsAddress ? StockLocation.CountryCode(country) : "");
+    var pay = pays.FirstOrDefault(p => p.Key == order.PaymentMethod) ?? pays.FirstOrDefault();
+    if (pay == null) { throw new Exception("The shop takes no payment just now, so it cannot hold an exchange — write to us."); }
+    var placement = new Placement {
+      Name = contact.Name, Email = contact.Email, Phone = contact.Phone ?? "", Street = contact.Street ?? "",
+      PostCode = contact.PostCode ?? "", City = contact.City ?? "", Country = way.NeedsAddress ? country : "",
+      Way = way, Pay = pay, Fulfilment = way.NeedsAddress ? Fulfilment.Deliver : Fulfilment.Collect,
+      VatCountry = way.NeedsAddress ? StockLocation.CountryCode(country) : "",
+      StartPayment = false, ExchangeFor = order, ByShop = byShop,
+      // Held while the parcel comes back: the return window and two weeks for the post.
+      HoldDays = shop.ReturnDays + 14,
+    };
+    Receipt receipt;
+    try { receipt = bag.Place(placement, order.Account); }
+    catch (Exception ex) {
+      bag.Delete();
+      UnitOfWork.Commit();
+      throw new Exception(ex.Message.StartsWith("Something in your bag")
+        ? $"{BagLine.VariantName(wanted)} went a moment before you — choose another, or return it for your money back."
+        : ex.Message);
+    }
+    bag.Delete();
+    var replacement = Osysharp.Shop.Order.Single(o => o.Reference == receipt.Reference);
+    var ret = new ReturnRequest { Order = order, RequestedAt = DateTime.UtcNow, Replacement = replacement };
+    new ReturnLine { Return = ret, Line = line, Quantity = quantity, Reason = reason.Trim() == "" ? null : reason.Trim() };
+    UnitOfWork.Commit();
+    return ret;
+  }
+
+  /// What an exchange would cost beside what goes back — for the customer choosing: positive, the difference to pay;
+  /// negative, what goes to their store credit (or back). Priced as the replacement will be.
+  [Server]
+  public static decimal ExchangeDifference(OrderLine line, int quantity, Variant wanted) {
+    var order = line.Order;
+    var back = line.Price * quantity;
+    var value = order.Discount <= 0 || order.Subtotal <= 0 ? back : Math.Round(back * (order.Subtotal - order.Discount) / order.Subtotal, 2, MidpointRounding.AwayFromZero);
+    var sale = ExchangeRate.SaleRate(order.Currency);
+    return (sale == null ? wanted.PriceOf() : wanted.SoldPrice(sale)) * quantity - value;
+  }
+
+  /// The replacement's goods have come back and it still owes something: the customer is mailed a payment link for the
+  /// difference (the order desk's `SendPayLink`) — its page pays through the order's provider, or, for a payment by
+  /// hand, says how to pay.
+  internal static void AskForDifference(Osysharp.Shop.Order replacement) {
+    if (AmountDue(replacement) <= 0) { return; }
+    var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == replacement.PaymentMethod);
+    if (provider != null && provider.IsManual) {
+      // Asked for now, for what is left — the page and the mail show it.
+      replacement.PayInstructions = ShopSettings.HandPayInstructions(provider, PaymentRequestFor(replacement));
+      UnitOfWork.Commit();
+    }
+    SendPayLink(replacement, true);
+  }
+}

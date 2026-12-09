@@ -157,7 +157,7 @@ void a_software_plans_first_period_is_an_order_with_nothing_to_ship_taxed_where_
     Assert.Equal(150m, order.Total);                                          // 100 + 50, at the subscription's prices
     Assert.Equal(2, order.Lines.Count());
     Assert.Equal(30m, order.VatRates.Single().Vat);                           // 25 % inside 150, Sweden's
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
     Assert.Equal(OrderStatus.Delivered, order.Status);                        // paid is delivered: nothing ships
     Assert.NotNull(Invoice.FirstOrDefault(i => i.Order == order));

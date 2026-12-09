@@ -118,7 +118,7 @@ public entity SubscriptionPlan {
     var own = ShopSettings.TheShop().Currency;
     if (plan.Sells == null && input.Kind == PlanKind.Entitled) {
       var first = input.Prices.FirstOrDefault(p => OwnIn(p.Currency, own) == null);
-      var product = new Product { Name = input.Name, Slug = SlugOf("plan-" + input.Key), Price = first == null ? 0m : first.Amount,
+      var product = new Product { Name = input.Name, Slug = Product.SlugOf("plan-" + input.Key), Price = first == null ? 0m : first.Amount,
                                   Status = ProductStatus.Draft };
       plan.Sells = new Variant { Product = product, Unlimited = true };
     }

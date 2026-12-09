@@ -7,8 +7,8 @@ using Osysharp.Shipping;
 
 app.Look = Atelier;
 
-// Who signs in — customers and staff — is Osysharp.UserAccounts', as the shop's own kind of account (`ShopAccounts`).
-app.Accounts = ShopAccounts("Atelier Look Tests");
+// Who signs in — customers and staff — is Osysharp.UserAccounts', as the shop's own kind of account (`ShopAccount.Setup`).
+app.Accounts = ShopAccount.Setup("Atelier Look Tests");
 
 app.Shop = new ShopSetup {
   Payments = [ new ManualPayment { Key = "banktransfer", Label = "Bank transfer", Instructions = "IBAN SE00" } ],

@@ -15,13 +15,13 @@ internal component AtelierCard(Product product, int index) {
     Link(href: "/p/" + product.Slug, label: product.Name, animation: AtelierRiseIn, animationDelay: (index % 8 * 60) + "ms") {
       Stack(gap: 3) {
         Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface) {
-          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
-          if (product.Images.Count() > 1) { AtelierSecondPhoto(LookSecondCover(product.Images), product.Name); }
-          if (Sold(product.Variants)) { AtelierTag("Sold out"); }
+          Image(src: File.Url(ProductImage.CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
+          if (product.Images.Count() > 1) { AtelierSecondPhoto(ProductImage.LookSecondCover(product.Images), product.Name); }
+          if (Variant.Sold(product.Variants)) { AtelierTag("Sold out"); }
         }
         Stack(gap: 1) {
           Text(product.Name, fontSize: FontSize.Body);
-          Text(LookPrice(product.Price, shop), fontSize: FontSize.Body, color: Colors.TextMuted);
+          Text(ShopSettings.LookPrice(product.Price, shop), fontSize: FontSize.Body, color: Colors.TextMuted);
         }
       }
     }

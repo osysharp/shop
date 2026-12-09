@@ -43,7 +43,7 @@ string Order(string visit, Product product) {
 void Paid(string reference) {
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    MarkPaid(order, "");
+    OrderDesk.MarkPaid(order, "");
     Workflow.Settle(order);
   }
 }
@@ -231,9 +231,9 @@ void an_erased_customers_reviews_go_with_them() {
   runas (Desk) {
     ProductReview.Single().Approve();
     var order = Order.Single();                                           // it arrived: nothing left to deliver
-    MarkSent(order, "PostNord 1");
+    OrderDesk.MarkSent(order, "PostNord 1");
     Workflow.Settle(order);
-    MarkDelivered(order);
+    OrderDesk.MarkDelivered(order);
     Workflow.Settle(order);
   }
   runas (Maja) { ShopAccount.EraseMine(); }

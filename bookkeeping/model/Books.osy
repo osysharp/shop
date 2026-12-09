@@ -216,10 +216,10 @@ public static partial class Books {
   /// Where the money of a sale — or of a credit note on it, at `at` — goes: owed on an invoice on terms until it is
   /// paid (a wholesale account's, Receivables), else the bank for money paid by hand, else the provider's clearing — and
   /// a card taken on the shop's own terminal at the counter goes through its card acquirer, who pays it out later, so it
-  /// waits in clearing too (the shop kit's `CounterCardKey`).
+  /// waits in clearing too (the shop kit's `Counter.CardKey`).
   private static string MoneyAccount(Order o, BookkeepingAccounts a, DateTime at) {
     if (o.InvoiceDueAt != null && (o.PaidAt == null || at < o.PaidAt!.Value)) { return a.Receivables; }
-    if (o.PaymentMethod == CounterCardKey()) { return a.ProviderClearing; }
+    if (o.PaymentMethod == Counter.CardKey()) { return a.ProviderClearing; }
     return o.PaymentRef == null ? a.Bank : a.ProviderClearing;
   }
 

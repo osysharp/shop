@@ -9,10 +9,10 @@ using Osysharp.Workflow;
 void a_card_on_the_counters_terminal_is_a_sale_that_waits_in_clearing() {
   var reference = "";
   runas (Desk) {
-    var bag = StartCounterSale(null);
-    AddToCounterSale(bag, Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    var order = PlaceCounterSale(bag, CounterCardKey(), false, "", null);
-    CardPaidAtCounter(order, "");
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    var order = Counter.PlaceSale(bag, Counter.CardKey(), false, "", null);
+    Counter.CardPaid(order, "");
     reference = order.Reference;
   }
   runas (Desk) {

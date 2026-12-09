@@ -16,10 +16,10 @@ string SoldAndPaid(string visit, string product, bool back) {
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
-    MarkPaid(o, "");
+    OrderDesk.MarkPaid(o, "");
     Workflow.Settle(o);
     if (back) {
-      RefundOrder(o, "Scratched", true);
+      OrderDesk.Refund(o, "Scratched", true);
       Workflow.Settle(o);
     }
   }

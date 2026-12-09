@@ -38,7 +38,7 @@ void a_gift_card_sold_is_owed_not_earned_and_what_it_buys_is_a_sale_with_its_vat
     }
     runas (Desk) {
       var o = Order.Single(x => x.Reference == card);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
       foreach (var c in GiftCard.ToList()) { Workflow.Settle(c); }
       var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
@@ -57,7 +57,7 @@ void a_gift_card_sold_is_owed_not_earned_and_what_it_buys_is_a_sale_with_its_vat
     var lamp = Order.Place("Maja Berg", "maja@example.test", "", "collect", "banktransfer", "", "", "", "").Reference;
     runas (Desk) {
       var o = Order.Single(x => x.Reference == lamp);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
       var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(0m, day.Postings.Sum(p => p.Amount));
@@ -86,7 +86,7 @@ void what_goes_back_onto_a_card_or_into_credit_is_owed_again_and_what_staff_give
     runas (Desk) {
       var o = Order.Single(x => x.Reference == lamp);
       Workflow.Settle(o);
-      RefundOrder(o, "Broken", true);
+      OrderDesk.Refund(o, "Broken", true);
       Workflow.Settle(o);
       var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(0m, day.Postings.Sum(p => p.Amount));

@@ -53,7 +53,7 @@ An add-on to [Osysharp.Shop](https://osyrin.com/templates/kits/shop/): `use` it,
 
 ```osy
 // app.osy
-use Osysharp.Shop@1 { egress "api.resend.com"; secret "ResendApiKey"; }
+use Osysharp.Shop@3 { egress "api.resend.com"; secret "ResendApiKey"; }
 use Osysharp.Resend@1 { egress "api.resend.com"; }
 use Osysharp.Shop.Bookkeeping@1;
 ```
@@ -86,7 +86,7 @@ void a_days_sales_are_one_balanced_verification_per_rate() {
   runas (Desk) {
     foreach (var r in new List<string> { lamp, book }) {
       var o = Order.Single(x => x.Reference == r);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
     }
     var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
@@ -141,10 +141,10 @@ using Osysharp.Workflow;
 void a_card_on_the_counters_terminal_is_a_sale_that_waits_in_clearing() {
   var reference = "";
   runas (Desk) {
-    var bag = StartCounterSale(null);
-    AddToCounterSale(bag, Variant.Single(v => v.Product.Name == "Lamp"), 1);
-    var order = PlaceCounterSale(bag, CounterCardKey(), false, "", null);
-    CardPaidAtCounter(order, "");
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Variant.Single(v => v.Product.Name == "Lamp"), 1);
+    var order = Counter.PlaceSale(bag, Counter.CardKey(), false, "", null);
+    Counter.CardPaid(order, "");
     reference = order.Reference;
   }
   runas (Desk) {

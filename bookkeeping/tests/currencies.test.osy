@@ -111,7 +111,7 @@ void a_credit_note_in_euros_is_converted_at_its_invoices_rate_so_the_vat_given_b
   var reference = SoldInEuros("v-eur-4", "card");
   runas (Desk) {
     var order = Order.Single(o => o.Reference == reference);
-    RefundOrder(order, "Scratched", true);
+    OrderDesk.Refund(order, "Scratched", true);
     Workflow.Settle(order);
     var days = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today());
     var back = days.Single(d => d.Text.Contains("credit note"));

@@ -24,7 +24,7 @@ string SellCard(string visit, string email) {
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
-    MarkPaid(o, "");
+    OrderDesk.MarkPaid(o, "");
     Workflow.Settle(o);
     foreach (var c in GiftCard.ToList()) { Workflow.Settle(c); }
   }
@@ -42,7 +42,7 @@ string LampsWithCard(string visit, string code, int count) {
   }
   runas (Desk) {
     var o = Order.Single(x => x.Reference == reference);
-    MarkPaid(o, "");
+    OrderDesk.MarkPaid(o, "");
     Workflow.Settle(o);
   }
   return reference;
@@ -109,7 +109,7 @@ void a_multi_purpose_card_refunded_unspent_is_owed_no_longer_and_never_touched_v
     Assert.False(card.SinglePurpose);
     var o = Order.Single(x => x.GiftCardsSold > 0);
     Assert.Equal(0m, o.Vat);
-    RefundOrder(o, "Changed their mind", false);
+    OrderDesk.Refund(o, "Changed their mind", false);
     Workflow.Settle(o);
     Assert.Equal(GiftCardStatus.Voided, GiftCard.Single().Status);
     var note = CreditNote.Single();
@@ -133,7 +133,7 @@ void a_single_purpose_card_refunded_unspent_gives_its_vat_back() {
   SellCard("v-spv-refund", "maja@example.test");
   runas (Desk) {
     var o = Order.Single(x => x.GiftCardsSold > 0);
-    RefundOrder(o, "Changed their mind", false);
+    OrderDesk.Refund(o, "Changed their mind", false);
     Workflow.Settle(o);
     Assert.Equal(GiftCardStatus.Voided, GiftCard.Single().Status);
     var note = CreditNote.Single();

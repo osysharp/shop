@@ -36,7 +36,7 @@ void a_days_sales_are_one_balanced_verification_per_rate() {
   runas (Desk) {
     foreach (var r in new List<string> { lamp, book }) {
       var o = Order.Single(x => x.Reference == r);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
     }
     var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
@@ -54,9 +54,9 @@ void a_refund_is_booked_back_and_the_vat_report_nets_it() {
   var lamp = SellOne("v-3", "Lamp");
   runas (Desk) {
     var o = Order.Single(x => x.Reference == lamp);
-    MarkPaid(o, "");
+    OrderDesk.MarkPaid(o, "");
     Workflow.Settle(o);
-    RefundOrder(o, "Scratched", true);
+    OrderDesk.Refund(o, "Scratched", true);
     Workflow.Settle(o);
     var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
     Assert.Empty(day.Postings);                                                 // sold and given back the same day
@@ -72,7 +72,7 @@ void the_sie_file_names_the_company_and_carries_the_verification() {
   var lamp = SellOne("v-4", "Lamp");
   runas (Desk) {
     var o = Order.Single(x => x.Reference == lamp);
-    MarkPaid(o, "");
+    OrderDesk.MarkPaid(o, "");
     Workflow.Settle(o);
     var sie = Osysharp.Shop.Bookkeeping.Books.SieText(Today(), Today());
     Assert.Contains("#SIETYP 4", sie);
@@ -124,7 +124,7 @@ void a_sale_to_a_business_abroad_is_booked_as_an_eu_sale_without_vat() {
                                "Hauptstraße 1", "10115", "Berlin", "DE").Reference;
     runas (Desk) {
       var o = Order.Single(x => x.Reference == reference);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
       var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(-1040m, day.Postings.Single(p => p.Account == "3108").Amount);   // 1000 + 40 of delivery, both without VAT
@@ -142,7 +142,7 @@ void an_export_is_booked_as_a_sale_outside_the_eu_without_vat() {
                                "Karl Johans gate 1", "0154", "Oslo", "NO").Reference;
     runas (Desk) {
       var o = Order.Single(x => x.Reference == reference);
-      MarkPaid(o, "");
+      OrderDesk.MarkPaid(o, "");
       Workflow.Settle(o);
       var day = Osysharp.Shop.Bookkeeping.Books.Verifications(Today(), Today()).Single();
       Assert.Equal(-1040m, day.Postings.Single(p => p.Account == "3105").Amount);   // 1000 + 40 delivery, no VAT

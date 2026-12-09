@@ -71,7 +71,7 @@ public entity PlanPrice {
       throw new Exception($"The shop does not sell in {code} — sell in it first, then give the plan a price there.");
     }
     var now = DateTime.UtcNow;
-    var own = TheShop().Currency;
+    var own = ShopSettings.TheShop().Currency;
     // Who it reaches, and what each pays from `from` — the plan's own subscribers on this interval, read with their
     // subscriptions; not every subscription the shop has and each one's items.
     var held = SubscriptionItem.Where(i => i.Plan == plan && i.KeptPrice == null && i.Subscription.Interval == interval
@@ -83,8 +83,8 @@ public entity PlanPrice {
     if (code == null) {
       foreach (var subIn in held.Select(i => SubscriptionPlan.OwnIn(i.Subscription.Currency, own)).Where(c => c != null).Distinct().ToList()) {
         if (plan.PriceInForce(interval, from, subIn) != null) { continue; }
-        var rate = SaleRate(subIn!);
-        if (rate != null) { convertedIn[subIn!] = NicePrice(amount * rate.PerUnit, rate.Rounding); }
+        var rate = ExchangeRate.SaleRate(subIn!);
+        if (rate != null) { convertedIn[subIn!] = ExchangeRate.NicePrice(amount * rate.PerUnit, rate.Rounding); }
       }
     }
     List<Reach> reach = [];
@@ -123,11 +123,11 @@ public entity PlanPrice {
       if (r.Price == item.UnitPrice) { continue; }
       // A converted price moves only so: the new one, from the day, at the subscriber's next renewal on or after it.
       if (r.Converted) { item.NextUnitPrice = r.Price; item.NextPriceFrom = from; }
-      var shop = TheShop();
-      Mail(sub.Customer.Email, App.Setting<ShopSetup>().Mails.Notice($"{plan.Name}: a new price from {from.ToString("d MMMM yyyy")}",
+      var shop = ShopSettings.TheShop();
+      ShopMail.Send(sub.Customer.Email, App.Setting<ShopSetup>().Mails.Notice($"{plan.Name}: a new price from {from.ToString("d MMMM yyyy")}",
         $"A new price for {plan.Name}",
-        $"From {from.ToString("d MMMM yyyy")} {plan.Name} costs {MoneyIn(r.Price, sub.Currency, shop)} {interval.Label.ToLower()}"
-        + $", instead of {MoneyIn(item.UnitPrice, sub.Currency, shop)}"
+        $"From {from.ToString("d MMMM yyyy")} {plan.Name} costs {ShopSettings.MoneyIn(r.Price, sub.Currency, shop)} {interval.Label.ToLower()}"
+        + $", instead of {ShopSettings.MoneyIn(item.UnitPrice, sub.Currency, shop)}"
         + ". It applies from your first renewal on or after that day; what you have paid for already does not change.\n\n"
         + $"If you would rather stop, you can end your subscription at the end of a period from your account: {App.BaseUrl}/account",
         "Your subscriptions", $"{App.BaseUrl}/account"));

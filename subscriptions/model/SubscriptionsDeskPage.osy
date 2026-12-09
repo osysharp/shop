@@ -7,7 +7,7 @@ using Osysharp.Shop;
 // (`[Layout(WorkspaceFrame)]`) and listed in its navigation (`[Nav]`), beside the shop's own desk pages. A store writes
 // nothing to have it. To tailor it, take it over by name (`component SubscriptionsDeskPage()` in the app); to leave it
 // out, `use Osysharp.Shop.Subscriptions@1 { without SubscriptionsDeskPage; }`. Money is written as the shop writes it
-// (`MoneyIn`), in each subscription's own currency.
+// (`ShopSettings.MoneyIn`), in each subscription's own currency.
 
 /// Every subscription — who, what, at what price, where it stands, when the next period starts and what its subscriber
 /// last asked — and what staff do to one: pause it, resume it, stop it when its period ends (or keep it going), or stop

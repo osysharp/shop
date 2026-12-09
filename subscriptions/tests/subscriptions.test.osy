@@ -150,7 +150,7 @@ void a_retired_plan_is_not_sold_and_a_customer_cannot_subscribe_themselves_yet()
 [Test(Catalogue)]
 void a_software_plans_first_period_is_an_order_with_nothing_to_ship_taxed_where_the_customer_is() {
   runas (Ops) {
-    TheShop().VatPercent = 25m; UnitOfWork.Commit();
+    ShopSettings.TheShop().VatPercent = 25m; UnitOfWork.Commit();
     var sub = Subscription.Subscribe(Customer(), "pro", ["addon.ha"], BillingInterval.EveryFourWeeks, "banktransfer", "");
     var order = sub.Charges.Single().Order!;
     Assert.Equal(Fulfilment.Digital, order.Fulfilment);
@@ -198,10 +198,10 @@ void a_credit_bigger_than_the_renewal_pays_all_of_it_and_the_rest_waits_for_the_
 /// Maja; staff settle the order after.
 string KeepCard(string visitId, string card) {
   runas (new Visitor { Id = visitId }) {
-    AddToBag(Variant.First(v => v.Product.Slug == "house-blend"), 1);
-    KeepPaymentMethodFor(true);
-    var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "keepcard", "", "", "", "").Reference;
-    Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "keepcard-keep-" + card).Paid);
+    MyBag.Put(Variant.First(v => v.Product.Slug == "house-blend"), 1);
+    ShopCheckout.KeepPaymentMethod(true);
+    var reference = Order.Place("Maja Berg", "maja@example.test", "", "collect", "keepcard", "", "", "", "").Reference;
+    Assert.True(ShopPayments.Check(OrderLink.From(LinkedOrder.ForReference(reference)), "keepcard-keep-" + card).Paid);
     return reference;
   }
 }
@@ -313,10 +313,10 @@ void a_customer_subscribes_at_the_checkout_and_the_paid_order_is_the_first_perio
     runas (Maja) {
       var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       Assert.Equal(SignUpState.InBag, s.State);
-      Assert.Equal(135m, CheckoutQuote("flat", "SE").Goods);           // the plan's price, not the shelf's 150
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard",
+      Assert.Equal(135m, ShopCheckout.Quote("flat", "SE").Goods);           // the plan's price, not the shelf's 150
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "flat", "keepcard",
                              "Storgatan 1", "11122", "Stockholm", "SE").Reference;
-      Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "keepcard-keep-good").Paid);
+      Assert.True(ShopPayments.Check(OrderLink.From(LinkedOrder.ForReference(reference)), "keepcard-keep-good").Paid);
     }
     runas (Ops) {
       var order = Order.Single(o => o.Reference == reference);
@@ -347,10 +347,10 @@ void a_guest_cannot_subscribe_and_a_plan_taken_out_of_the_bag_starts_nothing() {
       Assert.Equal(SignUpState.Dropped, yearly.State);                         // not sold yearly
       Assert.Contains("not sold", yearly.Answer);
       var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
-      RemoveFromBag(s.Line!);
-      AddToBag(Variant.First(v => v.Product.Slug == "house-blend"), 1);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "collect", "keepcard", "", "", "", "").Reference;
-      Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "keepcard-once").Paid);
+      s.Line!.PutBack();
+      MyBag.Put(Variant.First(v => v.Product.Slug == "house-blend"), 1);
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "collect", "keepcard", "", "", "", "").Reference;
+      Assert.True(ShopPayments.Check(OrderLink.From(LinkedOrder.ForReference(reference)), "keepcard-once").Paid);
     }
     runas (Ops) {
       Workflow.Settle(Order.Single(o => o.Reference == reference));

@@ -13,7 +13,7 @@ partial entity Subscription {
   [SuppressWarning("cost-unbounded-read")]   // every live subscription in the currency the shop stops selling — each must be told
   internal static int MoveOutOf(ExchangeRate rate) {
     var code = rate.Currency;
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var on = DateTime.UtcNow.AddDays(App.Setting<SubscriptionSetup>().PriceNoticeDays);
     var told = 0;
     foreach (var sub in Subscription.Where(s => s.Currency == code && s.Status != SubscriptionStatus.Cancelled && s.MovesOn == null)
@@ -23,12 +23,12 @@ partial entity Subscription {
       foreach (var item in sub.Items.ToList()) {
         var now = sub.PriceBeforeMove(item);
         // Converted at the day's rate; a rate never fetched (none to convert at) falls back to the plan's own price.
-        item.MovedPrice = rate.PerUnit > 0 ? NicePrice(now / rate.PerUnit, shop.Rounding) : item.Plan.AmountAt(sub.Interval, on);
+        item.MovedPrice = rate.PerUnit > 0 ? ExchangeRate.NicePrice(now / rate.PerUnit, shop.Rounding) : item.Plan.AmountAt(sub.Interval, on);
         before = before + now * item.Quantity;
         after = after + item.MovedPrice!.Value * item.Quantity;
       }
       sub.MovesOn = on;
-      Mail(sub.Customer.Email, SubscriptionCurrencyMoveMail(sub, code, before, after, rate.PerUnit));
+      ShopMail.Send(sub.Customer.Email, SubscriptionCurrencyMoveMail(sub, code, before, after, rate.PerUnit));
       sub.Notify(NoticeKind.CurrencyMoving, null, after, on, shop.Currency);
       told = told + 1;
     }
@@ -74,10 +74,10 @@ partial entity Subscription {
   /// What the desk says of a subscription's currency — "Moves to SEK on 29 October 2026: 153 kr", "Moved from EUR on
   /// 29 October 2026", or "".
   public string CurrencyMoveText() {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     if (this.MovesOn != null) {
       var after = this.Items.ToList().Sum(i => (i.MovedPrice ?? i.UnitPrice) * i.Quantity);
-      return $"Moves to {shop.Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}: {MoneyIn(after, shop.Currency, shop)}";
+      return $"Moves to {shop.Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}: {ShopSettings.MoneyIn(after, shop.Currency, shop)}";
     }
     if (this.MovedFrom != null && this.MovedAt != null) {
       return $"Moved from {this.MovedFrom} on {this.MovedAt!.Value.ToString("d MMMM yyyy")}";
@@ -89,7 +89,7 @@ partial entity Subscription {
 
   /// Who subscribes — their name, else their address.
   internal string SubscriberName() {
-    return ShopNameOf(this.Customer);
+    return ShopAccount.NameOf(this.Customer);
   }
 
   /// Where a subscription stands, in a word or two — "Ending" for one set to stop when its period ends.
@@ -101,7 +101,7 @@ partial entity Subscription {
   /// What a period costs and how often, in the subscription's own currency — "€100, every four weeks".
   internal string PriceText(ShopSettings? shop) {
     var amount = this.Items.Sum(i => i.UnitPrice * i.Quantity);
-    var money = shop == null ? $"{amount:N0}" : MoneyIn(amount, this.Currency, shop!);
+    var money = shop == null ? $"{amount:N0}" : ShopSettings.MoneyIn(amount, this.Currency, shop!);
     return $"{money}, {this.Interval.Label.ToLower()}";
   }
 
@@ -113,7 +113,7 @@ partial entity Subscription {
     if (this.MovesOn != null) {
       var currency = shop!.Currency;
       var day = this.MovesOn!.Value.ToString("d MMM yyyy");
-      var price = MoneyIn(this.Items.Sum(i => (i.MovedPrice ?? i.UnitPrice) * i.Quantity), currency, shop!);
+      var price = ShopSettings.MoneyIn(this.Items.Sum(i => (i.MovedPrice ?? i.UnitPrice) * i.Quantity), currency, shop!);
       var interval = this.Interval.Label.ToLower();
       return $"Moves to {currency} on {day}: {price}, {interval}";
     }
@@ -205,7 +205,7 @@ partial entity Subscription {
               : kind == NoticeKind.Cancelled ? SubscriptionStatus.Cancelled
               : kind == NoticeKind.Recovered || kind == NoticeKind.Resumed || kind == NoticeKind.Started ? SubscriptionStatus.Active
               : this.Status).ToString(),
-      Interval = this.Interval.ToString(), Currency = this.Currency ?? TheShop().Currency, PeriodStart = this.PeriodStart, PeriodEnd = this.PeriodEnd,
+      Interval = this.Interval.ToString(), Currency = this.Currency ?? ShopSettings.TheShop().Currency, PeriodStart = this.PeriodStart, PeriodEnd = this.PeriodEnd,
       CancelAtPeriodEnd = this.CancelAtPeriodEnd,
       Plans = this.Items.ToList().Select(i => i.Plan.Key).ToList(),
     };

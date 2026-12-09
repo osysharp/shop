@@ -4,8 +4,8 @@ using Osysharp.Payments;
 using Osysharp.Shop;
 using Osysharp.Shop.Subscriptions;
 
-// Who signs in — customers and staff — is Osysharp.UserAccounts', as the shop's own kind of account (`ShopAccounts`).
-app.Accounts = ShopAccounts("Subscriptions Kit Tests");
+// Who signs in — customers and staff — is Osysharp.UserAccounts', as the shop's own kind of account (`ShopAccount.Setup`).
+app.Accounts = ShopAccount.Setup("Subscriptions Kit Tests");
 
 app.Shop = new ShopSetup {
   Payments = [ new ManualPayment { Key = "banktransfer", Label = "Bank transfer", Instructions = "IBAN SE00" }, new KeepingCard() ],

@@ -26,7 +26,7 @@ public entity SubscriptionSignUp {
     var plan = this.Plan;
     if (plan.Retired || plan.IsAddOn || plan.Sells == null) { return $"{plan.Name} is not on sale."; }
     // Agreed in the currency the bag is bought in — the shop's own, or one it SELLS in — and renewed in it.
-    var currency = SubscriptionPlan.OwnOrNull(BagCurrency(this.Bag));
+    var currency = SubscriptionPlan.OwnOrNull(ExchangeRate.BagCurrency(this.Bag));
     if (!plan.SoldEvery(this.Interval, currency)) { return $"{plan.Name} is not sold {this.Interval.Label.ToLower()}."; }
     decimal price;
     try { price = plan.AmountIn(this.Interval, currency, DateTime.UtcNow); }
@@ -49,14 +49,14 @@ public entity SubscriptionSignUp {
     var line = this.Line!;
     var agreed = line.Agreed.FirstOrDefault();
     if (agreed == null) { return; }
-    var currency = SubscriptionPlan.OwnOrNull(BagCurrency(this.Bag));
+    var currency = SubscriptionPlan.OwnOrNull(ExchangeRate.BagCurrency(this.Bag));
     if (!this.Plan.SoldEvery(this.Interval, currency)) { return; }
     try {
       agreed.Price = this.Plan.AmountIn(this.Interval, currency, DateTime.UtcNow);
       agreed.Currency = currency;
       line.PriceWhenAdded = agreed.Price;
     }
-    catch (Exception ex) { Log.Warning($"A subscription in a bag could not be priced in {currency ?? TheShop().Currency}: {ex.Message}"); }
+    catch (Exception ex) { Log.Warning($"A subscription in a bag could not be priced in {currency ?? ShopSettings.TheShop().Currency}: {ex.Message}"); }
   }
 
   private static void DropLine(BagLine line) {
@@ -90,11 +90,11 @@ public entity SubscriptionSignUp {
   ///   its own `security { }` (created only for the signed-in caller, into their own bag).
   [AllowAnonymous]
   public static SubscriptionSignUp ChooseSubscription(string planKey, BillingInterval interval) {
-    var me = MyShopAccount();
+    var me = ShopAccount.Mine();
     if (me == null) { throw new Exception("Sign in to subscribe — the subscription is kept on your account."); }
     var plan = SubscriptionPlan.FirstOrDefault(p => p.Key == planKey);
     if (plan == null) { throw new Exception($"There is no plan '{planKey}'."); }
-    var s = new SubscriptionSignUp { Account = me!, Bag = BagFor(true), Plan = plan, Interval = interval };
+    var s = new SubscriptionSignUp { Account = me!, Bag = MyBag.Current(true), Plan = plan, Interval = interval };
     UnitOfWork.Commit();
     Workflow.Settle(s);
     return s;

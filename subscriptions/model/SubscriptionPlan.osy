@@ -41,9 +41,9 @@ public entity SubscriptionPlan {
     if (code == null) { return this.AmountAt(interval, at); }
     var listed = this.PriceInForce(interval, at, code);
     if (listed != null) { return listed.Amount; }
-    var rate = SaleRate(code);
+    var rate = ExchangeRate.SaleRate(code);
     if (rate == null) { throw new Exception($"{this.Name} cannot be priced in {code} just now — the shop does not sell in it, or its rate is out of date."); }
-    return NicePrice(this.AmountAt(interval, at) * rate.PerUnit, rate.Rounding);
+    return ExchangeRate.NicePrice(this.AmountAt(interval, at) * rate.PerUnit, rate.Rounding);
   }
 
   /// Whether `plan` is sold per `interval` — its own price, or one in `currency`.
@@ -56,7 +56,7 @@ public entity SubscriptionPlan {
   /// A currency as a plan's prices name it: null for the shop's own (or none), else its code.
   internal static string? OwnOrNull(string? currency) {
     if (currency == null || currency.Trim() == "") { return null; }
-    return OwnIn(currency, TheShop().Currency);
+    return OwnIn(currency, ShopSettings.TheShop().Currency);
   }
 
   /// `OwnOrNull` with the shop's own currency already in hand — what a loop asks, so it reads the shop's settings once
@@ -115,7 +115,7 @@ public entity SubscriptionPlan {
     plan.Kind = input.Kind;
     plan.IsAddOn = input.IsAddOn;
     plan.Retired = input.Retired;
-    var own = TheShop().Currency;
+    var own = ShopSettings.TheShop().Currency;
     if (plan.Sells == null && input.Kind == PlanKind.Entitled) {
       var first = input.Prices.FirstOrDefault(p => OwnIn(p.Currency, own) == null);
       var product = new Product { Name = input.Name, Slug = SlugOf("plan-" + input.Key), Price = first == null ? 0m : first.Amount,

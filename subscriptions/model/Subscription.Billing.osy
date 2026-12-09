@@ -53,7 +53,7 @@ partial entity Subscription {
     if (order.Status != OrderStatus.Reserved) { SubscriptionLife.RaiseCancel(this); return; }
     var last = owed.TriedAt ?? DateTime.MinValue;
     if (this.PayWith == null || DateTime.UtcNow < last.AddDays(RetryDays())) { return; }
-    var tried = ChargeSavedMethod(order, this.PayWith!);
+    var tried = order.ChargeSaved(this.PayWith!);
     owed.TriedAt = DateTime.UtcNow;
     if (tried.State == PaymentState.Paid || tried.State == PaymentState.Authorized) {
       owed.Problem = "";
@@ -122,9 +122,9 @@ partial entity Subscription {
   /// Why `sub` cannot be charged in its currency now — "" when it can: the shop sells in it, at a fresh rate.
   internal string CurrencyWait() {
     var code = SubscriptionPlan.OwnOrNull(this.Currency);
-    if (code == null || SaleRate(code) != null) { return ""; }
+    if (code == null || ExchangeRate.SaleRate(code) != null) { return ""; }
     if (this.MovesOn != null) {
-      return $"The shop no longer sells in {code} — it moves to {TheShop().Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}, and the renewal waits until then.";
+      return $"The shop no longer sells in {code} — it moves to {ShopSettings.TheShop().Currency} on {this.MovesOn!.Value.ToString("d MMMM yyyy")}, and the renewal waits until then.";
     }
     return ExchangeRate.Any(r => r.Currency == code && r.Sold)
       ? $"The rate for {code} is out of date — the renewal waits for a fresh one."
@@ -323,7 +323,7 @@ partial entity Subscription {
     var credit = -owed.Sum(c => c.Amount);
     List<Adjustment> credits = [];
     if (credit > 0) { credits.Add(new Adjustment { Label = "Credit for days not used", Amount = credit, Source = "subscription-credit" }); }
-    var receipt = PlaceOrderForAccount(bag, this.Customer, this.PaymentKey, deliveryId, credits);
+    var receipt = bag.PlaceForAccount(this.Customer, this.PaymentKey, deliveryId, credits);
     var order = Order.Where(o => o.Reference == receipt.Reference).Include(o => o.Adjustments).FirstOrDefault();
     charge.Order = order;
     charge.Settled = true;
@@ -339,7 +339,7 @@ partial entity Subscription {
     UnitOfWork.Commit();
     if (this.PayWith == null) { this.PayWith = this.KeptCardFor(); }
     if (order != null && this.PayWith != null && order.Status == OrderStatus.Reserved) {
-      var paid = ChargeSavedMethod(order, this.PayWith!);
+      var paid = order.ChargeSaved(this.PayWith!);
       charge.TriedAt = DateTime.UtcNow;
       if (paid.State == PaymentState.Failed) {
         charge.Problem = Clip(paid.Message);

@@ -27,20 +27,20 @@ using Osysharp.Shop;
 [Email]
 internal component SubscriptionCurrencyMoveMail(Subscription sub, string from, decimal before, decimal after, decimal perUnit) {
   language => sub.Customer.Language;
-  subject => $"Your subscription at {TheShop().Name} is charged in {TheShop().Currency} from {(sub.MovesOn ?? DateTime.UtcNow).ToString("d MMMM yyyy")}";
+  subject => $"Your subscription at {ShopSettings.TheShop().Name} is charged in {ShopSettings.TheShop().Currency} from {(sub.MovesOn ?? DateTime.UtcNow).ToString("d MMMM yyyy")}";
   render {
-    var shop = TheShop();
+    var shop = ShopSettings.TheShop();
     var plans = string.Join(", ", sub.Items.ToList().Select(i => i.Plan.Name));
     var day = (sub.MovesOn ?? DateTime.UtcNow).ToString("d MMMM yyyy");
-    ShopMailLayout($"{plans}: {MoneyIn(after, shop.Currency, shop)} from {day}") {
+    ShopMailLayout($"{plans}: {ShopSettings.MoneyIn(after, shop.Currency, shop)} from {day}") {
       EmailHeading($"{plans} in {shop.Currency}");
-      EmailText($"We no longer sell in {from}. From {day} your subscription is charged in {shop.Currency}: {MoneyIn(after, shop.Currency, shop)} {sub.Interval.Label.ToLower()}, instead of {MoneyIn(before, from, shop)}.");
+      EmailText($"We no longer sell in {from}. From {day} your subscription is charged in {shop.Currency}: {ShopSettings.MoneyIn(after, shop.Currency, shop)} {sub.Interval.Label.ToLower()}, instead of {ShopSettings.MoneyIn(before, from, shop)}.");
       if (perUnit > 0) {
         EmailText($"That is what you pay now, converted at today's exchange rate — 1 {from} is {(1m / perUnit):0.####} {shop.Currency} — and rounded.");
       }
       EmailText("It applies from your first renewal on or after that day; what you have paid for already does not change.");
       EmailText("If you would rather stop, you can end your subscription at the end of a period from your account.");
-      EmailButton("Your subscriptions", ShopLink(App.Setting<ShopSetup>().AccountPath));
+      EmailButton("Your subscriptions", ShopSettings.Link(App.Setting<ShopSetup>().AccountPath));
     }
   }
 }

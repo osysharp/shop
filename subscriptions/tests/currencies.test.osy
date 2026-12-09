@@ -30,11 +30,11 @@ Subscription MajaSubscribesInKronor(string visitId) {
   var reference = "";
   runas (new Visitor { Id = visitId }) {
     runas (Maja) {
-      ShowPricesIn("SEK");
+      VisitCurrency.ShowPricesIn("SEK");
       var s = SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
       Assert.Equal(SignUpState.InBag, s.State);
-      reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
-      Assert.True(CheckPayment(OrderLink.From(LinkToMyOrder(reference)), "keepcard-keep-good").Paid);
+      reference = Order.Place("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
+      Assert.True(ShopPayments.Check(OrderLink.From(LinkedOrder.ForReference(reference)), "keepcard-keep-good").Paid);
     }
   }
   Subscription? sub = null;
@@ -57,9 +57,9 @@ void a_plan_is_bought_in_the_visits_sold_currency_at_its_price_there_and_renews_
   }
   runas (new Visitor { Id = "v-sek-quote" }) {
     runas (Maja) {
-      ShowPricesIn("SEK");
+      VisitCurrency.ShowPricesIn("SEK");
       SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
-      var quote = CheckoutQuote("flat", "SE");
+      var quote = ShopCheckout.Quote("flat", "SE");
       Assert.Equal("SEK", quote.Currency);
       Assert.Equal(1495m, quote.Goods);                                           // the plan's own kronor price
     }
@@ -150,21 +150,21 @@ void a_plan_in_the_bag_is_agreed_again_when_the_bag_moves_to_another_currency() 
   SellsInKronor(11.3205m);
   runas (new Visitor { Id = "v-sek-move" }) {
     runas (Maja) {
-      ShowPricesIn("EUR");
+      VisitCurrency.ShowPricesIn("EUR");
       SubscriptionSignUp.ChooseSubscription("coffee.refill", BillingInterval.EveryFourWeeks);
-      Assert.Equal(135m, CheckoutQuote("flat", "SE").Goods);
-      ShowPricesIn("SEK");
+      Assert.Equal(135m, ShopCheckout.Quote("flat", "SE").Goods);
+      VisitCurrency.ShowPricesIn("SEK");
     }
   }
   runas (Ops) { Workflow.Settle(SubscriptionSignUp.Single()); }
   runas (new Visitor { Id = "v-sek-move" }) {
     runas (Maja) {
-      var quote = CheckoutQuote("flat", "SE");
+      var quote = ShopCheckout.Quote("flat", "SE");
       Assert.Equal("SEK", quote.Currency);
       Assert.Equal(1528m, quote.Goods);                                           // agreed again, in kronor
-      var agreed = BagFor(false)!.Lines.Single().Agreed.Single();
+      var agreed = MyBag.Current(false)!.Lines.Single().Agreed.Single();
       Assert.Equal("SEK", agreed.Currency);
-      var reference = PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
+      var reference = Order.Place("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE").Reference;
       Assert.Equal("SEK", Order.Single(o => o.Reference == reference).Currency);
     }
   }
@@ -176,8 +176,8 @@ void an_agreed_price_is_never_placed_in_another_currency() {
   SellsInKronor(11.3205m);
   runas (new Visitor { Id = "v-sek-forged" }) {
     runas (Maja) {
-      ShowPricesIn("SEK");
-      AddToBag(Variant.Single(v => v.Product.Slug == "house-blend"), 1);
+      VisitCurrency.ShowPricesIn("SEK");
+      MyBag.Put(Variant.Single(v => v.Product.Slug == "house-blend"), 1);
     }
   }
   runas (Ops) {
@@ -187,7 +187,7 @@ void an_agreed_price_is_never_placed_in_another_currency() {
   }
   runas (new Visitor { Id = "v-sek-forged" }) {
     runas (Maja) {
-      var refused = Assert.Throws<Exception>(() => PlaceOrder("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE"));
+      var refused = Assert.Throws<Exception>(() => Order.Place("Maja Berg", "maja@example.test", "", "flat", "keepcard", "Storgatan 1", "11122", "Stockholm", "SE"));
       Assert.Contains("Every month was agreed in EUR, and your bag is in SEK now", refused.Message);
     }
   }
@@ -224,7 +224,7 @@ void a_subscription_moves_to_the_shops_currency_at_that_days_rate_told_a_notice_
   runas (Ops) {
     Assert.Equal(1528m, sub.Items.Single().UnitPrice);
     var stopped = DateTime.UtcNow;
-    SellInCurrency("SEK", false);
+    ExchangeRate.SellInCurrency("SEK", false);
     // Converted at the day's rate and rounded by the shop's own rule (to the cent): 1528 kr / 11.3205 = €134.98.
     Assert.Equal(134.98m, sub.Items.Single().MovedPrice);
     Assert.Equal(stopped.AddDays(30).Date, sub.MovesOn!.Value.Date);
@@ -253,7 +253,7 @@ void a_subscription_moves_to_the_shops_currency_at_that_days_rate_told_a_notice_
     var renewal = sub.Charges.Single(c => c.At > sub.StartedAt && c.Kind == ChargeKind.Renewal);
     Assert.Equal(134.98m, renewal.Amount);
     Workflow.Settle(renewal.Order!);
-    Assert.Equal("EUR", OrderCurrency(renewal.Order!));
+    Assert.Equal("EUR", ExchangeRate.OrderCurrency(renewal.Order!));
     Assert.NotNull(renewal.Order!.PaidAt);                                       // on the card she keeps
     Assert.Equal(DateTime.UtcNow.Date, sub.PeriodStart.Date);
     // …and fixed there: the next period is the moved price, not the plan's €135.
@@ -269,7 +269,7 @@ void a_moved_price_moves_again_only_when_the_shop_moves_the_plans_own_told_first
   SellsInKronor(11.3205m);
   var sub = MajaSubscribesInKronor("v-sek-moved");
   runas (Ops) {
-    SellInCurrency("SEK", false);
+    ExchangeRate.SellInCurrency("SEK", false);
     TestClock.Advance(TimeSpan.FromDays(31));
     Workflow.Settle(sub);
     Assert.Null(sub.Currency);
@@ -296,11 +296,11 @@ void until_the_day_a_renewal_is_charged_as_agreed_when_the_shop_sells_in_it_agai
   runas (Ops) {
     TestClock.Advance(TimeSpan.FromDays(20));
     SellsInKronor(11.3205m);
-    SellInCurrency("SEK", false);                                                // moves on day 50
+    ExchangeRate.SellInCurrency("SEK", false);                                                // moves on day 50
     // The shop sells in kronor again before her renewal on day 28: it renews as agreed, in kronor.
     TestClock.Advance(TimeSpan.FromDays(9));
     SellsInKronor(11.3205m);
-    SellInCurrency("SEK", true);
+    ExchangeRate.SellInCurrency("SEK", true);
     Workflow.Settle(sub);
     Assert.Equal("SEK", sub.Currency);
     Assert.Equal(1528m, LastRenewal(sub));

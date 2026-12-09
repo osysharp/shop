@@ -9,7 +9,7 @@ using Osysharp.Agents;
 using Osysharp.Agents.Testing;
 using Osysharp.Llm;
 
-app.Accounts = ShopAccounts("Shop Agents Kit Tests");
+app.Accounts = ShopAccount.Setup("Shop Agents Kit Tests");
 
 app.Shop = new ShopSetup {
   Payments = [ new ManualPayment { Key = "banktransfer", Label = "Bank transfer", Instructions = "IBAN SE00" } ],

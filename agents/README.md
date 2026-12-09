@@ -51,11 +51,11 @@ void a_draft_the_model_could_not_write_says_what_to_do_in_plain_words_and_offers
   // The model answers in words and never hands a description back.
   ScriptedAnswer.Stub((model, request) => Says.Words("I would rather not."));
   runas (Anna) {
-    TurnProductWriterOn();
+    ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
     Assert.Equal("The description writer could not write a draft this time. Try again, or write it yourself.",
-                 DraftDescription(coat).Problem);
-    Assert.Null(OfferedDescriptionOf(coat));
+                 coat.DraftDescription().Problem);
+    Assert.Null(coat.OfferedDescriptionOf());
   }
 }
 ```
@@ -78,11 +78,11 @@ void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
       Says.Words("Let me think about the coat.", input: 60000),
       Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })).Answer(model, request));
   runas (Anna) {
-    TurnProductWriterOn();
+    ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
     Assert.Equal("The description writer could not write a draft this time. Try again, or write it yourself.",
-                 DraftDescription(coat).Problem);
-    Assert.Null(OfferedDescriptionOf(coat));
+                 coat.DraftDescription().Problem);
+    Assert.Null(coat.OfferedDescriptionOf());
     Assert.NotEqual(AgentTaskStatus.Done, AgentTask.Single().Status);
   }
 }
@@ -102,10 +102,10 @@ using Osysharp.Agents.Testing;
 void only_staff_ask_for_a_draft_or_switch_the_writer_on() {
   ScriptTheWriter();
   runas (Maja) {
-    Assert.Throws(() => TurnProductWriterOn());
-    Assert.Throws(() => DraftDescription(Product.Single(p => p.Slug == "harbour-coat")));
+    Assert.Throws(() => ProductWriterState.TurnOn());
+    Assert.Throws(() => Product.Single(p => p.Slug == "harbour-coat").DraftDescription());
   }
-  runas (Anna) { Assert.False(ProductWriterIsOn()); }
+  runas (Anna) { Assert.False(ProductWriterState.IsOn()); }
 }
 ```
 

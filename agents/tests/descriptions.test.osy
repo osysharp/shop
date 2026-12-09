@@ -47,18 +47,18 @@ void the_writer_is_off_until_staff_switch_it_on_and_its_draft_is_offered_never_s
   ScriptTheWriter();
   runas (Anna) {
     var coat = Product.Single(p => p.Slug == "harbour-coat");
-    Assert.False(ProductWriterIsOn());
-    Assert.Equal("The description writer is off. Switch it on in the desk's Settings.", DraftDescription(coat).Problem);
+    Assert.False(ProductWriterState.IsOn());
+    Assert.Equal("The description writer is off. Switch it on in the desk's Settings.", coat.DraftDescription().Problem);
     Assert.False(OfferedDescription.Any());
 
-    TurnProductWriterOn();
-    Assert.True(ProductWriterIsOn());
-    var drafted = DraftDescription(coat);
+    ProductWriterState.TurnOn();
+    Assert.True(ProductWriterState.IsOn());
+    var drafted = coat.DraftDescription();
     Assert.Equal("", drafted.Problem);
     Assert.Equal(CoatDescription(), drafted.Offer!.Text);
     Assert.Equal("Description writer", drafted.Offer!.PreparedBy);
     // Offered in the editor…
-    Assert.Equal(CoatDescription(), OfferedDescriptionOf(coat)!.Text);
+    Assert.Equal(CoatDescription(), coat.OfferedDescriptionOf()!.Text);
     // …and the product's own words are unchanged until somebody saves them.
     Assert.Equal("A coat.", Product.Single(p => p.Slug == "harbour-coat").Description);
 
@@ -68,20 +68,20 @@ void the_writer_is_off_until_staff_switch_it_on_and_its_draft_is_offered_never_s
     Assert.Equal(Anna.Id, receipt.Requester!.Id);
     Assert.Equal("Product: Harbour coat", receipt.About);
     Assert.Equal(200, receipt.SpentMicros);
-    var state = ProductWriterNow()!;
+    var state = ProductWriterState.Now()!;
     Assert.True(state.On);
     Assert.Equal("Anna Berg", state.AnsweredFor);
     Assert.Equal(1, state.Drafts);
     Assert.Equal(200, state.CostMicros);
 
     // Taken, it is no longer on offer — and its words are the staff member's to save.
-    Assert.Equal(CoatDescription(), TakeOfferedDescription(drafted.Offer!.Id));
-    Assert.Null(OfferedDescriptionOf(coat));
+    Assert.Equal(CoatDescription(), OfferedDescription.Adopt(drafted.Offer!.Id));
+    Assert.Null(coat.OfferedDescriptionOf());
 
     // Switched off, it drafts no more.
-    TurnProductWriterOff();
-    Assert.False(ProductWriterIsOn());
-    Assert.Equal("The description writer is off. Switch it on in the desk's Settings.", DraftDescription(coat).Problem);
+    ProductWriterState.TurnOff();
+    Assert.False(ProductWriterState.IsOn());
+    Assert.Equal("The description writer is off. Switch it on in the desk's Settings.", coat.DraftDescription().Problem);
     Assert.Equal(1, AgentTask.Count());
   }
 }
@@ -91,11 +91,11 @@ void a_draft_the_model_could_not_write_says_what_to_do_in_plain_words_and_offers
   // The model answers in words and never hands a description back.
   ScriptedAnswer.Stub((model, request) => Says.Words("I would rather not."));
   runas (Anna) {
-    TurnProductWriterOn();
+    ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
     Assert.Equal("The description writer could not write a draft this time. Try again, or write it yourself.",
-                 DraftDescription(coat).Problem);
-    Assert.Null(OfferedDescriptionOf(coat));
+                 coat.DraftDescription().Problem);
+    Assert.Null(coat.OfferedDescriptionOf());
   }
 }
 
@@ -107,11 +107,11 @@ void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
       Says.Words("Let me think about the coat.", input: 60000),
       Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })).Answer(model, request));
   runas (Anna) {
-    TurnProductWriterOn();
+    ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
     Assert.Equal("The description writer could not write a draft this time. Try again, or write it yourself.",
-                 DraftDescription(coat).Problem);
-    Assert.Null(OfferedDescriptionOf(coat));
+                 coat.DraftDescription().Problem);
+    Assert.Null(coat.OfferedDescriptionOf());
     Assert.NotEqual(AgentTaskStatus.Done, AgentTask.Single().Status);
   }
 }
@@ -120,8 +120,8 @@ void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
 void only_staff_ask_for_a_draft_or_switch_the_writer_on() {
   ScriptTheWriter();
   runas (Maja) {
-    Assert.Throws(() => TurnProductWriterOn());
-    Assert.Throws(() => DraftDescription(Product.Single(p => p.Slug == "harbour-coat")));
+    Assert.Throws(() => ProductWriterState.TurnOn());
+    Assert.Throws(() => Product.Single(p => p.Slug == "harbour-coat").DraftDescription());
   }
-  runas (Anna) { Assert.False(ProductWriterIsOn()); }
+  runas (Anna) { Assert.False(ProductWriterState.IsOn()); }
 }

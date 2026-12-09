@@ -16,13 +16,13 @@ internal component RailCard(Product product, int index) {
     Link(href: "/p/" + product.Slug, label: product.Name, animation: RailRiseIn, animationDelay: (index % 8 * 60) + "ms") {
       Stack(gap: 3) {
         Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface, rounded: Radius.Card) {
-          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover);
-          if (product.Images.Count() > 1) { RailSecondPhoto(LookSecondCover(product.Images), product.Name); }
-          if (Sold(product.Variants)) { RailTag("Sold"); } else if (OnHold(product.Variants)) { RailTag("On hold"); } else { RailTag("One of one"); }
+          Image(src: File.Url(ProductImage.CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "4 / 5", objectFit: ObjectFit.Cover);
+          if (product.Images.Count() > 1) { RailSecondPhoto(ProductImage.LookSecondCover(product.Images), product.Name); }
+          if (Variant.Sold(product.Variants)) { RailTag("Sold"); } else if (Variant.OnHold(product.Variants)) { RailTag("On hold"); } else { RailTag("One of one"); }
         }
         Row(justify: Justify.Between, align: Align.Start, gap: 3) {
           Text(product.Name, fontSize: FontSize.Body, fontWeight: FontWeight.Semibold);
-          RailPriceTag(LookPrice(product.Price, shop));
+          RailPriceTag(ShopSettings.LookPrice(product.Price, shop));
         }
       }
     }

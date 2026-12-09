@@ -49,3 +49,17 @@ void a_shop_without_an_alert_address_mails_nobody() {
   var reference = Buy("v-no-alert", "Loafer", "38", 1);
   runas (Desk) { Assert.False(ShopMail.Any(m => m.Subject.StartsWith($"New order {reference}"))); }
 }
+
+/// PLATFORM-1187: a door the desk's pages call from the browser refuses a customer by its own guard. These two read no
+/// row, so no entity rule stands behind them: take the `[Authorize]` off either and the customer would be answered.
+[Test(Floor)]
+void a_customer_is_refused_at_the_desks_doors_by_their_own_guard() {
+  runas (Maja) {
+    Assert.Denied(() => OrderDesk.PaidByHandKeys());
+    Assert.Denied(() => ShopPickup.Carriers());
+  }
+  runas (Packer) {
+    Assert.NotNull(OrderDesk.PaidByHandKeys());
+    Assert.NotNull(ShopPickup.Carriers());
+  }
+}

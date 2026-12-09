@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// Every order, newest first: who, what, how it is paid and delivered, where it stands — and what can be done to it.
 [Composable]
 [Authorize(IsShopPacker)]
-public component DeskOrders() {
+internal component DeskOrders() {
   live var shop = ShopSettings.FirstOrDefault();
   string stage = "all";
   List<OrderStatus> statuses = [];

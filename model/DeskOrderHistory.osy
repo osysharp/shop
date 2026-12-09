@@ -10,7 +10,7 @@ using Osysharp.Ui;
 /// to the customer instead, who is mailed it.
 [Composable]
 [Authorize(IsShopPacker)]
-public component DeskOrderHistory(Order order) {
+internal component DeskOrderHistory(Order order) {
   List<TimelineEntry> entries = [];
   bool staff = false;
   string text = "";

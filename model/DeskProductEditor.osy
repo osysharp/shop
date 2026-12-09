@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// One product: its words, its price and where it stands; its sizes and their stock; its photographs.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskProductEditor(Product product) {
+internal component DeskProductEditor(Product product) {
   live var categories = Category.OrderBy(c => c.Name).Take(500).ToList();
   live var variants = Variant.Where(v => v.Product == product).OrderBy(v => v.Rank).ToList();
   live var images = ProductImage.Where(i => i.Product == product).OrderBy(i => i.Rank).ToList();

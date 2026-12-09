@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// date, what went wrong last time — and the way to start, fetch now, or stop. Nothing when the app lists no provider.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskExchangeRates() {
+internal component DeskExchangeRates() {
   RatesOnTheDesk? view = null;
   List<SoldOnTheDesk> sold = [];
   string note = "";

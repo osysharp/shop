@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// The first settings row — the shop's name; everything else is the settings' defaults until the desk changes it.
 [Composable]
 [Authorize(IsShopStaff)]
-component DeskFirstSettings() {
+internal component DeskFirstSettings() {
   string name = "";
   string note = "";
   action SetUp() {

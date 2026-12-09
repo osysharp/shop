@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// picked in — and a new one. A shop with none sees one line saying what adding one does.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskLocations(Action onChange) {
+internal component DeskLocations(Action onChange) {
   live var locations = StockLocation.OrderBy(l => l.Rank).Take(100).ToList();
   live var packers = RoleGrant.Include(g => g.Member).Where(g => g.Role == ShopRole.Packer).Take(200).ToList();
   live var clerks = RoleGrant.Include(g => g.Member).Where(g => g.Role == ShopRole.Counter).Take(200).ToList();

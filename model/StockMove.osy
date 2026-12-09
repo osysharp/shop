@@ -38,7 +38,7 @@ public entity StockMove {
   security { allow read, create when IsShopStaff; }
 
   /// The reasons staff give when they count stock themselves — the rest are written by the moves that make them.
-  public static StockReason[] CountReasons() {
+  internal static StockReason[] CountReasons() {
     return [StockReason.Received, StockReason.Correction, StockReason.Damaged, StockReason.Returned];
   }
 

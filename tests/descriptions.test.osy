@@ -24,6 +24,17 @@ void a_writer_in_the_app_is_off_until_staff_switch_it_on_and_then_drafts_an_offe
   }
 }
 
+/// PLATFORM-1187: a draft asked for in Swedish while the writer is off says so in Swedish. Its words are the draft's
+/// problem, a `message` since the shop's code moved onto its types, and the Swedish file translates them under that role.
+[Test(Floor)]
+void a_draft_asked_for_in_swedish_while_the_writer_is_off_says_so_in_swedish() {
+  Session.SetLanguage("sv");
+  runas (Desk) {
+    var problem = Product.Single(p => p.Name == "Loafer").DraftDescription().Problem;
+    Assert.Contains("är avstängd. Slå på den under Inställningar i disken.", problem);
+  }
+}
+
 [Test(Floor)]
 void a_draft_is_an_offer_staff_take_or_discard_and_never_the_products_own_words() {
   runas (Desk) {

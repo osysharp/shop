@@ -20,7 +20,7 @@ public static class PayLink {
   }
 
   /// Takes back every payment link made for `order` — it was paid, called off or lapsed. Called by the order's workflow.
-  public static void End(Order order) {
+  internal static void End(Order order) {
     if (OrderEvent.Any(e => e.Order == order && e.Kind == OrderEventKind.PayLinkSent)) { Pay.RevokeAll(order); }
   }
 

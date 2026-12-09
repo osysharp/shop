@@ -178,7 +178,7 @@ public entity OrderEvent {
     return a == null ? "" : AccountName(a);
   }
 
-  public static string AccountName(Principal a) {
+  internal static string AccountName(Principal a) {
     return ShopAccount.NameOf(a);
   }
 }

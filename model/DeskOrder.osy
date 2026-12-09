@@ -10,7 +10,7 @@ public static class DeskOrder {
   //   mailed to the customer, or by hand.
 
   /// A new, empty bag for an order staff take on the desk — its own, which no visitor can name.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static Bag Start() {
     var bag = new Bag { VisitId = "desk-" + Security.RandomHex(16) };
     UnitOfWork.Commit();
@@ -19,7 +19,7 @@ public static class DeskOrder {
 
   /// Puts `quantity` of a variant in a desk order's bag — more of it when it is there already. Refuses what is not for
   /// sale, or not in stock.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static void Put(Bag bag, Variant variant, int quantity) {
     if (bag.VisitId == null || !bag.VisitId.StartsWith("desk-")) { throw new Exception("That is not an order being taken on the desk."); }
     if (quantity < 1) { throw new Exception("Add one or more."); }
@@ -36,7 +36,7 @@ public static class DeskOrder {
   }
 
   /// Listed sizes whose product's name holds `search`, or whose SKU is it — at most eight.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static List<DeskPick> Find(string search) {
     var s = search.Trim().ToLower();
     if (s == "") { return []; }
@@ -46,21 +46,21 @@ public static class DeskOrder {
   }
 
   /// What a desk order holds so far.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static List<DeskLine> Lines(Bag bag) {
     return bag.Lines.ToList().Select(l => new DeskLine { Line = l, Name = BagLine.VariantName(l.Variant), Quantity = l.Quantity,
                                                          Amount = l.UnitPrice() * l.Quantity, MinimumAge = l.Variant.Product.MinimumAge }).ToList();
   }
 
   /// Takes a line out of a desk order.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static void PutBack(BagLine line) {
     line.Delete();
     UnitOfWork.Commit();
   }
 
   /// What a desk order costs, delivered `delivery` way to `country` — the checkout's own totals for this bag.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static CheckoutTotals Quote(Bag bag, string delivery, string country) {
     var shop = ShopSettings.TheShop();
     var totals = new CheckoutTotals { Goods = bag.Subtotal() };
@@ -79,7 +79,7 @@ public static class DeskOrder {
   }
 
   /// The ways a desk order can reach `country`, priced for its bag.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static List<DeliveryChoice> Deliveries(Bag bag, string country) {
     // A carrier's pickup point is chosen by the customer at a checkout — a phone sale goes by the others.
     return StockLocation.DeliveryChoicesFor(bag, country).Where(d => !d.ChoosePoint).ToList();
@@ -88,7 +88,7 @@ public static class DeskOrder {
   /// Places a desk order — through the checkout's own path, so it is priced, taxed, reserved and confirmed exactly as a
   /// web order is — for the customer staff took it from. An account with the same address gets it in its order history.
   /// `sendPayLink` mails the customer a link to pay it through the shop's provider (`PayLink.Send`). Answers the receipt.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static Receipt Place(Bag bag, DeskCustomer customer, string delivery, string payment, bool sendPayLink) {
     if (bag.VisitId == null || !bag.VisitId.StartsWith("desk-")) { throw new Exception("That is not an order being taken on the desk."); }
     if (bag.Lines.Count() == 0) { throw new Exception("Add what they are buying first."); }

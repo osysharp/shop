@@ -1,5 +1,10 @@
 # Osysharp.Shop — changes
 
+## 4.0.0
+- The shop's surface is held to what a project reaches. No longer public, so a project cannot call or draw them: `account.EraseFromShop()`, `Counter.CanSellAt(…)`, `Counter.CheckBag(…)`, `Counter.CheckOrder(…)`, `Counter.HandOver(…)`, `Counter.MailReceipt(…)`, `Counter.PayChoices(…)`, `Counter.ReceiptPath(…)`, `Counter.Way(…)`, `c.MarkConfirmed()`, `c.SendCode()`, `CounterCustomer.Attach(…)`, `CounterCustomer.ConfirmedFor(…)`, `l.Duties()`, `OrderContact.AddressLine(…)`, `OrderContact.AskToMove(…)`, `OrderContact.CanChange(…)`, `OrderContact.Move(…)`, `OrderContact.WhyLocked(…)`, `OrderDesk.NothingToDo(…)`, `OrderDesk.StatusesIn(…)`, `OrderEvent.AccountName(…)`, `PayLink.End(…)`, `r.DeskOutcome(…)`, `r.KindText()`, `r.LabelLine()`, `ShopPickup.CarrierKeyOf(…)`, `ShopRoleLimit.Set(…)`, `StockMove.CountReasons()`, and the desk's tabs, the components `DeskCampaignEditor`, `DeskCustomers`, `DeskExchangeRates`, `DeskFigures`, `DeskFirstSettings`, `DeskLabels`, `DeskLocations`, `DeskMailPreview`, `DeskNewOrder`, `DeskOrderAddress`, `DeskOrderHistory`, `DeskOrders`, `DeskOutbox`, `DeskPayLink`, `DeskPickups`, `DeskProductEditor`, `DeskProductWriterSettings`, `DeskProducts`, `DeskReturns`, `DeskSettings`, `DeskShopSettings`, `DeskStock` and `DeskTransfers` (place `ShopDesk`, which draws them). They are the package's own now.
+- What the kit's own pages call from the browser is a server door that keeps its guard; nothing changes for a project that calls it.
+- A project moves when it bumps the kit: `use Osysharp.Shop@4;`. A project that called one of the members above calls the shop's public calls instead (the README's "Your pages" lists them).
+
 ## 3.0.0
 - The desk, the order desk and the counter grouped into classes (`osy restructure`), the last part of the move 2.0.0 began. Calls move:
   - `AccountName(…)` → `OrderEvent.AccountName(…)`

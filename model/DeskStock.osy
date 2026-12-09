@@ -11,7 +11,7 @@ using Osysharp.MailingLists;
 /// it, the locations themselves and the transfers on the road.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskStock() {
+internal component DeskStock() {
   live var locations = StockLocation.OrderBy(l => l.Rank).Take(100).ToList();
   // Worked out on the server (the default location's share is the totals less the rest), and asked again after every
   // change made here.

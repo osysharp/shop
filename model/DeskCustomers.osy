@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// The shop's customers — who they are and what they have bought — and one customer's orders.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskCustomers() {
+internal component DeskCustomers() {
   live var shop = ShopSettings.FirstOrDefault();
   string search = "";
   List<CustomerRow> rows = [];

@@ -14,7 +14,7 @@ using Osysharp.MailingLists;
 ///   have a writer only (Osysharp.PdfWriter writes text and rules) — so each label opens on its own, in order.
 [Composable]
 [Authorize(IsShopPacker)]
-public component DeskLabels() {
+internal component DeskLabels() {
   List<Order> packed = [];
   List<LabelToPrint> labels = [];
   List<string> problems = [];

@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// The catalogue: every product with where it stands, a search, and the way in to a new one or an existing one.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskProducts() {
+internal component DeskProducts() {
   live var shop = ShopSettings.FirstOrDefault();
   string search = "";
   // The search is the database's: the two hundred first by standing and name that match what was typed, and the sizes

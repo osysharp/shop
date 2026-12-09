@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// set up yet has no settings row, and only staff may make one: here it is made, from the shop's name.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskSettings() {
+internal component DeskSettings() {
   live var isSetUp = ShopSettings.Any();
   render {
     if (isSetUp) { DeskShopSettings(); } else { DeskFirstSettings(); }

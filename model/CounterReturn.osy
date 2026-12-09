@@ -77,7 +77,7 @@ public entity CounterReturn {
 
   /// Takes goods back over the counter from a sale the counter handed over. Answers what came of it — how much, and
   /// where the money went — or throws the sentence to show.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static CounterReturn TakeBack(Osysharp.Shop.Order order, List<CounterBack> back, string reason, bool asCredit, bool restock) {
     var picked = back.Where(b => b.Line != null && b.Quantity > 0).ToList();
     if (picked.Count == 0) { throw new Exception("Choose what is coming back, and how many."); }

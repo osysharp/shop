@@ -70,7 +70,7 @@ public entity CounterCustomer {
 
   /// The shop answers a clerk's question: it finds the account by the email the clerk typed and mails it a code — as the
   /// shop, which may read accounts. Whatever the clerk wrote of the answer is wiped first.
-  public void SendCode() {
+  internal void SendCode() {
     this.Account = null;
     this.ConfirmedAt = null;
     this.CreditBalance = 0m;
@@ -113,7 +113,7 @@ public entity CounterCustomer {
 
   /// The customer read out the right code: who they are, what store credit they hold and the list they buy on — as the
   /// shop, onto the question the clerk reads.
-  public void MarkConfirmed() {
+  internal void MarkConfirmed() {
     var email = this.Email.Trim().ToLower();
     var account = ShopAccount.First(a => a.Email == email);
     this.Account = account;
@@ -126,7 +126,7 @@ public entity CounterCustomer {
   }
 
   /// The customer confirmed on `bag` for the sale being rung up — null for none.
-  public static CounterCustomer? ConfirmedFor(Osysharp.Shop.Bag bag) {
+  internal static CounterCustomer? ConfirmedFor(Osysharp.Shop.Bag bag) {
     return CounterCustomer.Where(c => c.Bag == bag && c.Status == CounterCustomerStatus.Confirmed).OrderByDescending(c => c.ConfirmedAt).FirstOrDefault();
   }
 
@@ -138,7 +138,7 @@ public entity CounterCustomer {
   }
 
   /// Asks the shop to mail a code to the customer whose email is `email`, to bring their account into the sale on `bag`.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static CounterCustomerView Ask(Osysharp.Shop.Bag bag, string email) {
     Counter.CheckBag(bag);
     if (!email.Contains("@")) { throw new Exception("Type the email address their account is under."); }
@@ -160,7 +160,7 @@ public entity CounterCustomer {
   }
 
   /// Takes the customer off the sale — their account, credit and prices with them.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static void Drop(Osysharp.Shop.Bag bag) {
     foreach (var open in CounterCustomer.Where(c => c.Bag == bag && (c.Status == CounterCustomerStatus.CodeSent || c.Status == CounterCustomerStatus.Confirmed)).ToList()) {
       CounterCustomerLife.RaiseClose(open);
@@ -169,7 +169,7 @@ public entity CounterCustomer {
 
   /// Called by the order's workflow, as the shop, as a counter sale is placed: the customer who proved themselves on its
   /// bag becomes the order's account — and the question is closed, so the clerk reads their prices no longer.
-  public static void Attach(Order order) {
+  internal static void Attach(Order order) {
     if (order.PlacedFrom == null) { return; }
     var c = ConfirmedFor(order.PlacedFrom!);
     if (c == null) { return; }

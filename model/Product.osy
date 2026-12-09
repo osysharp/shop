@@ -350,7 +350,7 @@ public entity Product {
   }
 
   /// Makes a product a gift card, or no longer one — its sizes are then amounts, sold without VAT, never out of stock.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public void SetGiftCard(bool giftCard) {
     if (this.IsGiftCard == giftCard) { return; }
     if (giftCard && this.Variants.Any(v => v.IsDownload)) { throw new Exception("A product sold as a file cannot be a gift card too."); }
@@ -362,7 +362,7 @@ public entity Product {
   // ── the catalogue ─────────────────────────────────────────────────────────────────────────────────────────────
 
   /// A new product, drafted — invisible to customers until it is listed. Answers it, with a slug made from its name.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public static Product Draft(string name, Osysharp.Shop.Category? category, decimal price) {
     if (name.Trim() == "") { throw new Exception("A product needs a name."); }
     if (price < 0) { throw new Exception("A price cannot be negative."); }
@@ -374,7 +374,7 @@ public entity Product {
   }
 
   /// Which VAT rate a product's price includes.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public void SetVat(VatClass vat) {
     this.Vat = vat;
     UnitOfWork.Commit();
@@ -382,7 +382,7 @@ public entity Product {
 
   /// What customs needs to know about a product, for parcels leaving the EU: its tariff number, what to call it, and where
   /// it was made. Empty values clear them.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public void SetCustoms(string hsCode, string description, string originCountry) {
     var hs = hsCode.Replace(" ", "").Replace(".", "").Trim();
     if (hs != "" && (hs.Length < 6 || !hs.ToCharArray().All(c => c >= '0' && c <= '9'))) { throw new Exception("A tariff number is six digits or more — 640399."); }
@@ -414,7 +414,7 @@ public entity Product {
   }
 
   /// A size (or colour) of a product, with the stock that arrived with it — recorded as a delivery.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public Variant NewVariant(string size, string colour, int stock, int weightGrams = 0) {
     if (stock < 0) { throw new Exception("Stock cannot be negative."); }
     if (weightGrams < 0) { throw new Exception("A weight cannot be negative."); }
@@ -435,7 +435,7 @@ public entity Product {
   }
 
   /// Adds an uploaded photograph to a product: the file is copied into the public store, where the shop serves it.
-  [Authorize(IsShopStaff)]
+  [Server, Authorize(IsShopStaff)]
   public ProductImage AttachPhoto(string uploadedPath, string alt) {
     var bytes = File.ReadAllBytes(uploadedPath);
     var dot = uploadedPath.LastIndexOf('.');

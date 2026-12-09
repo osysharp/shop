@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// shop sends with could be asked.
 [Composable]
 [Authorize(IsShopPacker)]
-public component DeskPickups() {
+internal component DeskPickups() {
   live var pickups = ShopPickup.OrderBy(p => p.Date).Take(200).ToList();
   // With locations: the carrier comes to one of them — the ones that send parcels.
   live var senders = StockLocation.Where(l => l.Active && l.Ships).OrderBy(l => l.Rank).Take(100).ToList();

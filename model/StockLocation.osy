@@ -385,7 +385,7 @@ public entity StockLocation {
   }
 
   /// What a location does, in a few words — "Sends parcels and hands orders over".
-  public string Duties() {
+  internal string Duties() {
     if (this.Ships && this.Collects) { return "Sends parcels and hands orders over"; }
     if (this.Ships) { return "Sends parcels"; }
     if (this.Collects) { return "Hands orders over"; }

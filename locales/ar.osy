@@ -182,9 +182,9 @@ translations ar {
   /// shown through Exception
   error "There are only {have} — you cannot take away {value}." => { zero: "لا يوجد إلا {have} قطعة، فلا يمكنك سحب {value}.", one: "لا يوجد إلا {have} قطعة، فلا يمكنك سحب {value}.", two: "لا يوجد إلا {have} قطعة، فلا يمكنك سحب {value}.", few: "لا يوجد إلا {have} قطع، فلا يمكنك سحب {value}.", many: "لا يوجد إلا {have} قطعة، فلا يمكنك سحب {value}.", other: "لا يوجد إلا {have} قطعة، فلا يمكنك سحب {value}." };
   /// AdjustStockAt · an error message
-  /// placeholders: {LocationName} = LocationName(…) (string), {have} = have (int), {value} = … (int) — {have} is a count: give one text per plural form
+  /// placeholders: {NameOf} = LocationName(…) (string), {have} = have (int), {value} = … (int) — {have} is a count: give one text per plural form
   /// shown through Exception
-  error "{LocationName} has only {have}. You cannot take away {value}." => { zero: "لا يوجد في {LocationName} إلا {have} قطعة. لا يمكنك سحب {value}.", one: "لا يوجد في {LocationName} إلا {have} قطعة. لا يمكنك سحب {value}.", two: "لا يوجد في {LocationName} إلا {have} قطعة. لا يمكنك سحب {value}.", few: "لا يوجد في {LocationName} إلا {have} قطع. لا يمكنك سحب {value}.", many: "لا يوجد في {LocationName} إلا {have} قطعة. لا يمكنك سحب {value}.", other: "لا يوجد في {LocationName} إلا {have} قطعة. لا يمكنك سحب {value}." };
+  error "{NameOf} has only {have}. You cannot take away {value}." => { zero: "لا يوجد في {NameOf} إلا {have} قطعة. لا يمكنك سحب {value}.", one: "لا يوجد في {NameOf} إلا {have} قطعة. لا يمكنك سحب {value}.", two: "لا يوجد في {NameOf} إلا {have} قطعة. لا يمكنك سحب {value}.", few: "لا يوجد في {NameOf} إلا {have} قطع. لا يمكنك سحب {value}.", many: "لا يوجد في {NameOf} إلا {have} قطعة. لا يمكنك سحب {value}.", other: "لا يوجد في {NameOf} إلا {have} قطعة. لا يمكنك سحب {value}." };
 
   // ── AnalyticsConsentBar ──
   /// AnalyticsConsentBar · a button's label · at most ~13 characters
@@ -226,16 +226,29 @@ translations ar {
   /// BagToResume · text on the page
   /// shown through Problem
   text "No longer for sale" => "لم يعد معروضًا للبيع";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "No longer for sale" => "لم يعد معروضًا للبيع";
   /// BagToResume · text on the page
   /// shown through Problem
   text "Only one left" => "بقيت قطعة واحدة فقط";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "Only one left" => "بقيت قطعة واحدة فقط";
   /// BagToResume · text on the page
   /// placeholders: {Buyable} = Buyable(…) (int) — {Buyable} is a count: give one text per plural form
   /// shown through Problem
   text "Only {Buyable} left" => { zero: "بقي {Buyable} قطعة فقط", one: "بقيت {Buyable} قطعة فقط", two: "بقي {Buyable} قطعة فقط", few: "بقيت {Buyable} قطع فقط", many: "بقيت {Buyable} قطعة فقط", other: "بقي {Buyable} قطعة فقط" };
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// placeholders: {buyable} = buyable (int) — {buyable} is a count: give one text per plural form
+  /// shown through Problem
+  message "Only {buyable} left" => { zero: "بقي {buyable} قطعة فقط", one: "بقيت {buyable} قطعة فقط", two: "بقي {buyable} قطعة فقط", few: "بقيت {buyable} قطع فقط", many: "بقيت {buyable} قطعة فقط", other: "بقي {buyable} قطعة فقط" };
   /// BagToResume · text on the page
   /// shown through Problem
   text "Sold out" => "نفدت الكمية";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "Sold out" => "نفدت الكمية";
 
   // ── BookPickup ──
   /// BookPickup · an error message
@@ -521,6 +534,9 @@ translations ar {
   /// shown through DeliveryChoice.Label
   /// also in CounterSale
   label "Sold at the counter" => "يُباع في نقطة البيع";
+  /// Osysharp.Shop.Counter.Tally · text on the page
+  /// shown through DeliveryLabel
+  text "Sold at the counter" => "يُباع في نقطة البيع";
 
   // ── CreateProduct ──
   /// CreateProduct · an error message
@@ -975,9 +991,9 @@ translations ar {
   /// shown through GiftCardRow.Source
   text "Reissued from …{c.ReissuedFrom.Last4} ({value})" => "أُعيد إصدارها من …{c.ReissuedFrom.Last4} ({value})";
   /// DeskGiftCardRows · text on the page
-  /// placeholders: {Currency} = ….Currency (string), {c.ReissuedAs.Last4} = c.ReissuedAs.Last4 (string)
+  /// placeholders: {own} = ….Currency (string), {c.ReissuedAs.Last4} = c.ReissuedAs.Last4 (string)
   /// shown through GiftCardRow.Reissue
-  text "Reissued in {Currency} as …{c.ReissuedAs.Last4}" => "أُعيد إصدارها بعملة {Currency} برقم …{c.ReissuedAs.Last4}";
+  text "Reissued in {own} as …{c.ReissuedAs.Last4}" => "أُعيد إصدارها بعملة {own} برقم …{c.ReissuedAs.Last4}";
 
   // ── DeskGiftCards ──
   /// DeskGiftCards · a control's name for screen readers
@@ -1954,9 +1970,9 @@ translations ar {
   /// shown through DeskReturnOutcome()
   text "Refunded {MoneyIn}{value}" => "استُرد {MoneyIn}{value}";
   /// DeskReturnOutcome · text on the page
-  /// placeholders: {MoneyIn} = MoneyIn(…) (string), {r.Replacement.Reference} = r.Replacement.Reference (string), {value} = … (string), {value2} = … (string)
+  /// placeholders: {MoneyIn} = MoneyIn(…) (string), {this.Replacement.Reference} = r.Replacement.Reference (string), {value} = … (string), {value2} = … (string)
   /// shown through DeskReturnOutcome()
-  text "{MoneyIn} set against {r.Replacement.Reference}{value}{value2}" => "خُصم {MoneyIn} من {r.Replacement.Reference}{value}{value2}";
+  text "{MoneyIn} set against {this.Replacement.Reference}{value}{value2}" => "خُصم {MoneyIn} من {this.Replacement.Reference}{value}{value2}";
   /// DeskReturnOutcome · text on the page
   /// placeholders: {MoneyIn} = MoneyIn(…) (string)
   /// shown through DeskReturnOutcome()
@@ -2500,25 +2516,45 @@ translations ar {
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "It has been downloaded as many times as it may be. Write to us and we will open it again." => "نُزّل الملف بالحد الأقصى من المرات المسموح بها. راسلنا وسنفتحه مجددًا.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "It has been downloaded as many times as it may be. Write to us and we will open it again." => "نُزّل الملف بالحد الأقصى من المرات المسموح بها. راسلنا وسنفتحه مجددًا.";
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "The time to download it has passed. Write to us and we will open it again." => "انتهت مدة التنزيل. راسلنا وسنفتحه مجددًا.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "The time to download it has passed. Write to us and we will open it again." => "انتهت مدة التنزيل. راسلنا وسنفتحه مجددًا.";
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "This download has been closed: the order was refunded or called off." => "أُغلق هذا التنزيل: فقد استُرد مبلغ الطلب أو أُلغي.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "This download has been closed: the order was refunded or called off." => "أُغلق هذا التنزيل: فقد استُرد مبلغ الطلب أو أُلغي.";
 
   // ── DraftDescription ──
   /// DraftDescription · text on the page
   /// placeholders: {ToLower} = ….ToLower(…) (string)
   /// shown through DescriptionDraft.Problem
   text "The {ToLower} is off. Switch it on in the desk's Settings." => "{ToLower} متوقف. شغّله من الإعدادات في المكتب.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// placeholders: {ToLower} = ….ToLower(…) (string)
+  /// shown through DescriptionDraft.Problem
+  message "The {ToLower} is off. Switch it on in the desk's Settings." => "{ToLower} متوقف. شغّله من الإعدادات في المكتب.";
   /// DraftDescription · text on the page
   /// placeholders: {ToLower} = ….ToLower(…) (string)
   /// shown through DescriptionDraft.Problem
   text "The {ToLower} wrote nothing this time. Try again, or write it yourself." => "لم يكتب {ToLower} شيئًا هذه المرة. حاول مرة أخرى، أو اكتبه بنفسك.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// placeholders: {ToLower} = ….ToLower(…) (string)
+  /// shown through DescriptionDraft.Problem
+  message "The {ToLower} wrote nothing this time. Try again, or write it yourself." => "لم يكتب {ToLower} شيئًا هذه المرة. حاول مرة أخرى، أو اكتبه بنفسك.";
   /// DraftDescription · text on the page
   /// shown through DescriptionDraft.Problem
   text "This shop has no description writer." => "ليس لهذا المتجر كاتب أوصاف.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// shown through DescriptionDraft.Problem
+  message "This shop has no description writer." => "ليس لهذا المتجر كاتب أوصاف.";
 
   // ── Drawer ──
   /// Drawer · a button's label · at most ~11 characters
@@ -2586,12 +2622,21 @@ translations ar {
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "No one place has all of it together, so it cannot go in one parcel. Order it in two, or collect it" => "لا يوجد مكان واحد تتوفر فيه كل المنتجات معًا، فلا يمكن إرسالها في طرد واحد. اطلبها على دفعتين، أو استلمها بنفسك";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "No one place has all of it together, so it cannot go in one parcel. Order it in two, or collect it" => "لا يوجد مكان واحد تتوفر فيه كل المنتجات معًا، فلا يمكن إرسالها في طرد واحد. اطلبها على دفعتين، أو استلمها بنفسك";
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "That place does not hand orders over" => "هذا المكان لا يسلّم الطلبات";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "That place does not hand orders over" => "هذا المكان لا يسلّم الطلبات";
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "The shop does not send parcels just now" => "المتجر لا يرسل طرودًا في الوقت الحالي";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "The shop does not send parcels just now" => "المتجر لا يرسل طرودًا في الوقت الحالي";
 
   // ── GiftCardKindWarnings ──
   /// GiftCardKindWarnings · message
@@ -3090,9 +3135,9 @@ translations ar {
   /// shown through TimelineEntry.Detail
   text "Tracking {r.ParcelNumber}" => "التتبع {r.ParcelNumber}";
   /// OrderTimeline · text on the page
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {OrderMoney2} = OrderMoney(…) (string)
+  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {total} = OrderMoney(…) (string)
   /// shown through TimelineEntry.Detail
-  text "{OrderMoney} of {OrderMoney2}" => "{OrderMoney} من {OrderMoney2}";
+  text "{OrderMoney} of {total}" => "{OrderMoney} من {total}";
   /// OrderTimeline · text on the page
   /// placeholders: {OrderMoney} = OrderMoney(…) (string), {value} = … (string)
   /// shown through TimelineEntry.Detail
@@ -3761,9 +3806,9 @@ translations ar {
   /// shown through Exception
   error "Say that you want the download as soon as it is paid. You then lose the right to withdraw from buying it." => "أكّد أنك تريد التنزيل فور الدفع. وستفقد بذلك حقك في الانسحاب من الشراء.";
   /// PlaceOrder · an error message
-  /// placeholders: {FixBag} = FixBag(…) (string)
+  /// placeholders: {Fix} = FixBag(…) (string)
   /// shown through Exception
-  error "Something in your bag changed since you added it: {FixBag}. Your bag now holds what is left — look it over, then place the order." => "تغيّر شيء في سلتك منذ أن أضفته: {FixBag}. تحتوي سلتك الآن على ما تبقّى، فراجعها ثم أكمل الطلب.";
+  error "Something in your bag changed since you added it: {Fix}. Your bag now holds what is left — look it over, then place the order." => "تغيّر شيء في سلتك منذ أن أضفته: {Fix}. تحتوي سلتك الآن على ما تبقّى، فراجعها ثم أكمل الطلب.";
   /// PlaceOrder · an error message
   /// shown through Exception
   error "Tell us which country you live in. The VAT on a download is that country's." => "أخبرنا في أي دولة تقيم. فضريبة القيمة المضافة على التنزيل هي ضريبة تلك الدولة.";
@@ -3920,9 +3965,9 @@ translations ar {
   /// shown through Exception
   error "Choose how many to refund." => "اختر الكمية التي تريد استرداد مبلغها.";
   /// RefundPart · an error message
-  /// placeholders: {UnusedCardsOf} = UnusedCardsOf(…) (int) — {UnusedCardsOf} is a count: give one text per plural form
+  /// placeholders: {UnusedOf} = UnusedCardsOf(…) (int) — {UnusedOf} is a count: give one text per plural form
   /// shown through Exception
-  error "Only {UnusedCardsOf} of those gift cards is unused — refund no more than that." => { zero: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقة. لا تسترد أكثر من ذلك.", one: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقة. لا تسترد أكثر من ذلك.", two: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقة. لا تسترد أكثر من ذلك.", few: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقات. لا تسترد أكثر من ذلك.", many: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقة. لا تسترد أكثر من ذلك.", other: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedCardsOf} بطاقة. لا تسترد أكثر من ذلك." };
+  error "Only {UnusedOf} of those gift cards is unused — refund no more than that." => { zero: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقة. لا تسترد أكثر من ذلك.", one: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقة. لا تسترد أكثر من ذلك.", two: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقة. لا تسترد أكثر من ذلك.", few: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقات. لا تسترد أكثر من ذلك.", many: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقة. لا تسترد أكثر من ذلك.", other: "لم يُستخدم من بطاقات الهدية هذه إلا {UnusedOf} بطاقة. لا تسترد أكثر من ذلك." };
   /// RefundPart · an error message
   /// shown through Exception
   error "That gift card has been used — it cannot be refunded." => "استُخدمت بطاقة الهدية هذه، فلا يمكن استرداد مبلغها.";
@@ -4018,13 +4063,13 @@ translations ar {
 
   // ── ReturnLabelLine ──
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.DropOffCode} = r.DropOffCode (string)
+  /// placeholders: {this.DropOffCode} = r.DropOffCode (string)
   /// shown through ReturnLabelLine()
-  text ", code {r.DropOffCode}" => "، الرمز {r.DropOffCode}";
+  text ", code {this.DropOffCode}" => "، الرمز {this.DropOffCode}";
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.ParcelNumber} = r.ParcelNumber (string)
+  /// placeholders: {this.ParcelNumber} = r.ParcelNumber (string)
   /// shown through ReturnLabelLine()
-  text ", tracking {r.ParcelNumber}" => "، رقم التتبع {r.ParcelNumber}";
+  text ", tracking {this.ParcelNumber}" => "، رقم التتبع {this.ParcelNumber}";
   /// ReturnLabelLine · text on the page
   /// shown through ReturnLabelLine()
   text "Accepted." => "مقبول.";
@@ -4036,9 +4081,9 @@ translations ar {
   /// shown through ReturnLabelLine()
   text "Label sent{value}{value2}" => "أُرسل الملصق{value}{value2}";
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.NoLabel} = r.NoLabel (string)
+  /// placeholders: {this.NoLabel} = r.NoLabel (string)
   /// shown through ReturnLabelLine()
-  text "No label: {r.NoLabel} The customer was mailed where to post it." => "لا ملصق: {r.NoLabel} وأُرسل إلى العميل بالبريد عنوان إرساله.";
+  text "No label: {this.NoLabel} The customer was mailed where to post it." => "لا ملصق: {this.NoLabel} وأُرسل إلى العميل بالبريد عنوان إرساله.";
   /// ReturnLabelLine · text on the page
   /// shown through ReturnLabelLine()
   text "Not accepted yet. Accepting books the return label." => "لم يُقبل بعد. القبول يحجز ملصق الإرجاع.";
@@ -4080,9 +4125,15 @@ translations ar {
   /// ReturnStatusText · a title
   /// shown through ReturnStatusText()
   title "Exchanged" => "تم الاستبدال";
+  /// Osysharp.Shop.ReturnRequest.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Exchanged" => "تم الاستبدال";
   /// ReturnStatusText · a title
   /// shown through ReturnStatusText()
   title "Given as store credit" => "مُنح كرصيد في المتجر";
+  /// Osysharp.Shop.ReturnRequest.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Given as store credit" => "مُنح كرصيد في المتجر";
 
   // ── ReturnWhatNext ──
   /// ReturnWhatNext · text on the page
@@ -4175,6 +4226,9 @@ translations ar {
   /// SendShopCampaign · text on the page
   /// shown through CampaignSendReport.Problem
   text "Choose the list to send it to." => "اختر القائمة التي تُرسل إليها.";
+  /// Osysharp.Shop.ShopCampaign.SendToList · message
+  /// shown through CampaignSendReport.Problem
+  message "Choose the list to send it to." => "اختر القائمة التي تُرسل إليها.";
 
   // ── SendShopCampaignTest ──
   /// SendShopCampaignTest · message
@@ -4218,9 +4272,9 @@ translations ar {
 
   // ── SetCounterQuantity ──
   /// SetCounterQuantity · an error message
-  /// placeholders: {StockAt} = StockAt(…) (int), {VariantName} = VariantName(…) (string) — {StockAt} is a count: give one text per plural form
+  /// placeholders: {StockHeldAt} = StockAt(…) (int), {VariantName} = VariantName(…) (string) — {StockHeldAt} is a count: give one text per plural form
   /// shown through Exception
-  error "There are only {StockAt} of {VariantName} here." => { zero: "لا يوجد هنا من {VariantName} إلا {StockAt} قطعة.", one: "لا يوجد هنا من {VariantName} إلا {StockAt} قطعة.", two: "لا يوجد هنا من {VariantName} إلا {StockAt} قطعة.", few: "لا يوجد هنا من {VariantName} إلا {StockAt} قطع.", many: "لا يوجد هنا من {VariantName} إلا {StockAt} قطعة.", other: "لا يوجد هنا من {VariantName} إلا {StockAt} قطعة." };
+  error "There are only {StockHeldAt} of {VariantName} here." => { zero: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطعة.", one: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطعة.", two: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطعة.", few: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطع.", many: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطعة.", other: "لا يوجد هنا من {VariantName} إلا {StockHeldAt} قطعة." };
 
   // ── SetCurrencySale ──
   /// SetCurrencySale · an error message
@@ -4906,9 +4960,9 @@ translations ar {
   /// placeholders: {Money} = Money(…) (string), {p.HereStock} = p.HereStock (int) — {p.HereStock} is a count: give one text per plural form
   text "{Money} · {p.HereStock} on the shelf" => { zero: "{Money} · {p.HereStock} قطعة على الرف", one: "{Money} · {p.HereStock} قطعة على الرف", two: "{Money} · {p.HereStock} قطعة على الرف", few: "{Money} · {p.HereStock} قطع على الرف", many: "{Money} · {p.HereStock} قطعة على الرف", other: "{Money} · {p.HereStock} قطعة على الرف" };
   /// ShopCounter · text on the page
-  /// placeholders: {ScanIntoCounterSale} = ScanIntoCounterSale(…) (string)
+  /// placeholders: {Scan} = ScanIntoCounterSale(…) (string)
   /// shown through notice
-  text "{ScanIntoCounterSale} is in." => "تمت إضافة {ScanIntoCounterSale}.";
+  text "{Scan} is in." => "تمت إضافة {Scan}.";
   /// ShopCounter · text on the page
   /// placeholders: {l.CanReturn} = l.CanReturn (int), {l.Bought} = l.Bought (int) — {l.CanReturn} is a count: give one text per plural form
   text "{l.CanReturn} of {l.Bought} can come back" => { zero: "يمكن إرجاع {l.CanReturn} من {l.Bought}", one: "يمكن إرجاع {l.CanReturn} من {l.Bought}", two: "يمكن إرجاع {l.CanReturn} من {l.Bought}", few: "يمكن إرجاع {l.CanReturn} من {l.Bought}", many: "يمكن إرجاع {l.CanReturn} من {l.Bought}", other: "يمكن إرجاع {l.CanReturn} من {l.Bought}" };
@@ -5021,9 +5075,9 @@ translations ar {
   /// beside: "Your downloads are ready", "See your order"
   text "Thank you — order {order.Reference} is paid. Here is what you bought to download." => "شكرًا لك، تم دفع الطلب {order.Reference}. إليك ما اشتريته للتنزيل.";
   /// ShopDownloadsMail · text on the page
-  /// placeholders: {DigitalConsentWords} = DigitalConsentWords(…) (string), {order.DigitalConsentAt} = order.DigitalConsentAt.Value.ToString(…) (DateTime)
+  /// placeholders: {ConsentWords} = DigitalConsentWords(…) (string), {order.DigitalConsentAt} = order.DigitalConsentAt.Value.ToString(…) (DateTime)
   /// shown through EmailNote.text
-  text "You asked to have them at once: “{DigitalConsentWords}” ({order.DigitalConsentAt} UTC)." => "طلبت استلامها فورًا: “{DigitalConsentWords}” ({order.DigitalConsentAt} UTC).";
+  text "You asked to have them at once: “{ConsentWords}” ({order.DigitalConsentAt} UTC)." => "طلبت استلامها فورًا: “{ConsentWords}” ({order.DigitalConsentAt} UTC).";
   /// ShopDownloadsMail · text on the page
   /// shown through EmailHeading.text
   /// beside: "See your order"
@@ -5472,9 +5526,9 @@ translations ar {
   /// beside: "See your order"
   text "Delivery" => "التوصيل";
   /// ShopOrderConfirmation · text on the page
-  /// placeholders: {DigitalConsentWords} = DigitalConsentWords(…) (string)
+  /// placeholders: {ConsentWords} = DigitalConsentWords(…) (string)
   /// shown through EmailNote.text
-  text "For the downloads you asked: “{DigitalConsentWords}” The links come by mail as soon as it is paid." => "بالنسبة إلى التنزيلات طلبت: “{DigitalConsentWords}” وتصلك الروابط بالبريد فور الدفع.";
+  text "For the downloads you asked: “{ConsentWords}” The links come by mail as soon as it is paid." => "بالنسبة إلى التنزيلات طلبت: “{ConsentWords}” وتصلك الروابط بالبريد فور الدفع.";
   /// ShopOrderConfirmation · text on the page
   /// shown through EmailText.text
   /// beside: "See your order"
@@ -5777,10 +5831,10 @@ translations ar {
 
   // ── ShopPayLinkMail ──
   /// ShopPayLinkMail · a button's label · at most ~23 characters
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string)
+  /// placeholders: {dueText} = OrderMoney(…) (string)
   /// shown through EmailButton.label
   /// beside: "The link pays this order only, and stops working once it is paid or called off."
-  button "Pay {OrderMoney}" => "ادفع {OrderMoney}";
+  button "Pay {dueText}" => "ادفع {dueText}";
   /// ShopPayLinkMail · a label (a field, a list item, a menu entry) · at most ~27 characters
   /// shown through EmailRow.label
   /// also in ShopMailOrderLines
@@ -5801,9 +5855,9 @@ translations ar {
   /// shown through EmailRow.label
   label "What you sent back" => "ما أرجعته";
   /// ShopPayLinkMail · the preview line an inbox shows beside an email's subject
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {order.Reference} = order.Reference (string)
+  /// placeholders: {dueText} = OrderMoney(…) (string), {order.Reference} = order.Reference (string)
   /// shown through ShopMailLayout.preview
-  mailPreview "Pay {OrderMoney} for order {order.Reference}" => "ادفع {OrderMoney} للطلب {order.Reference}";
+  mailPreview "Pay {dueText} for order {order.Reference}" => "ادفع {dueText} للطلب {order.Reference}";
   /// ShopPayLinkMail · an email's subject line
   /// placeholders: {order.Reference} = order.Reference (string), {Name} = ….Name (string)
   mailSubject "Your order {order.Reference} — ready to pay — {Name}" => "طلبك {order.Reference} جاهز للدفع، {Name}";
@@ -6244,11 +6298,11 @@ translations ar {
   /// shown through Exception
   error "Choose which counter you are selling at." => "اختر نقطة البيع التي تبيع منها.";
   /// StartCounterSale · an error message
-  /// placeholders: {LocationName} = LocationName(…) (string)
+  /// placeholders: {NameOf} = LocationName(…) (string)
   /// shown through Exception
   /// also in PlaceCounterSale
   /// also in CounterSalesToday
-  error "You do not sell at {LocationName}." => "أنت لا تبيع في {LocationName}.";
+  error "You do not sell at {NameOf}." => "أنت لا تبيع في {NameOf}.";
 
   // ── StartExchangeRates ──
   /// StartExchangeRates · an error message
@@ -6275,6 +6329,9 @@ translations ar {
   /// shown through StatusWords()
   /// also in StatusText
   text "Collected" => "تم الاستلام";
+  /// Osysharp.Shop.Order.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Collected" => "تم الاستلام";
   /// StatusWords · text on the page
   /// shown through StatusWords()
   text "Could not be had" => "تعذّر توفيره";
@@ -6291,6 +6348,9 @@ translations ar {
   /// shown through StatusWords()
   /// also in StatusText
   text "Ready to collect" => "جاهز للاستلام";
+  /// Osysharp.Shop.Order.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Ready to collect" => "جاهز للاستلام";
   /// StatusWords · text on the page
   /// shown through StatusWords()
   text "Refund asked for" => "طُلب الاسترداد";
@@ -6364,10 +6424,18 @@ translations ar {
   /// placeholders: {MoneyIn} = MoneyIn(…) (string), {MoneyIn2} = MoneyIn(…) (string)
   /// shown through WholesaleProblem()
   text "An order on your price list is at least {MoneyIn}. Add {MoneyIn2} more." => "الحد الأدنى للطلب وفق قائمة أسعارك {MoneyIn}. أضف {MoneyIn2} أخرى.";
+  /// Osysharp.Shop.PriceListPrice.WholesaleProblem · message
+  /// placeholders: {MoneyIn} = ShopSettings.MoneyIn(…) (string), {MoneyIn2} = ShopSettings.MoneyIn(…) (string)
+  /// shown through WholesaleProblem()
+  message "An order on your price list is at least {MoneyIn}. Add {MoneyIn2} more." => "الحد الأدنى للطلب وفق قائمة أسعارك {MoneyIn}. أضف {MoneyIn2} أخرى.";
   /// WholesaleProblem · text on the page
   /// placeholders: {VariantName} = VariantName(…) (string), {min} = min (int), {have} = have (int) — {min} is a count: give one text per plural form
   /// shown through WholesaleProblem()
   text "{VariantName} is sold to you by {min} or more. Your bag has {have}." => { zero: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", one: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", two: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", few: "يُباع لك {VariantName} بحد أدنى {min} قطع. وفي سلتك {have}.", many: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", other: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}." };
+  /// Osysharp.Shop.PriceListPrice.WholesaleProblem · message
+  /// placeholders: {VariantName} = BagLine.VariantName(…) (string), {min} = min (int), {have} = have (int) — {min} is a count: give one text per plural form
+  /// shown through WholesaleProblem()
+  message "{VariantName} is sold to you by {min} or more. Your bag has {have}." => { zero: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", one: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", two: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", few: "يُباع لك {VariantName} بحد أدنى {min} قطع. وفي سلتك {have}.", many: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}.", other: "يُباع لك {VariantName} بحد أدنى {min} قطعة. وفي سلتك {have}." };
 
   // ── WithdrawalText ──
   /// WithdrawalText · text on the page

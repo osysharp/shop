@@ -15,7 +15,7 @@ using Osysharp.MailingLists;
 ///   mail itself. This tab shows what goes out.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskMailPreview() {
+internal component DeskMailPreview() {
   live var recent = Order.OrderByDescending(o => o.PlacedAt).Take(6).ToList();
   string kind = "confirmation";
   // The language the preview is rendered in.

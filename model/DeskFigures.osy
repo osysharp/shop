@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// The last 30 days in numbers, what sells, what is looked at, what sits — and marking things down to clear them.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskFigures() {
+internal component DeskFigures() {
   live var shop = ShopSettings.FirstOrDefault();
   live var sales = Sale.Where(s => s.State == SaleState.Live).OrderBy(s => s.EndsAt).Take(200).ToList();
   ShopTotals totals = null;

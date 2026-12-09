@@ -6,7 +6,7 @@ using Osysharp.Ui;
 /// priced for it (see `OrderContact.AskToMove`).
 [Composable]
 [Authorize(IsShopPacker)]
-public component DeskOrderAddress(Order order) {
+internal component DeskOrderAddress(Order order) {
   bool staff = false;
   bool editing = false;
   string street = "";

@@ -8,7 +8,7 @@ using Osysharp.MailingLists;
 
 [Composable]
 [Authorize(IsShopStaff)]
-component DeskShopSettings() {
+internal component DeskShopSettings() {
   var shop = ShopSettings.Single();
   live var countries = VatCountry.OrderBy(v => v.Country).Take(300).ToList();
   string note = "";

@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// drafted in the last 30 days and what that cost. Nothing when the app has no writer.
 [Composable]
 [Authorize(IsShopStaff)]
-component DeskProductWriterSettings() {
+internal component DeskProductWriterSettings() {
   ProductWriterState? now = null;
   string problem = "";
   on mount { Load(); }

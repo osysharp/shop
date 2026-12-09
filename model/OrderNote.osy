@@ -30,7 +30,7 @@ public entity OrderNote {
   }
 
   /// Keeps a note on an order — the shop's own, never shown to the customer. Answers it.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static OrderNote Leave(Osysharp.Shop.Order order, string text) {
     var t = text.Trim();
     if (t == "") { throw new Exception("Write the note first."); }

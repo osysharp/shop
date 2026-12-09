@@ -165,14 +165,14 @@ public entity ReturnRequest {
   }
 
   /// What a return is, in a word or two: for the money, for store credit, or an exchange.
-  public string KindText() {
+  internal string KindText() {
     if (this.NotSent) { return "Not sent"; }
     if (this.Replacement != null) { return "Exchange"; }
     return this.AsCredit ? "For store credit" : "For the money";
   }
 
   /// Where a waiting return's label stands, in one line — from what the return records, without asking the carrier.
-  public string LabelLine() {
+  internal string LabelLine() {
     if (this.ParcelNumber != null || this.DropOffCode != null) {
       return "Label sent" + (this.ParcelNumber == null ? "" : $", tracking {this.ParcelNumber}") + (this.DropOffCode == null ? "" : $", code {this.DropOffCode}");
     }
@@ -182,7 +182,7 @@ public entity ReturnRequest {
   }
 
   /// What came of a settled return, for the desk.
-  public string DeskOutcome(ShopSettings? shop) {
+  internal string DeskOutcome(ShopSettings? shop) {
     var credit = this.CreditAmount > 0 ? $"{ShopSettings.MoneyIn(this.CreditAmount, this.Order.Currency, shop)} to store credit" : "";
     if (this.Replacement != null && this.Replacement!.ExchangeCredit > 0) {
       var due = ReturnRequest.AmountDue(this.Replacement!);

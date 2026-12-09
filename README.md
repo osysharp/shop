@@ -86,7 +86,7 @@ app MyShop {
   use Osysharp.Storage;
   use Osysharp.Http;
   // The shop reaches Stripe, Klarna and Resend and reads their keys. This is where the app allows each one.
-  use Osysharp.Shop@3 {
+  use Osysharp.Shop@4 {
     egress "api.stripe.com"; egress "api.resend.com"; egress "api.klarna.com"; egress "api.playground.klarna.com";
     secret "StripeApiKey"; secret "StripeWebhookSecret"; secret "ResendApiKey";
     secret "KlarnaUsername"; secret "KlarnaPassword";
@@ -447,6 +447,14 @@ Z report are a cash register's job.
     static string MyData() { return ShopAccount.Mine().PersonalData(); }
     static DateTime KeptUntil(Invoice invoice) { return ShopAccount.BooksKeepUntil(invoice.IssuedAt); }
     static void Forget() { ShopAccount.PurgeExpiredRetention(); }
+    // Staff pages of your own: what to reorder, an order's notes, an order entered by mistake ended with its goods put back,
+    // and the parcels sent today that a carrier has still to fetch.
+    static List<Variant> ToReorder() { return Variant.RunningLow(2); }
+    static List<OrderNote> Notes(Order order) { return OrderNote.Conversation(order); }
+    static void Mistaken(Order order) { OrderDesk.Void(order, "Entered by mistake"); }
+    static int ToFetch(string carrier) { return ShopPickup.ParcelsFor(carrier).Count; }
+    // A placed order as a payment request — its lines at the prices and VAT they were sold at — for a provider of your own.
+    static PaymentRequest AsRequest(Order order) { return ShopPayments.RequestFor(order); }
   }
   ```
 - **Your staff's frame.** The sign-in (`/staff` — signed in, it lists the staff pages each person may open), the desk,
@@ -465,7 +473,7 @@ Z report are a cash register's job.
   }
   ```
   Your own staff pages stand in the same frame (`[Layout(WorkspaceFrame)] [Nav("Orders", Order = 15)]`). To change one
-  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@3 { without
+  of the kit's, write a component of its name (`ShopDeskPage`); to leave one out, `use Osysharp.Shop@4 { without
   ShopCounterPage; }`. Their headings are `PageTitle`, which your own `PageTitle` dresses.
 - **Your look.** The components read your theme's tokens (`Bg`, `Surface`, `Primary`, `TextMuted`, your fonts). Change
   the theme and the account pages, the search and the desk change with it.

@@ -10,7 +10,7 @@ using Osysharp.MailingLists;
 /// with none on the way.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskTransfers(Action onChange) {
+internal component DeskTransfers(Action onChange) {
   live var open = StockTransfer.Include(t => t.Variant.Product).Include(t => t.From).Include(t => t.To)
     .Where(t => t.Status == TransferStatus.InTransit).OrderBy(t => t.SentAt).Take(200).ToList();
   string problem = "";

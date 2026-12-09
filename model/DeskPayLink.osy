@@ -5,7 +5,7 @@ using Osysharp.Ui;
 /// A link that pays an order waiting for payment — mailed to the customer, or shown to read out or send some other way.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskPayLink(Order order) {
+internal component DeskPayLink(Order order) {
   string link = "";
   string problem = "";
   string done = "";

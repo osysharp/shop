@@ -91,6 +91,18 @@ void a_sale_the_customer_does_not_pay_is_called_off_and_its_goods_go_back() {
   }
 }
 
+/// PLATFORM-1187: a clerk turned away from another counter is told so in their language. The Swedish entry is keyed by the
+/// location's name as the code now writes it (`{NameOf}`, once `{LocationName}`).
+[Test(Floor)]
+void a_clerk_turned_away_from_another_counter_is_told_so_in_swedish() {
+  var w = Warehouse();
+  runas (Desk) { Counter.Limit(ShopAccount.Single(a => a.Email == "cia@shop.test"), Counter()); }
+  Session.SetLanguage("sv");
+  runas (Clerk) {
+    Assert.Equal($"Du säljer inte i {w.Name}.", Assert.Throws<Exception>(() => Counter.StartSale(w)).Message);
+  }
+}
+
 // SECURITY-INVARIANT(a-counter-sells-only-at-its-location) and
 // SECURITY-INVARIANT(a-counter-sees-only-its-own-counters-collections) are guarded here.
 [Test(Floor)]

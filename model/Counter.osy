@@ -7,7 +7,7 @@ using Osysharp.Payments;
 public static class Counter {
   /// The counters the caller sells at — every active location for staff and an unlimited clerk, one for a clerk whose
   /// limit names it (`ShopRoleLimit`). Empty for a shop without locations (it has one counter, which needs no name).
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static List<StockLocation> Mine() {
     var me = Session.CurrentUser;
     var all = StockLocation.ShopLocations().Where(l => l.Active).ToList();
@@ -18,7 +18,7 @@ public static class Counter {
   }
 
   /// Whether the caller may sell at `at` (null: a shop without locations) — what `SellsAt` says in a rule.
-  public static bool CanSellAt(StockLocation? at) {
+  internal static bool CanSellAt(StockLocation? at) {
     if (at == null) { return !StockLocation.ShopLocations().Any(); }
     return Mine().Any(l => l.Id == at!.Id);
   }
@@ -37,7 +37,7 @@ public static class Counter {
 
   /// How a counter sale is "delivered": over the counter of `at`, for no price and to no address — a collection, taxed
   /// as the shop's own sale. Its id names the location (`counter@hornsgatan`), so the order is picked there.
-  public static DeliveryChoice Way(StockLocation? at) {
+  internal static DeliveryChoice Way(StockLocation? at) {
     return new DeliveryChoice { Id = at == null ? "counter" : $"counter@{at!.Code}", Label = "Sold at the counter",
                                 Price = 0m, NeedsAddress = false };
   }
@@ -52,13 +52,13 @@ public static class Counter {
     return bag;
   }
 
-  public static void CheckBag(Bag bag) {
+  internal static void CheckBag(Bag bag) {
     if (!bag.AtCounter) { throw new Exception("That is not a sale at the counter."); }
   }
 
   /// Listed sizes whose product's name holds `search`, or whose SKU or barcode is it — at most twelve, with what the
   /// counter of `bag` has of each.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static List<CounterPick> Find(Bag bag, string search) {
     CheckBag(bag);
     var s = search.Trim().ToLower();
@@ -93,7 +93,7 @@ public static class Counter {
 
   /// A barcode or SKU read by a scanner (a scanner types the code and Enter) — one of that variant into the sale.
   /// Answers what went in; throws the sentence to show when no one variant has that code.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static string Scan(Bag bag, string code) {
     CheckBag(bag);
     var c = code.Trim();
@@ -107,7 +107,7 @@ public static class Counter {
   }
 
   /// Sets how many of a line the sale holds — 0 takes it out.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static void SetQuantity(BagLine line, int quantity) {
     CheckBag(line.Bag);
     if (quantity <= 0) { line.Delete(); UnitOfWork.Commit(); return; }
@@ -121,7 +121,7 @@ public static class Counter {
 
   /// A code typed or scanned at the counter that is not a product: a gift card (16 letters and digits), else a code an
   /// add-on takes (a discount code). Answers what it gives; throws the sentence to show.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static string UseCode(Bag bag, string code) {
     CheckBag(bag);
     if (code.Trim() == "") { throw new Exception("Type the code first."); }
@@ -143,7 +143,7 @@ public static class Counter {
   }
 
   /// Takes a gift card off the sale.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static void WithdrawGiftCard(BagGiftCard card) {
     CheckBag(card.Bag);
     card.Delete();
@@ -152,7 +152,7 @@ public static class Counter {
 
   /// The sale on `bag`, priced as its order will be: its customer's price list, the codes on it, the gift cards, and
   /// their store credit when `useCredit`.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static CounterSaleView Tally(Bag bag, bool useCredit) {
     CheckBag(bag);
     var shop = ShopSettings.TheShop();
@@ -196,7 +196,7 @@ public static class Counter {
   /// The ways the counter takes money for a sale in `currency`: a card on the shop's own terminal (unless the app says
   /// otherwise), then each of the app's counter payments that is set up, takes that currency, and has its refunding
   /// provider in the app's `Payments`.
-  public static List<CounterPayChoice> PayChoices(string currency) {
+  internal static List<CounterPayChoice> PayChoices(string currency) {
     var setup = App.Setting<ShopSetup>();
     List<CounterPayChoice> choices = [];
     if (setup.CounterCardByHand) {
@@ -211,7 +211,7 @@ public static class Counter {
   }
 
   /// The ways to take the money for the sale on `bag`, as the counter offers them.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static List<CounterPayChoice> PaymentsFor(Bag bag) {
     CheckBag(bag);
     return PayChoices(ExchangeRate.BagCurrency(bag));
@@ -256,7 +256,7 @@ public static class Counter {
     return Order.Single(o => o.Reference == receipt.Reference);
   }
 
-  public static void CheckOrder(Order order) {
+  internal static void CheckOrder(Order order) {
     if (!order.AtCounter) { throw new Exception($"{order.Reference} was not sold at the counter."); }
     if (!CanSellAt(order.SoldAt)) { throw new Exception($"{order.Reference} was sold at another counter."); }
   }
@@ -264,7 +264,7 @@ public static class Counter {
   /// Starts taking the money for a counter sale through the counter payment it was placed with — Swish shows a code to
   /// scan, a card reader asks for the card. For a card on the shop's own terminal there is nothing to start: the clerk
   /// charges it there and says so (`CardPaid`).
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static CounterPayView StartPayment(Order order, string key) {
     CheckOrder(order);
     if (order.Status != OrderStatus.Reserved) { return PayState(order); }
@@ -289,7 +289,7 @@ public static class Counter {
 
   /// How a counter sale's payment stands — asked of the provider (never taken from the screen); paid, the order moves on
   /// and is handed over.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static CounterPayView PayState(Order order) {
     CheckOrder(order);
     if (order.PaidAt != null || order.Status == OrderStatus.Delivered) { return new CounterPayView { State = "paid", Message = "Paid." }; }
@@ -323,7 +323,7 @@ public static class Counter {
 
   /// Calls off a counter sale that was not paid — the customer changed their mind, or the card was declined for good.
   /// What it held goes back on the counter's shelf, and any payment still waiting is withdrawn.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static void CancelSale(Order order) {
     CheckOrder(order);
     if (order.Status != OrderStatus.Reserved) { throw new Exception($"{order.Reference} is {order.Status.Label} — a paid sale is taken back as a return."); }
@@ -339,7 +339,7 @@ public static class Counter {
 
   /// Paid at the counter: handed over now — collected and arrived at once — its receipt written for printing and, when
   /// the customer gave an address, mailed. Called by the order's workflow, as the shop.
-  public static void HandOver(Order order) {
+  internal static void HandOver(Order order) {
     order.FulfilledAt = DateTime.UtcNow;
     order.DeliveredAt = order.FulfilledAt;
     File.WriteAllBytes(ReceiptPath(order), order.ReceiptPdf());
@@ -348,10 +348,10 @@ public static class Counter {
     Raise(new OrderDelivered { Order = order });
   }
 
-  public static string ReceiptPath(Order order) { return $"receipts/counter-{order.Id}.pdf"; }
+  internal static string ReceiptPath(Order order) { return $"receipts/counter-{order.Id}.pdf"; }
 
   /// Mails a counter sale's receipt — to `email`, or ("") to the address it was sold with. Called by the order's workflow.
-  public static void MailReceipt(Order order, string email) {
+  internal static void MailReceipt(Order order, string email) {
     var contact = order.Contact.FirstOrDefault();
     if (contact == null) { return; }
     var to = email.Trim() == "" ? contact.Email : email.Trim();
@@ -363,7 +363,7 @@ public static class Counter {
   }
 
   /// The receipt of a counter sale, as a link that expires — for printing at the counter.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static string ReceiptLink(Order order) {
     CheckOrder(order);
     if (order.PaidAt == null) { throw new Exception($"{order.Reference} is not paid yet."); }
@@ -371,7 +371,7 @@ public static class Counter {
   }
 
   /// Mails a counter sale's receipt to `email` — the customer asked after it was paid.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static void EmailReceipt(Order order, string email) {
     CheckOrder(order);
     if (!email.Contains("@")) { throw new Exception("That is not an email address."); }
@@ -380,7 +380,7 @@ public static class Counter {
   }
 
   /// Today's sales at the counter of `at` — newest first — for a receipt printed again, or a return.
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static List<CounterSaleRow> SalesToday(StockLocation? at) {
     if (!CanSellAt(at)) { throw new Exception($"You do not sell at {StockLocation.NameOf(at)}."); }
     var since = DateTime.UtcNow.AddHours(-18);
@@ -394,14 +394,14 @@ public static class Counter {
 
   /// An order the counter can take goods back from, found by its reference — one collected or sold at the caller's
   /// counter. Null when it is not one of those (a parcel's order goes back by post).
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static Order? FindSale(string reference) {
     var r = (reference ?? "").Trim().ToUpper();     // nothing typed at the counter yet is no reference
     if (r == "") { return null; }
     return Order.Include(o => o.Lines).FirstOrDefault(o => o.Reference == r && o.Fulfilment == Fulfilment.Collect);
   }
 
-  [Authorize(IsShopCounter)]
+  [Server, Authorize(IsShopCounter)]
   public static List<CounterReturnPick> LinesToTakeBack(Order order) {
     return order.Lines.ToList().Select(l => new CounterReturnPick {
       Line = l, Name = l.VariantLabel == null ? l.ProductName : $"{l.ProductName} ({l.VariantLabel})",

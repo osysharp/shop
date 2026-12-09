@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// One newsletter open for writing, over the desk. Its own unit of work: Save commits it (and a test or a send commits
 /// it first, so what goes out is what is on screen); Close discards anything unsaved and closes.
 [Authorize(IsShopStaff)]
-public component DeskCampaignEditor(ShopCampaign campaign) {
+internal component DeskCampaignEditor(ShopCampaign campaign) {
   string testTo = "";
   string html = "";
   string refusal = "";

@@ -96,7 +96,7 @@ public static class OrderDesk {
   }
 
   /// Whether the caller is staff, rather than a packer — what the desk asks to show money and settings.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static bool IsStaffMember() {
     var me = Session.CurrentUser;
     return me != null && RoleGrant.Any(g => g.Member == me && g.Role == ShopRole.Staff);
@@ -104,19 +104,19 @@ public static class OrderDesk {
 
   /// The keys of the payment providers staff settle by hand — a bank transfer, paying on collection — for which the
   /// desk offers "Payment received".
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static List<string> PaidByHandKeys() {
     return App.Setting<ShopSetup>().Payments.Where(p => p.IsManual).Select(p => p.Key).ToList();
   }
 
   /// The label a carrier made for an order, as a link that expires — for printing it again. "" when there is none.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static string LabelLink(Order order) {
     return order.LabelPath == null ? "" : File.SignedUrl(order.LabelPath);
   }
 
   /// The packed orders a carrier books and labels — the day's parcels, waiting to go.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static List<Order> ParcelsToLabel() {
     var carriers = App.Setting<ShopSetup>().Delivery.Where(d => d.MakesLabels()).Select(d => d.Key).ToList();
     return Order.Where(o => o.Status == OrderStatus.Packed && o.Fulfilment == Fulfilment.Deliver && o.Tracking == null)
@@ -126,7 +126,7 @@ public static class OrderDesk {
   /// Sends every packed parcel a carrier labels, booking each with its carrier (`MarkSent`) — the day's batch in one
   /// press. Answers what could not be sent, one sentence per order; the rest are sent, and their labels are in
   /// `TodaysLabels`. A refusal leaves that order Packed, to be tried again.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static List<string> SendParcels() {
     List<string> problems = [];
     foreach (var order in ParcelsToLabel()) {
@@ -137,7 +137,7 @@ public static class OrderDesk {
   }
 
   /// The labels carriers made for parcels sent today, in the order they were sent — what a packer prints in one go.
-  [Authorize(IsShopPacker)]
+  [Server, Authorize(IsShopPacker)]
   public static List<LabelToPrint> TodaysLabels() {
     var today = DateTime.UtcNow.Date;
     return Order.Include(o => o.Contact).Where(o => o.LabelPath != null && o.FulfilledAt != null && o.FulfilledAt >= today)
@@ -199,7 +199,7 @@ public static class OrderDesk {
   }
 
   /// Whether an order has no move left for this person — what Details says instead of an empty row.
-  public static bool NothingToDo(Order order, bool staff) {
+  internal static bool NothingToDo(Order order, bool staff) {
     if (staff && (order.Status == OrderStatus.Reserved || order.Status == OrderStatus.RefundRequested)) { return false; }
     return !(order.IsBeingPrepared() || order.IsSent());
   }
@@ -224,7 +224,7 @@ public static class OrderDesk {
   }
 
   /// The statuses a stage of the order desk holds — "all" holds every one, and is asked for by name rather than listed.
-  public static List<OrderStatus> StatusesIn(string stage) {
+  internal static List<OrderStatus> StatusesIn(string stage) {
     if (stage == "waiting") { return [OrderStatus.Reserved]; }
     if (stage == "paid") { return [OrderStatus.Paid]; }
     if (stage == "picking") { return [OrderStatus.Picking]; }

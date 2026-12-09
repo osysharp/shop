@@ -17,7 +17,7 @@ public entity ShopRoleLimit {
   }
 
   /// Limits `member`'s `role` to `location` — or, with none, lifts the limit.
-  public static void Set(Principal member, ShopRole role, StockLocation? location) {
+  internal static void Set(Principal member, ShopRole role, StockLocation? location) {
     var limit = ShopRoleLimit.FirstOrDefault(l => l.Member == member && l.Role == role);
     if (location == null) {
       if (limit != null) { limit.Delete(); }

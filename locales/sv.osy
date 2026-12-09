@@ -176,9 +176,9 @@ translations sv {
   /// shown through Exception
   error "There are only {have} — you cannot take away {value}." => { one: "Det finns bara {have}, du kan inte ta bort {value}.", other: "Det finns bara {have}, du kan inte ta bort {value}." };
   /// AdjustStockAt · an error message
-  /// placeholders: {LocationName} = LocationName(…) (string), {have} = have (int), {value} = … (int) — {have} is a count: give one text per plural form
+  /// placeholders: {NameOf} = LocationName(…) (string), {have} = have (int), {value} = … (int) — {have} is a count: give one text per plural form
   /// shown through Exception
-  error "{LocationName} has only {have}. You cannot take away {value}." => { one: "{LocationName} har bara {have}. Du kan inte ta bort {value}.", other: "{LocationName} har bara {have}. Du kan inte ta bort {value}." };
+  error "{NameOf} has only {have}. You cannot take away {value}." => { one: "{NameOf} har bara {have}. Du kan inte ta bort {value}.", other: "{NameOf} har bara {have}. Du kan inte ta bort {value}." };
 
   // ── AnalyticsConsentBar ──
   /// AnalyticsConsentBar · a button's label · at most ~13 characters
@@ -220,16 +220,29 @@ translations sv {
   /// BagToResume · text on the page
   /// shown through Problem
   text "No longer for sale" => "Säljs inte längre";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "No longer for sale" => "Säljs inte längre";
   /// BagToResume · text on the page
   /// shown through Problem
   text "Only one left" => "Bara en kvar";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "Only one left" => "Bara en kvar";
   /// BagToResume · text on the page
   /// placeholders: {Buyable} = Buyable(…) (int) — {Buyable} is a count: give one text per plural form
   /// shown through Problem
   text "Only {Buyable} left" => { one: "Bara {Buyable} kvar", other: "Bara {Buyable} kvar" };
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// placeholders: {buyable} = buyable (int) — {buyable} is a count: give one text per plural form
+  /// shown through Problem
+  message "Only {buyable} left" => { one: "Bara {buyable} kvar", other: "Bara {buyable} kvar" };
   /// BagToResume · text on the page
   /// shown through Problem
   text "Sold out" => "Slutsåld";
+  /// Osysharp.Shop.MyBag.Resumable · message
+  /// shown through Problem
+  message "Sold out" => "Slutsåld";
 
   // ── BookPickup ──
   /// BookPickup · an error message
@@ -515,6 +528,9 @@ translations sv {
   /// shown through DeliveryChoice.Label
   /// also in CounterSale
   label "Sold at the counter" => "Såld i kassan";
+  /// Osysharp.Shop.Counter.Tally · text on the page
+  /// shown through DeliveryLabel
+  text "Sold at the counter" => "Såld i kassan";
 
   // ── CreateProduct ──
   /// CreateProduct · an error message
@@ -969,9 +985,9 @@ translations sv {
   /// shown through GiftCardRow.Source
   text "Reissued from …{c.ReissuedFrom.Last4} ({value})" => "Utfärdat på nytt från …{c.ReissuedFrom.Last4} ({value})";
   /// DeskGiftCardRows · text on the page
-  /// placeholders: {Currency} = ….Currency (string), {c.ReissuedAs.Last4} = c.ReissuedAs.Last4 (string)
+  /// placeholders: {own} = ….Currency (string), {c.ReissuedAs.Last4} = c.ReissuedAs.Last4 (string)
   /// shown through GiftCardRow.Reissue
-  text "Reissued in {Currency} as …{c.ReissuedAs.Last4}" => "Utfärdat på nytt i {Currency} som …{c.ReissuedAs.Last4}";
+  text "Reissued in {own} as …{c.ReissuedAs.Last4}" => "Utfärdat på nytt i {own} som …{c.ReissuedAs.Last4}";
 
   // ── DeskGiftCards ──
   /// DeskGiftCards · a control's name for screen readers
@@ -1948,9 +1964,9 @@ translations sv {
   /// shown through DeskReturnOutcome()
   text "Refunded {MoneyIn}{value}" => "Återbetalat {MoneyIn}{value}";
   /// DeskReturnOutcome · text on the page
-  /// placeholders: {MoneyIn} = MoneyIn(…) (string), {r.Replacement.Reference} = r.Replacement.Reference (string), {value} = … (string), {value2} = … (string)
+  /// placeholders: {MoneyIn} = MoneyIn(…) (string), {this.Replacement.Reference} = r.Replacement.Reference (string), {value} = … (string), {value2} = … (string)
   /// shown through DeskReturnOutcome()
-  text "{MoneyIn} set against {r.Replacement.Reference}{value}{value2}" => "{MoneyIn} avräknat mot {r.Replacement.Reference}{value}{value2}";
+  text "{MoneyIn} set against {this.Replacement.Reference}{value}{value2}" => "{MoneyIn} avräknat mot {this.Replacement.Reference}{value}{value2}";
   /// DeskReturnOutcome · text on the page
   /// placeholders: {MoneyIn} = MoneyIn(…) (string)
   /// shown through DeskReturnOutcome()
@@ -2494,25 +2510,45 @@ translations sv {
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "It has been downloaded as many times as it may be. Write to us and we will open it again." => "Den har laddats ner så många gånger som den får. Skriv till oss så öppnar vi den igen.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "It has been downloaded as many times as it may be. Write to us and we will open it again." => "Den har laddats ner så många gånger som den får. Skriv till oss så öppnar vi den igen.";
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "The time to download it has passed. Write to us and we will open it again." => "Tiden för att ladda ner den har gått ut. Skriv till oss så öppnar vi den igen.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "The time to download it has passed. Write to us and we will open it again." => "Tiden för att ladda ner den har gått ut. Skriv till oss så öppnar vi den igen.";
   /// DownloadProblem · text on the page
   /// shown through DownloadProblem()
   text "This download has been closed: the order was refunded or called off." => "Den här nedladdningen har stängts: ordern återbetalades eller avbröts.";
+  /// Osysharp.Shop.Download.Problem · message
+  /// shown through Problem()
+  message "This download has been closed: the order was refunded or called off." => "Den här nedladdningen har stängts: ordern återbetalades eller avbröts.";
 
   // ── DraftDescription ──
   /// DraftDescription · text on the page
   /// placeholders: {ToLower} = ….ToLower(…) (string)
   /// shown through DescriptionDraft.Problem
   text "The {ToLower} is off. Switch it on in the desk's Settings." => "{ToLower} är avstängd. Slå på den under Inställningar i disken.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// placeholders: {ToLower} = ….ToLower(…) (string)
+  /// shown through DescriptionDraft.Problem
+  message "The {ToLower} is off. Switch it on in the desk's Settings." => "{ToLower} är avstängd. Slå på den under Inställningar i disken.";
   /// DraftDescription · text on the page
   /// placeholders: {ToLower} = ….ToLower(…) (string)
   /// shown through DescriptionDraft.Problem
   text "The {ToLower} wrote nothing this time. Try again, or write it yourself." => "{ToLower} skrev ingenting den här gången. Försök igen, eller skriv själv.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// placeholders: {ToLower} = ….ToLower(…) (string)
+  /// shown through DescriptionDraft.Problem
+  message "The {ToLower} wrote nothing this time. Try again, or write it yourself." => "{ToLower} skrev ingenting den här gången. Försök igen, eller skriv själv.";
   /// DraftDescription · text on the page
   /// shown through DescriptionDraft.Problem
   text "This shop has no description writer." => "Den här butiken har ingen beskrivningsskrivare.";
+  /// Osysharp.Shop.Product.DraftDescription · message
+  /// shown through DescriptionDraft.Problem
+  message "This shop has no description writer." => "Den här butiken har ingen beskrivningsskrivare.";
 
   // ── Drawer ──
   /// Drawer · a button's label · at most ~11 characters
@@ -2580,12 +2616,21 @@ translations sv {
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "No one place has all of it together, so it cannot go in one parcel. Order it in two, or collect it" => "Ingen plats har allt på en gång, så det kan inte gå i ett paket. Beställ i två omgångar, eller hämta det";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "No one place has all of it together, so it cannot go in one parcel. Order it in two, or collect it" => "Ingen plats har allt på en gång, så det kan inte gå i ett paket. Beställ i två omgångar, eller hämta det";
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "That place does not hand orders over" => "Där lämnas inga beställningar ut";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "That place does not hand orders over" => "Där lämnas inga beställningar ut";
   /// FulfilmentFor · text on the page
   /// shown through FulfilFrom.Problem
   text "The shop does not send parcels just now" => "Butiken skickar inga paket just nu";
+  /// Osysharp.Shop.StockLocation.FulfilmentFor · message
+  /// shown through FulfilFrom.Problem
+  message "The shop does not send parcels just now" => "Butiken skickar inga paket just nu";
 
   // ── GiftCardKindWarnings ──
   /// GiftCardKindWarnings · message
@@ -3077,9 +3122,9 @@ translations sv {
   /// shown through TimelineEntry.Detail
   text "Tracking {r.ParcelNumber}" => "Spårning {r.ParcelNumber}";
   /// OrderTimeline · text on the page
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {OrderMoney2} = OrderMoney(…) (string)
+  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {total} = OrderMoney(…) (string)
   /// shown through TimelineEntry.Detail
-  text "{OrderMoney} of {OrderMoney2}" => "{OrderMoney} av {OrderMoney2}";
+  text "{OrderMoney} of {total}" => "{OrderMoney} av {total}";
   /// OrderTimeline · text on the page
   /// placeholders: {OrderMoney} = OrderMoney(…) (string), {value} = … (string)
   /// shown through TimelineEntry.Detail
@@ -3748,9 +3793,9 @@ translations sv {
   /// shown through Exception
   error "Say that you want the download as soon as it is paid. You then lose the right to withdraw from buying it." => "Säg att du vill ha nedladdningen så snart den är betald. Då förlorar du ångerrätten för köpet.";
   /// PlaceOrder · an error message
-  /// placeholders: {FixBag} = FixBag(…) (string)
+  /// placeholders: {Fix} = FixBag(…) (string)
   /// shown through Exception
-  error "Something in your bag changed since you added it: {FixBag}. Your bag now holds what is left — look it over, then place the order." => "Något i din kasse har ändrats sedan du lade det där: {FixBag}. Kassen innehåller nu det som finns kvar. Titta igenom den och lägg sedan ordern.";
+  error "Something in your bag changed since you added it: {Fix}. Your bag now holds what is left — look it over, then place the order." => "Något i din kasse har ändrats sedan du lade det där: {Fix}. Kassen innehåller nu det som finns kvar. Titta igenom den och lägg sedan ordern.";
   /// PlaceOrder · an error message
   /// shown through Exception
   error "Tell us which country you live in. The VAT on a download is that country's." => "Berätta vilket land du bor i. Momsen på en nedladdning är det landets.";
@@ -3907,9 +3952,9 @@ translations sv {
   /// shown through Exception
   error "Choose how many to refund." => "Välj hur många som ska återbetalas.";
   /// RefundPart · an error message
-  /// placeholders: {UnusedCardsOf} = UnusedCardsOf(…) (int) — {UnusedCardsOf} is a count: give one text per plural form
+  /// placeholders: {UnusedOf} = UnusedCardsOf(…) (int) — {UnusedOf} is a count: give one text per plural form
   /// shown through Exception
-  error "Only {UnusedCardsOf} of those gift cards is unused — refund no more than that." => { one: "Bara {UnusedCardsOf} av de presentkorten är oanvänt — återbetala inte fler än så.", other: "Bara {UnusedCardsOf} av de presentkorten är oanvända — återbetala inte fler än så." };
+  error "Only {UnusedOf} of those gift cards is unused — refund no more than that." => { one: "Bara {UnusedOf} av de presentkorten är oanvänt — återbetala inte fler än så.", other: "Bara {UnusedOf} av de presentkorten är oanvända — återbetala inte fler än så." };
   /// RefundPart · an error message
   /// shown through Exception
   error "That gift card has been used — it cannot be refunded." => "Det presentkortet har använts — det kan inte återbetalas.";
@@ -4005,13 +4050,13 @@ translations sv {
 
   // ── ReturnLabelLine ──
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.DropOffCode} = r.DropOffCode (string)
+  /// placeholders: {this.DropOffCode} = r.DropOffCode (string)
   /// shown through ReturnLabelLine()
-  text ", code {r.DropOffCode}" => ", kod {r.DropOffCode}";
+  text ", code {this.DropOffCode}" => ", kod {this.DropOffCode}";
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.ParcelNumber} = r.ParcelNumber (string)
+  /// placeholders: {this.ParcelNumber} = r.ParcelNumber (string)
   /// shown through ReturnLabelLine()
-  text ", tracking {r.ParcelNumber}" => ", spårning {r.ParcelNumber}";
+  text ", tracking {this.ParcelNumber}" => ", spårning {this.ParcelNumber}";
   /// ReturnLabelLine · text on the page
   /// shown through ReturnLabelLine()
   text "Accepted." => "Godkänd.";
@@ -4023,9 +4068,9 @@ translations sv {
   /// shown through ReturnLabelLine()
   text "Label sent{value}{value2}" => "Etikett skickad{value}{value2}";
   /// ReturnLabelLine · text on the page
-  /// placeholders: {r.NoLabel} = r.NoLabel (string)
+  /// placeholders: {this.NoLabel} = r.NoLabel (string)
   /// shown through ReturnLabelLine()
-  text "No label: {r.NoLabel} The customer was mailed where to post it." => "Ingen etikett: {r.NoLabel} Kunden fick ett mejl om vart den ska postas.";
+  text "No label: {this.NoLabel} The customer was mailed where to post it." => "Ingen etikett: {this.NoLabel} Kunden fick ett mejl om vart den ska postas.";
   /// ReturnLabelLine · text on the page
   /// shown through ReturnLabelLine()
   text "Not accepted yet. Accepting books the return label." => "Inte godkänd ännu. När den godkänns bokas returetiketten.";
@@ -4067,9 +4112,15 @@ translations sv {
   /// ReturnStatusText · a title
   /// shown through ReturnStatusText()
   title "Exchanged" => "Bytt";
+  /// Osysharp.Shop.ReturnRequest.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Exchanged" => "Bytt";
   /// ReturnStatusText · a title
   /// shown through ReturnStatusText()
   title "Given as store credit" => "Givet som tillgodohavande";
+  /// Osysharp.Shop.ReturnRequest.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Given as store credit" => "Givet som tillgodohavande";
 
   // ── ReturnWhatNext ──
   /// ReturnWhatNext · text on the page
@@ -4162,6 +4213,9 @@ translations sv {
   /// SendShopCampaign · text on the page
   /// shown through CampaignSendReport.Problem
   text "Choose the list to send it to." => "Välj listan som det ska skickas till.";
+  /// Osysharp.Shop.ShopCampaign.SendToList · message
+  /// shown through CampaignSendReport.Problem
+  message "Choose the list to send it to." => "Välj listan som det ska skickas till.";
 
   // ── SendShopCampaignTest ──
   /// SendShopCampaignTest · message
@@ -4205,9 +4259,9 @@ translations sv {
 
   // ── SetCounterQuantity ──
   /// SetCounterQuantity · an error message
-  /// placeholders: {StockAt} = StockAt(…) (int), {VariantName} = VariantName(…) (string) — {StockAt} is a count: give one text per plural form
+  /// placeholders: {StockHeldAt} = StockAt(…) (int), {VariantName} = VariantName(…) (string) — {StockHeldAt} is a count: give one text per plural form
   /// shown through Exception
-  error "There are only {StockAt} of {VariantName} here." => { one: "Det finns bara {StockAt} av {VariantName} här.", other: "Det finns bara {StockAt} av {VariantName} här." };
+  error "There are only {StockHeldAt} of {VariantName} here." => { one: "Det finns bara {StockHeldAt} av {VariantName} här.", other: "Det finns bara {StockHeldAt} av {VariantName} här." };
 
   // ── SetCurrencySale ──
   /// SetCurrencySale · an error message
@@ -4893,9 +4947,9 @@ translations sv {
   /// placeholders: {Money} = Money(…) (string), {p.HereStock} = p.HereStock (int) — {p.HereStock} is a count: give one text per plural form
   text "{Money} · {p.HereStock} on the shelf" => { one: "{Money} · {p.HereStock} på hyllan", other: "{Money} · {p.HereStock} på hyllan" };
   /// ShopCounter · text on the page
-  /// placeholders: {ScanIntoCounterSale} = ScanIntoCounterSale(…) (string)
+  /// placeholders: {Scan} = ScanIntoCounterSale(…) (string)
   /// shown through notice
-  text "{ScanIntoCounterSale} is in." => "{ScanIntoCounterSale} är med.";
+  text "{Scan} is in." => "{Scan} är med.";
   /// ShopCounter · text on the page
   /// placeholders: {l.CanReturn} = l.CanReturn (int), {l.Bought} = l.Bought (int) — {l.CanReturn} is a count: give one text per plural form
   text "{l.CanReturn} of {l.Bought} can come back" => { one: "{l.CanReturn} av {l.Bought} kan lämnas tillbaka", other: "{l.CanReturn} av {l.Bought} kan lämnas tillbaka" };
@@ -5008,9 +5062,9 @@ translations sv {
   /// beside: "Your downloads are ready", "See your order"
   text "Thank you — order {order.Reference} is paid. Here is what you bought to download." => "Tack — order {order.Reference} är betald. Här är det du köpte att ladda ner.";
   /// ShopDownloadsMail · text on the page
-  /// placeholders: {DigitalConsentWords} = DigitalConsentWords(…) (string), {order.DigitalConsentAt} = order.DigitalConsentAt.Value.ToString(…) (DateTime)
+  /// placeholders: {ConsentWords} = DigitalConsentWords(…) (string), {order.DigitalConsentAt} = order.DigitalConsentAt.Value.ToString(…) (DateTime)
   /// shown through EmailNote.text
-  text "You asked to have them at once: “{DigitalConsentWords}” ({order.DigitalConsentAt} UTC)." => "Du bad om att få dem direkt: ”{DigitalConsentWords}” ({order.DigitalConsentAt} UTC).";
+  text "You asked to have them at once: “{ConsentWords}” ({order.DigitalConsentAt} UTC)." => "Du bad om att få dem direkt: ”{ConsentWords}” ({order.DigitalConsentAt} UTC).";
   /// ShopDownloadsMail · text on the page
   /// shown through EmailHeading.text
   /// beside: "See your order"
@@ -5459,9 +5513,9 @@ translations sv {
   /// beside: "See your order"
   text "Delivery" => "Leverans";
   /// ShopOrderConfirmation · text on the page
-  /// placeholders: {DigitalConsentWords} = DigitalConsentWords(…) (string)
+  /// placeholders: {ConsentWords} = DigitalConsentWords(…) (string)
   /// shown through EmailNote.text
-  text "For the downloads you asked: “{DigitalConsentWords}” The links come by mail as soon as it is paid." => "För nedladdningarna bad du: ”{DigitalConsentWords}” Länkarna kommer med mejl så snart ordern är betald.";
+  text "For the downloads you asked: “{ConsentWords}” The links come by mail as soon as it is paid." => "För nedladdningarna bad du: ”{ConsentWords}” Länkarna kommer med mejl så snart ordern är betald.";
   /// ShopOrderConfirmation · text on the page
   /// shown through EmailText.text
   /// beside: "See your order"
@@ -5764,10 +5818,10 @@ translations sv {
 
   // ── ShopPayLinkMail ──
   /// ShopPayLinkMail · a button's label · at most ~23 characters
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string)
+  /// placeholders: {dueText} = OrderMoney(…) (string)
   /// shown through EmailButton.label
   /// beside: "The link pays this order only, and stops working once it is paid or called off."
-  button "Pay {OrderMoney}" => "Betala {OrderMoney}";
+  button "Pay {dueText}" => "Betala {dueText}";
   /// ShopPayLinkMail · a label (a field, a list item, a menu entry) · at most ~27 characters
   /// shown through EmailRow.label
   /// also in ShopMailOrderLines
@@ -5788,9 +5842,9 @@ translations sv {
   /// shown through EmailRow.label
   label "What you sent back" => "Det du skickade tillbaka";
   /// ShopPayLinkMail · the preview line an inbox shows beside an email's subject
-  /// placeholders: {OrderMoney} = OrderMoney(…) (string), {order.Reference} = order.Reference (string)
+  /// placeholders: {dueText} = OrderMoney(…) (string), {order.Reference} = order.Reference (string)
   /// shown through ShopMailLayout.preview
-  mailPreview "Pay {OrderMoney} for order {order.Reference}" => "Betala {OrderMoney} för order {order.Reference}";
+  mailPreview "Pay {dueText} for order {order.Reference}" => "Betala {dueText} för order {order.Reference}";
   /// ShopPayLinkMail · an email's subject line
   /// placeholders: {order.Reference} = order.Reference (string), {Name} = ….Name (string)
   mailSubject "Your order {order.Reference} — ready to pay — {Name}" => "Din order {order.Reference} är klar att betala, {Name}";
@@ -6231,11 +6285,11 @@ translations sv {
   /// shown through Exception
   error "Choose which counter you are selling at." => "Välj vilken kassa du säljer i.";
   /// StartCounterSale · an error message
-  /// placeholders: {LocationName} = LocationName(…) (string)
+  /// placeholders: {NameOf} = LocationName(…) (string)
   /// shown through Exception
   /// also in PlaceCounterSale
   /// also in CounterSalesToday
-  error "You do not sell at {LocationName}." => "Du säljer inte i {LocationName}.";
+  error "You do not sell at {NameOf}." => "Du säljer inte i {NameOf}.";
 
   // ── StartExchangeRates ──
   /// StartExchangeRates · an error message
@@ -6262,6 +6316,9 @@ translations sv {
   /// shown through StatusWords()
   /// also in StatusText
   text "Collected" => "Hämtad";
+  /// Osysharp.Shop.Order.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Collected" => "Hämtad";
   /// StatusWords · text on the page
   /// shown through StatusWords()
   text "Could not be had" => "Gick inte att få tag på";
@@ -6278,6 +6335,9 @@ translations sv {
   /// shown through StatusWords()
   /// also in StatusText
   text "Ready to collect" => "Redo att hämtas";
+  /// Osysharp.Shop.Order.StatusText · a subtitle
+  /// shown through StatusText()
+  subtitle "Ready to collect" => "Redo att hämtas";
   /// StatusWords · text on the page
   /// shown through StatusWords()
   text "Refund asked for" => "Återbetalning begärd";
@@ -6351,10 +6411,18 @@ translations sv {
   /// placeholders: {MoneyIn} = MoneyIn(…) (string), {MoneyIn2} = MoneyIn(…) (string)
   /// shown through WholesaleProblem()
   text "An order on your price list is at least {MoneyIn}. Add {MoneyIn2} more." => "En beställning på din prislista är minst {MoneyIn}. Lägg till {MoneyIn2} till.";
+  /// Osysharp.Shop.PriceListPrice.WholesaleProblem · message
+  /// placeholders: {MoneyIn} = ShopSettings.MoneyIn(…) (string), {MoneyIn2} = ShopSettings.MoneyIn(…) (string)
+  /// shown through WholesaleProblem()
+  message "An order on your price list is at least {MoneyIn}. Add {MoneyIn2} more." => "En beställning på din prislista är minst {MoneyIn}. Lägg till {MoneyIn2} till.";
   /// WholesaleProblem · text on the page
   /// placeholders: {VariantName} = VariantName(…) (string), {min} = min (int), {have} = have (int) — {min} is a count: give one text per plural form
   /// shown through WholesaleProblem()
   text "{VariantName} is sold to you by {min} or more. Your bag has {have}." => { one: "{VariantName} säljs till dig i {min} eller fler. Din påse har {have}.", other: "{VariantName} säljs till dig i {min} eller fler. Din påse har {have}." };
+  /// Osysharp.Shop.PriceListPrice.WholesaleProblem · message
+  /// placeholders: {VariantName} = BagLine.VariantName(…) (string), {min} = min (int), {have} = have (int) — {min} is a count: give one text per plural form
+  /// shown through WholesaleProblem()
+  message "{VariantName} is sold to you by {min} or more. Your bag has {have}." => { one: "{VariantName} säljs till dig i {min} eller fler. Din påse har {have}.", other: "{VariantName} säljs till dig i {min} eller fler. Din påse har {have}." };
 
   // ── WithdrawalText ──
   /// WithdrawalText · text on the page

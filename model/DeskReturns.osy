@@ -11,7 +11,7 @@ using Osysharp.MailingLists;
 /// the ones already settled.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskReturns() {
+internal component DeskReturns() {
   live var shop = ShopSettings.FirstOrDefault();
   live var returns = ReturnRequest.Include(r => r.Lines).Include(r => r.Order).Include(r => r.Replacement.Lines)
     .OrderByDescending(r => r.RequestedAt).Take(200).ToList();

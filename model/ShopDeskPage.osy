@@ -8,7 +8,7 @@
 //     }
 //
 // The add-on kits put their own desks beside these the same way (`/staff/codes`, `/staff/reviews`, `/staff/books`).
-// To tailor a page, take it over by name; to leave one out, `use Osysharp.Shop@3 { without ShopCounterPage; }`. Its
+// To tailor a page, take it over by name; to leave one out, `use Osysharp.Shop@4 { without ShopCounterPage; }`. Its
 // heading is `PageTitle`, which a store's own `PageTitle` dresses everywhere.
 
 namespace Osysharp.Shop;

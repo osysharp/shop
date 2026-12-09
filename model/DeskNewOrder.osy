@@ -7,7 +7,7 @@ using Osysharp.Ui;
 /// makes, confirmed to the customer, with a link to pay it mailed when they ask.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskNewOrder(Action onDone) {
+internal component DeskNewOrder(Action onDone) {
   live var shop = ShopSettings.FirstOrDefault();
   Bag? bag = null;
   List<DeskLine> lines = [];

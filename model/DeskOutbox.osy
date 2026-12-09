@@ -9,7 +9,7 @@ using Osysharp.MailingLists;
 /// Everything the shop has mailed, newest first — and what is waiting, when no mail provider is set up.
 [Composable]
 [Authorize(IsShopStaff)]
-public component DeskOutbox() {
+internal component DeskOutbox() {
   live var mails = ShopMail.OrderByDescending(m => m.CreatedAt).Take(100).ToList();
   ShopMail reading = null;
 

@@ -216,7 +216,7 @@ public entity ShopAccount : User {
   /// waiting restock alerts, password resets and the shop's outbox. Amounts, lines and documents stay. Their saved ways
   /// to pay go just after, with the provider (`ShopAccount.ForgetSavedMethods`). It ends with the account's own erasure,
   /// `User.Erase`: named apart from it, so that last call reaches the sign-in kit's member and not this one.
-  public void EraseFromShop() {
+  internal void EraseFromShop() {
     // The add-ons first, while the account still says who it is: one that cannot erase stops the erasure before the
     // shop has blanked anything (SECURITY-INVARIANT shop-an-add-on-that-cannot-erase-fails-the-erasure).
     ShopExtensions.TellErased(this);

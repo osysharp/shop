@@ -75,7 +75,7 @@ app Linen {
   use Osysharp.Ui;
   use Osysharp.Storage;
   use Osysharp.Blocks;
-  use Osysharp.Shop@3 { egress "api.resend.com"; secret "ResendApiKey"; }
+  use Osysharp.Shop@4 { egress "api.resend.com"; secret "ResendApiKey"; }
   use Osysharp.Resend@1 { egress "api.resend.com"; }
   use Osysharp.PageBuilder@2;
   use Osysharp.Site.Looks@0;

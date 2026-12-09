@@ -53,7 +53,7 @@ An add-on to [Osysharp.Shop](https://osyrin.com/templates/kits/shop/): `use` it,
 
 ```osy
 // app.osy
-use Osysharp.Shop@3 { egress "api.resend.com"; secret "ResendApiKey"; }
+use Osysharp.Shop@4 { egress "api.resend.com"; secret "ResendApiKey"; }
 use Osysharp.Resend@1 { egress "api.resend.com"; }
 use Osysharp.Shop.Bookkeeping@1;
 ```

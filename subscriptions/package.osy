@@ -7,12 +7,12 @@
 // ⚑ WHAT THE PLATFORM OWNS AND WHAT THE SHOP OWNS: plans, their keys and entitlements are the catalogue another system
 //   may push (stable `Key`s); subscriptions, their items and their charges are the shop's.
 package Osysharp.Shop.Subscriptions {
-  version     "1.2.0";
+  version     "1.3.0";
   minPlatform "0.29.1";
   summary     "subscriptions for the shop — plans and add-ons per interval, entitlements, renewals, prorated changes.";
   model "model/**/*.osy";
   layout "Osysharp.Shop.Subscriptions" members;
-  use Osysharp.Shop@3;
+  use Osysharp.Shop@4;
   use Osysharp.Payments@0;
   use Osysharp.Workflow;
   use Osysharp.Http;

@@ -15,13 +15,13 @@ internal component FittingCard(Product product, int index) {
     Link(href: "/p/" + product.Slug, label: product.Name, animation: FittingRiseIn, animationDelay: (index % 8 * 60) + "ms") {
       Stack(gap: 3) {
         Box(position: Position.Relative, overflow: Overflow.Hidden, bg: Colors.Surface) {
-          Image(src: File.Url(CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
-          if (product.Images.Count() > 1) { FittingSecondPhoto(LookSecondCover(product.Images), product.Name); }
-          if (Sold(product.Variants)) { FittingTag("Sold"); } else if (OnHold(product.Variants)) { FittingTag("On hold"); } else { FittingTag("One of one"); }
+          Image(src: File.Url(ProductImage.CoverPhoto(product.Images)), alt: product.Name, w: "100%", aspectRatio: "3 / 4", objectFit: ObjectFit.Cover);
+          if (product.Images.Count() > 1) { FittingSecondPhoto(ProductImage.LookSecondCover(product.Images), product.Name); }
+          if (Variant.Sold(product.Variants)) { FittingTag("Sold"); } else if (Variant.OnHold(product.Variants)) { FittingTag("On hold"); } else { FittingTag("One of one"); }
         }
         Stack(gap: 1) {
           Text(product.Name, fontSize: FontSize.Body);
-          Text(LookPrice(product.Price, shop), fontSize: FontSize.Body, color: Colors.TextMuted);
+          Text(ShopSettings.LookPrice(product.Price, shop), fontSize: FontSize.Body, color: Colors.TextMuted);
         }
       }
     }

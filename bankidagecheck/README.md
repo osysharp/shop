@@ -41,8 +41,8 @@ app.Shop = new ShopSetup {
 };
 ```
 
-Then the checkout's age step calls `AgeVerifiedWith()` ("BankID", or "" while the certificate is not set, and the
-page asks for a date of birth), `StartAgeCheck(Visitor.Id, "/checkout")`, and `AgeCheckNow(Visitor.Id)` once a second
+Then the checkout's age step calls `AgeCheck.VerifiedWith()` ("BankID", or "" while the certificate is not set, and the
+page asks for a date of birth), `AgeCheck.Start(Visitor.Id, "/checkout")`, and `AgeCheck.Now(Visitor.Id)` once a second
 while it waits: its `Qr` rows are the code to draw (dark on light, a four-module margin), its `AppLink` opens BankID on
 the same device. `Order.Place` does the rest.
 

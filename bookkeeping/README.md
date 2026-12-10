@@ -19,7 +19,7 @@ An add-on to [Osysharp.Shop](https://osyrin.com/templates/kits/shop/): `use` it,
   card when it expires or is voided is income without VAT (3990). The CSV carries a gift card sold as its own
   `voucher` row. A card whose own sale is refunded is voided WITHOUT a write-off: the credit note already took the
   debt back, so the refund is booked once. A card REISSUED in the
-  shop's own currency (its own no longer sold, the shop kit's `ReissueGiftCard`) is its own verification: 2421 debited
+  shop's own currency (its own no longer sold, the shop kit's `GiftCard.Reissue`) is its own verification: 2421 debited
   for what the old card owed (at the rate it was sold at) and credited for the new card — the debt moved, no sale, no
   VAT, no write-off; what converting each side to the öre leaves (a single-purpose card's VAT, rounded twice) goes to
   3960/7960.

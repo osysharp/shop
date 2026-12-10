@@ -15,7 +15,7 @@ page and the desk list on a staff page.
 - **The average counts published reviews only** — `ProductReview.SummaryOf(product)`: the average to one decimal and how many.
 - **A page at a time** — the product page shows the newest twenty reviews and a "Show more reviews" button for the rest,
   so a product with thousands of reviews opens as fast as one with three.
-- **In the search result** — the product's structured data (`ProductStructuredData`) carries schema.org
+- **In the search result** — the product's structured data (`Product.StructuredData`) carries schema.org
   `aggregateRating` once it has published reviews, through the shop's add-on seam: nothing to wire.
 - **Erased with the customer** — a customer who asks to be erased takes their reviews with them.
 

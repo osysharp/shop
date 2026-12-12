@@ -6,7 +6,7 @@ app ShopAgentsKitTests {
   use Osysharp.Shop.Agents@3;
   use Osysharp.Shop@4 { egress "api.resend.com"; secret "ResendApiKey"; }
   use Osysharp.Resend@1 { egress "api.resend.com"; }
-  use Osysharp.Agents@4;
+  use Osysharp.Agents@5;
   use Osysharp.Agents.Testing@2;
   use Osysharp.Llm@4;
   use Osysharp.Identity@0;

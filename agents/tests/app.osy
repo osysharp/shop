@@ -9,7 +9,7 @@ app ShopAgentsKitTests {
   use Osysharp.Agents@5;
   use Osysharp.Agents.Testing@2;
   use Osysharp.Llm@4;
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   use Osysharp.UserAccounts@3;
   use Osysharp.Payments@0;
   use Osysharp.Shipping@0;

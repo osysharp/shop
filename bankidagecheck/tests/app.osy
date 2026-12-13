@@ -11,7 +11,7 @@ app ShopBankIdKitTests {
   }
   use Osysharp.Shop@4 { egress "api.resend.com"; secret "ResendApiKey"; }
   use Osysharp.Resend@1 { egress "api.resend.com"; }
-  use Osysharp.Identity@0;
+  use Osysharp.Identity@1;
   use Osysharp.UserAccounts@3;
   use Osysharp.Seo@1;
   use Osysharp.Http;

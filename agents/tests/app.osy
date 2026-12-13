@@ -8,7 +8,7 @@ app ShopAgentsKitTests {
   use Osysharp.Resend@1 { egress "api.resend.com"; }
   use Osysharp.Agents@5;
   use Osysharp.Agents.Testing@2;
-  use Osysharp.Llm@4;
+  use Osysharp.Llm@5;
   use Osysharp.Identity@1;
   use Osysharp.UserAccounts@3;
   use Osysharp.Payments@0;

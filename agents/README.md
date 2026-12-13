@@ -49,7 +49,7 @@ using Osysharp.Agents.Testing;
 [Test(Shop)]
 void a_draft_the_model_could_not_write_says_what_to_do_in_plain_words_and_offers_nothing() {
   // The model answers in words and never hands a description back.
-  ScriptedAnswer.Stub((model, request) => Says.Words("I would rather not."));
+  ScriptedModel.AnswerFor.Stub((model, request) => Says.Words("I would rather not."));
   runas (Anna) {
     ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
@@ -74,7 +74,7 @@ using Osysharp.Agents.Testing;
 void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
   // The first answer reads 60,000 tokens at $1 a million — 6 cents — and only the second would hand a draft back. The
   // app's own budget (50 cents) would let it; the writer's 5 cents stops it before the second answer is asked for.
-  ScriptedAnswer.Stub((model, request) => AgentScript.Of(
+  ScriptedModel.AnswerFor.Stub((model, request) => AgentScript.Of(
       Says.Words("Let me think about the coat.", input: 60000),
       Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })).Answer(model, request));
   runas (Anna) {

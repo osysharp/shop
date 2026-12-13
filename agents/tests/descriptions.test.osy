@@ -2,7 +2,7 @@
 // product's description, it writes one from the product's details, and the product editor offers it — never saved onto
 // the product by itself. What it cost is on its receipt, at the model's price.
 //
-// No model is called: the app's one model is answered by the test (`ScriptedAnswer`) — everything else (the agent, its
+// No model is called: the app's one model is answered by the test (`ScriptedModel.AnswerFor`) — everything else (the agent, its
 // sponsor, its budget, its receipt) is real.
 using Osysharp.Identity;
 using Osysharp.Shop;
@@ -34,7 +34,7 @@ string CoatDescription() => "A navy coat in waxed cotton that keeps the rain out
 /// The model answered by the test: the coat's description when the brief carries its details — and, when it does not,
 /// words that are no description at all, so a brief that lost them fails the work.
 void ScriptTheWriter() {
-  ScriptedAnswer.Stub((model, request) => {
+  ScriptedModel.AnswerFor.Stub((model, request) => {
     var asked = Scripted.Asked(request);
     return asked.Contains("Harbour coat") && asked.Contains("Shell: Waxed cotton") && asked.Contains("Colours: Navy")
       ? Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })
@@ -89,7 +89,7 @@ void the_writer_is_off_until_staff_switch_it_on_and_its_draft_is_offered_never_s
 [Test(Shop)]
 void a_draft_the_model_could_not_write_says_what_to_do_in_plain_words_and_offers_nothing() {
   // The model answers in words and never hands a description back.
-  ScriptedAnswer.Stub((model, request) => Says.Words("I would rather not."));
+  ScriptedModel.AnswerFor.Stub((model, request) => Says.Words("I would rather not."));
   runas (Anna) {
     ProductWriterState.TurnOn();
     var coat = Product.Single(p => p.Slug == "harbour-coat");
@@ -103,7 +103,7 @@ void a_draft_the_model_could_not_write_says_what_to_do_in_plain_words_and_offers
 void a_draft_is_held_to_five_cents_whatever_the_apps_own_budget() {
   // The first answer reads 60,000 tokens at $1 a million — 6 cents — and only the second would hand a draft back. The
   // app's own budget (50 cents) would let it; the writer's 5 cents stops it before the second answer is asked for.
-  ScriptedAnswer.Stub((model, request) => AgentScript.Of(
+  ScriptedModel.AnswerFor.Stub((model, request) => AgentScript.Of(
       Says.Words("Let me think about the coat.", input: 60000),
       Says.HandBack(new WriteDescription.WrittenDescription { Description = CoatDescription() })).Answer(model, request));
   runas (Anna) {

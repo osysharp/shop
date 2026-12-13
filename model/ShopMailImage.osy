@@ -20,7 +20,7 @@ public entity ShopMailImage {
   security {
     allow read when IsAuthenticated where Mail.To == user.Email;
     allow read when IsShopStaff;
-    allow create when IsShopStaff || IsAuthenticator;
+    allow create when IsShopStaff || RoleGrant.IsAuthenticator;
     allow delete when IsShopStaff;
   }
 }

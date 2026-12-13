@@ -29,11 +29,11 @@ public entity ShopMail {
   security {
     // Staff read the outbox; a customer reads what was sent to them — their copy of their own data asks for it. The
     // sign-in flow (Osysharp.UserAccounts) writes the account's mail here, in the shop's design (`ShopAccountMails`).
-    allow read when IsAuthenticated || IsAuthenticator where To == user.Email;
-    allow read when (IsAuthenticated || IsAuthenticator) && IsShopStaff;
-    allow read when IsAuthenticator;
+    allow read when IsAuthenticated || RoleGrant.IsAuthenticator where To == user.Email;
+    allow read when (IsAuthenticated || RoleGrant.IsAuthenticator) && IsShopStaff;
+    allow read when RoleGrant.IsAuthenticator;
     allow update, delete when IsShopStaff;
-    allow create when IsShopStaff || IsAuthenticator;
+    allow create when IsShopStaff || RoleGrant.IsAuthenticator;
   }
 
   /// Puts a mail in the outbox — a rendered template (`Send(to, App.Setting<ShopSetup>().Mails.OrderConfirmation(order))`), its HTML and its

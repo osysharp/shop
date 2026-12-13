@@ -45,13 +45,13 @@ public entity ShopAccount : User {
   // ⚠ Osysharp.UserAccounts' rules on `User` are the floor: these can only narrow them. Each customer reads and edits their
   //   own account; staff and the sign-in flow read every account. Nobody else sees who shops here.
   security {
-    allow read when IsAuthenticated || IsAuthenticator;
-    allow create when IsAuthenticator;
-    allow update when IsAuthenticated || IsAuthenticator where Id == user.Id;
-    allow update when IsAuthenticator || IsShopStaff;
+    allow read when IsAuthenticated || RoleGrant.IsAuthenticator;
+    allow create when RoleGrant.IsAuthenticator;
+    allow update when IsAuthenticated || RoleGrant.IsAuthenticator where Id == user.Id;
+    allow update when RoleGrant.IsAuthenticator || IsShopStaff;
     // SECURITY-INVARIANT(shop-a-customer-sees-no-other-account): another account's row — who it is, where it lives — is
     // staff's and the sign-in flow's to read, never another customer's. Guarded by tests/accounts.test.osy.
-    deny read when !IsShopStaff && !IsAuthenticator where Id != user.Id;
+    deny read when !IsShopStaff && !RoleGrant.IsAuthenticator where Id != user.Id;
   }
 
   /// The accounts setup a shop signs people in with — what the app states as `app.Accounts = ShopAccount.Setup("Rust & Chrome");`:
@@ -114,7 +114,7 @@ public entity ShopAccount : User {
   /// The language the shop writes to `email` in when the mail is not about an order: the language on its account, when
   /// it has one and it chose one — else null, and the mail is in the language of whoever sends it.
   internal static string? LanguageOf(string email) {
-    var account = ShopAccount.FirstOrDefault(a => a.Email == NormalisedEmail(email));
+    var account = ShopAccount.FirstOrDefault(a => a.Email == AccountAddress.Normalised(email));
     return account == null ? null : account.Language;
   }
 

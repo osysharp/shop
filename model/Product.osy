@@ -434,17 +434,58 @@ public entity Product {
     UnitOfWork.Commit();
   }
 
-  /// Adds an uploaded photograph to a product: the file is copied into the public store, where the shop serves it.
+  // SECURITY-INVARIANT(a-product-photo-publishes-only-the-callers-own-upload): `AttachPhoto` copies into `public/products/`,
+  //   which everybody may fetch, and the path comes from the browser. It copies only a private upload `File.IsOwnUpload`
+  //   says the caller made, that is still there and is not the file of a download the shop sells, and only a picture by
+  //   its bytes; once the photograph is stored the upload is deleted. ⛔ Dropping a check lets staff publish any file in
+  //   the app's store — a receipt, somebody else's upload, a file for sale — by naming its path. Guarded by
+  //   tests/catalogue-desk.test.osy (a_photograph_publishes_only_the_callers_own_fresh_upload).
+
+  /// Adds a photograph the caller has just uploaded PRIVATELY (`Upload(privately: true)`, or `File.SaveUpload`): it is
+  /// copied into the public store, where the shop serves it, and the upload is deleted. Any other path, somebody else's
+  /// upload, one already used and a file that is not a picture are refused, and nothing is published.
   [Server, Authorize(IsShopStaff)]
   public ProductImage AttachPhoto(string uploadedPath, string alt) {
+    if (!Product.IsUnusedUpload(uploadedPath)) {
+      throw new Exception("Upload the photograph again. Only a picture you have just uploaded yourself can be added.");
+    }
     var bytes = File.ReadAllBytes(uploadedPath);
-    var dot = uploadedPath.LastIndexOf('.');
-    var ext = dot < 0 ? ".jpg" : uploadedPath.Substring(dot).ToLower();
+    var ext = Product.PictureExtension(File.ContentTypeOf(bytes));
+    if (ext == "") { throw new Exception("A photograph is a JPEG, PNG, WebP, AVIF, GIF or HEIC picture."); }
     var path = $"public/products/{this.Slug}-{Security.RandomHex(6)}{ext}";
     File.WriteAllBytes(path, bytes);
-    var image = new ProductImage { Product = this, Path = path, Alt = alt.Trim() == "" ? this.Name : alt.Trim(), Rank = this.Images.Count() };
-    UnitOfWork.Commit();
+    ProductImage image;
+    try {
+      image = new ProductImage { Product = this, Path = path, Alt = alt.Trim() == "" ? this.Name : alt.Trim(), Rank = this.Images.Count() };
+      UnitOfWork.Commit();
+    } catch (Exception) {
+      File.Delete(path);   // no photograph was stored, so nothing stays published
+      throw;
+    }
+    File.Delete(uploadedPath);
     return image;
+  }
+
+  /// Whether `path` is a private upload the caller made that is still there and not in use: written exactly as the
+  /// platform names one, so the same file under another spelling is no match, and not sold as a download.
+  // Each `Any` is one statement that answers yes or no, asked once per photograph added: no cost grows with the rows.
+  internal static bool IsUnusedUpload(string path) {
+    return Regex.IsMatch(path, "^uploads/[0-9a-f-]+([.][a-z0-9]+)?$") && File.IsOwnUpload(path) && File.Exists(path)
+        && !Variant.Any(v => v.DownloadPath == path) && !Download.Any(d => d.Path == path);
+  }
+
+  /// The extension a picture of this content type is published under, or "" for anything else — an SVG or a web page is
+  /// a document that can carry script.
+  internal static string PictureExtension(string contentType) {
+    return contentType switch {
+      "image/jpeg" => ".jpg",
+      "image/png" => ".png",
+      "image/webp" => ".webp",
+      "image/avif" => ".avif",
+      "image/gif" => ".gif",
+      "image/heic" => ".heic",
+      _ => "",
+    };
   }
 
   /// A name as a URL segment: "Cotton trench coat" → "cotton-trench-coat".

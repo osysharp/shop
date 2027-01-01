@@ -70,7 +70,12 @@ internal component DeskProductEditor(Product product) {
     try { product.NewVariant(size, colour, stock, weight); size = ""; colour = ""; stock = 1; failed = false; note = ""; }
     catch (Exception ex) { failed = true; note = ex.Message; }
   }
-  action AddPhoto(UploadedFile f) { product.AttachPhoto(f.Path, ""); }
+  string photoProblem = "";
+  action AddPhoto(UploadedFile f) {
+    photoProblem = "";
+    try { product.AttachPhoto(f.Path, ""); }
+    catch (Exception ex) { photoProblem = ex.Message; }
+  }
   // A description drafted by the app's writer (IProductWriter.osy), when it has one and it is on: offered here, taken
   // into the field to change and save, or discarded — never saved onto the product by itself.
   bool writerOn = false;
@@ -166,7 +171,7 @@ internal component DeskProductEditor(Product product) {
             Button("Add size", onPress: AddSize);
           }
         }
-        Stack(gap: 2) {
+        Stack(gap: 2, label: "Photographs") {
           SectionLabel("Photographs");
           Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(120px, 1fr))", gap: 3) {
             foreach (var i in images) {
@@ -180,9 +185,11 @@ internal component DeskProductEditor(Product product) {
               }
             }
           }
-          Upload(accept: "image/*", onUploaded: AddPhoto) {
+          // Private until `AttachPhoto` has checked whose it is and published it.
+          Upload(accept: "image/*", privately: true, onUploaded: AddPhoto) {
             Text("Add a photograph…", px: 4, py: 2, borderW: 1, border: Colors.Border, rounded: Radius.Md, color: Colors.Primary);
           }
+          if (photoProblem != "") { Alert(photoProblem, tone: Tone.Danger); }
         }
       }
     }

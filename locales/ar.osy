@@ -222,6 +222,14 @@ translations ar {
   /// shown through Exception
   error "Order {order.Reference} was priced for delivery to {contact.Country} — its delivery and its VAT depend on the country. To send it to another country, cancel it (or refund it) and place it again." => "سُعّر الطلب {order.Reference} للتوصيل إلى {contact.Country}، إذ يتوقف التوصيل والضريبة على الدولة. لإرساله إلى دولة أخرى، ألغِه (أو استرد مبلغه) ثم اطلبه من جديد.";
 
+  // ── AttachPhoto ──
+  /// AttachPhoto · an error message
+  /// shown through Exception
+  error "A photograph is a JPEG, PNG, WebP, AVIF, GIF or HEIC picture." => "الصورة ملف بصيغة JPEG أو PNG أو WebP أو AVIF أو GIF أو HEIC.";
+  /// AttachPhoto · an error message
+  /// shown through Exception
+  error "Upload the photograph again. Only a picture you have just uploaded yourself can be added." => "ارفع الصورة مرة أخرى. لا يمكن إضافة إلا صورة رفعتها بنفسك للتو.";
+
   // ── BagToResume ──
   /// BagToResume · text on the page
   /// shown through Problem
@@ -1691,6 +1699,8 @@ translations ar {
   // ── DeskProductEditor ──
   /// DeskProductEditor · a control's name for screen readers
   accessibleName "Offered description" => "الوصف المقترح";
+  /// DeskProductEditor · a control's name for screen readers
+  accessibleName "Photographs" => "الصور";
   /// DeskProductEditor · a button's label · at most ~14 characters
   /// shown through Button.label
   /// beside: "90px", "120px", "90px", "110px"

@@ -177,6 +177,29 @@ void a_pending_refund_is_processing_until_stripes_webhook_says_it_succeeded() {
   Assert.Equal(1, Pick("Chelsea", "38").Stock);
 }
 
+/// Stripe's own event can arrive while the desk is still waiting for the answer to its request: the order is refunded by
+/// the event, and the answer that follows changes nothing and tells staff of no error.
+[Test(Floor)]
+void a_refund_stripe_reports_before_it_answers_the_desk_is_recorded_once() {
+  Http.Post.Stub((url, body) => ASession());
+  var reference = PaidByCard("v-early");
+  Http.Post.Stub((url, body) => {
+    var payload = RefundEvent("pi_" + reference, "succeeded");
+    Assert.Equal("ok", StripePosts(payload, SignedBy("whsec_demo", payload), "sk_test_x"));
+    return new HttpResponse { StatusCode = 200, Body = "{\"id\":\"re_9\",\"status\":\"succeeded\",\"amount\":19000,\"currency\":\"eur\"}" };
+  });
+  runas (Desk) {
+    var order = Order.Single(o => o.Reference == reference);
+    Workflow.Settle(order);
+    OrderDesk.Refund(order, "Returned", true);
+    Workflow.Settle(order);
+    Assert.Equal(OrderStatus.Refunded, order.Status);
+    Assert.Equal("re_9", order.RefundRef);
+    Assert.Equal(1, CreditNote.Count());
+  }
+  Assert.Equal(1, Pick("Chelsea", "38").Stock);
+}
+
 [Test(Floor)]
 void a_refund_the_provider_fails_goes_back_to_paid_and_says_why() {
   Http.Post.Stub((url, body) => ASession());

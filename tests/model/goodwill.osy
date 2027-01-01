@@ -1,0 +1,29 @@
+// A store's own workflow that gives an order's money back from its body — a refund staff ask for and the run carries out.
+
+using Osysharp.Shop;
+using Osysharp.Workflow;
+
+enum GoodwillState { Asked, Given }
+
+entity Goodwill {
+  [Required] Order Order;
+  GoodwillState State;
+  security { allow create, read when IsShopStaff; }
+}
+
+workflow GoodwillLife {
+  Tracks    = Goodwill.State;
+  Autostart = true;
+  Initial   = Asked;
+
+  event Give();
+
+  state Asked {
+    subscribe Give() as Agreed;
+    on Agreed() {
+      OrderDesk.Refund(this.Item.Order, "Goodwill", true);
+      goto Given;
+    }
+  }
+  terminal success Given { }
+}

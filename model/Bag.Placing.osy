@@ -91,7 +91,7 @@ partial entity Bag {
     // order proved (a renewal has nobody there to ask).
     var ageNeeded = this.AgeNeeded();
     DateOnly? bornOn = this.BuyerBornOn;
-    // …or PROVED by an identity provider for this bag (AgeCheckStatus.osy) — which wins over a typed date, and keeps none.
+    // …or PROVED by an identity provider for this bag (AgeCheck.osy) — which wins over a typed date, and keeps none.
     string? verifiedBy = null;
     DateTime? verifiedAt = null;
     if (ageNeeded > 0) {

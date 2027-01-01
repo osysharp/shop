@@ -37,7 +37,7 @@ public static class MyBag {
     if (mine == null && visitBag != null) {
       // Signed in with no bag of their own yet: the visit's bag BECOMES theirs — claimed where it is, not copied, so
       // requests arriving together all claim the one row rather than each making an account bag of their own. An age
-      // verified for it was verified on this visit before anybody was signed in (AgeCheckStatus.osy): it does not carry over.
+      // verified for it was verified on this visit before anybody was signed in (AgeCheck.osy): it does not carry over.
       AgeCheck.Forget(visitBag!);
       visitBag!.Owner = me;
       UnitOfWork.Commit();

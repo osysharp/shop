@@ -139,6 +139,9 @@ partial entity ReturnRequest {
   /// otherwise through the provider that took the payment, or by hand for a payment staff marked as received.
   ///
   /// What goes back in stock goes back where the order was picked from — `ReturnRequest.ReceiveAt` names another location.
+  ///
+  /// In a `try` of your own server code, call it LAST, or call it outside one: what it records is kept or dropped with the
+  /// block, so a line after it that throws leaves the money given back and the return where it was.
   [Authorize(IsShopStaff)]
   public void Receive(bool restock) {
     this.Settle(restock, this.AsCredit, this.Order.Location);
@@ -249,26 +252,32 @@ partial entity ReturnRequest {
 
   /// Gives `amount` of a received return back through the provider that took the order's payment — or, when there is
   /// nothing to give back that way (store credit, an exchange, a payment by hand), records it settled.
+  ///
+  /// The update is RAISED, like the `Received` before it, never correlated: called from another run's body (a return at
+  /// the counter), both wait for that step to commit and arrive in order — a correlation would run at once, before it.
   internal void RefundThrough(Osysharp.Shop.Order order, decimal amount, string settledPrefix) {
     var provider = App.Setting<ShopSetup>().Payments.FirstOrDefault(p => p.Key == order.PaymentMethod);
     if (amount <= 0 || order.PaymentRef == null || provider == null || provider.IsManual) {
       // Nothing leaves through a provider — by hand, as credit, or against the exchange; recording it is the whole step.
       this.RefundRef = settledPrefix + this.Id.ToString();
       UnitOfWork.Commit();
-      ReturnLifecycle.CorrelateRefundUpdate(this.RefundRef, "succeeded");
+      ReturnLifecycle.RaiseRefundUpdate(this, this.RefundRef ?? "", "succeeded");
       return;
     }
     // What those lines cost, in minor units; keyed on the return, so a retry refunds ONCE.
     var refund = provider.Refund(order.PaymentRef, ShopPayments.MinorUnits(amount), $"Return on {order.Reference}", "return-" + this.Id.ToString());
     this.RefundRef = refund.RefundRef == "" ? "return-" + this.Id.ToString() : refund.RefundRef;
     UnitOfWork.Commit();
-    ReturnLifecycle.CorrelateRefundUpdate(this.RefundRef ?? "", ShopPayments.RefundStatus(refund.State));
+    ReturnLifecycle.RaiseRefundUpdate(this, this.RefundRef ?? "", ShopPayments.RefundStatus(refund.State));
   }
 
   /// Staff refund PART of an order: `quantity` of one line. Sent already, it is a return — the goods came back (to the
   /// counter, by post, however) and go back in stock when `restock` says so. Not sent yet, the goods turned out not to
   /// be there: they come off what is packed, are not restocked, and the customer is told. Either way the money goes back
   /// through the provider for exactly those lines (less their share of any discount), with a credit note.
+  ///
+  /// In a `try` of your own server code, call it LAST, or call it outside one: what it records is kept or dropped with the
+  /// block, so a line after it that throws leaves the money given back and the return where it was.
   [Authorize(IsShopStaff)]
   public static ReturnRequest RefundPart(OrderLine line, int quantity, string reason, bool restock) {
     var order = line.Order;

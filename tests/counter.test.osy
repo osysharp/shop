@@ -250,8 +250,39 @@ void a_card_on_the_reader_is_paid_only_when_stripe_says_so_and_goes_back_through
   }
   runas (Desk) {
     Assert.Contains(posted, p => p.Contains("/v1/refunds") && p.Contains("pi_counter"));
+    Assert.Equal(ReturnStatus.Refunded, ReturnRequest.Single().Status);
     Assert.Equal(1, Pick("Chelsea", "38").Stock);
     Assert.Equal(1, CreditNote.Count());
+  }
+}
+
+/// A whole order refunded from the body of a store's own workflow (model/goodwill.osy): the request and what Stripe said
+/// both wait for that step to commit, and reach the order in the order they were made.
+[Test(Floor)]
+void an_order_refunded_from_a_stores_own_workflow_ends_refunded() {
+  var said = new List<string> { "" };   // the reference, once it is known
+  Http.Post.Stub((url, body) => {
+    if (url.Contains("/v1/refunds")) { return new HttpResponse { StatusCode = 200, Body = "{\"id\":\"re_goodwill\",\"status\":\"succeeded\"}" }; }
+    return url.Contains("/terminal/readers/") ? Reader("in_progress") : Intent("pi_counter", "succeeded", said[0], 19000);
+  });
+  Http.Get.Stub((url, headers) => url.Contains("/terminal/readers/") ? Reader("in_progress") : Intent("pi_counter", "succeeded", said[0], 19000));
+  runas (Clerk) {
+    var bag = Counter.StartSale(null);
+    Counter.Put(bag, Pick("Chelsea", "38"), 1);
+    var order = Counter.PlaceSale(bag, "stripe-terminal", false, "", null);
+    said[0] = order.Reference;
+    Counter.StartPayment(order, "stripe-terminal");
+    Assert.Equal("paid", Counter.PayState(order).State);
+  }
+  runas (Desk) {
+    var o = Order.Single(x => x.Reference == said[0]);
+    Workflow.Settle(o);
+    var goodwill = new Goodwill { Order = o };
+    UnitOfWork.Commit();
+    GoodwillLife.RaiseGive(goodwill);
+    Assert.Equal(OrderStatus.Refunded, Order.Single(x => x.Reference == said[0]).Status);
+    Assert.Equal("re_goodwill", Order.Single(x => x.Reference == said[0]).RefundRef);
+    Assert.Equal(1, Pick("Chelsea", "38").Stock);
   }
 }
 

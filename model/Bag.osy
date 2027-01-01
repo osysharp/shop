@@ -36,7 +36,7 @@ public entity Bag {
   [MaxLength(200)] string? BuyerCompany;
   bool BuyerVatValid = false;
   /// The server's fingerprint over this bag and the number the register confirmed — see
-  /// SECURITY-INVARIANT(a-vat-number-is-checked-by-the-register) in VatCountry.osy.
+  /// SECURITY-INVARIANT(a-vat-number-is-checked-by-the-register) in ShopSettings.osy.
   [MaxLength(128)] string? BuyerVatSeal;
   /// The customer asked to keep the way they pay for later charges (a subscription's) — see `ShopCheckout.KeepPaymentMethod`.
   bool SaveMethod = false;
@@ -147,7 +147,7 @@ public entity Bag {
     // The lines go in their own commit, before the bag: a line's rule asks whose BAG it is in, and a bag deleted in
     // the same commit is no longer there to answer.
     UnitOfWork.Commit();
-    // An age verified for one bag was verified for THAT bag (AgeCheckStatus.osy) — it does not follow the lines.
+    // An age verified for one bag was verified for THAT bag (AgeCheck.osy) — it does not follow the lines.
     AgeCheck.Forget(this);
     this.Delete();
     UnitOfWork.Commit();

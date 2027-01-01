@@ -22,16 +22,95 @@ void a_new_product_is_a_draft_until_it_has_a_size_and_is_listed() {
 void a_photograph_is_copied_into_the_public_store_and_ordered() {
   runas (Desk) {
     var p = Product.Single(x => x.Name == "Loafer");
-    File.WriteAllBytes("uploads/first.jpg", Convert.FromBase64String("YWJj"));
-    File.WriteAllBytes("uploads/second.jpg", Convert.FromBase64String("ZGVm"));
-    var a = p.AttachPhoto("uploads/first.jpg", "");
-    var b = p.AttachPhoto("uploads/second.jpg", "The side");
+    var first = File.SaveUpload("first.jpg", [255, 216, 255, 1]);
+    var second = File.SaveUpload("second.png", [137, 80, 78, 71, 13, 10, 26, 10]);
+    var a = p.AttachPhoto(first, "");
+    var b = p.AttachPhoto(second, "The side");
     Assert.StartsWith("public/products/loafer-", a.Path);
-    Assert.Equal(3, File.ReadAllBytes(a.Path).Length);
+    Assert.EndsWith(".jpg", a.Path);
+    Assert.Equal(4, File.ReadAllBytes(a.Path).Length);
+    Assert.False(File.Exists(first));
+    Assert.False(File.Exists(second));
     b.Move(-1);
     Assert.Equal("The side", ProductImage.Where(i => i.Product == p).OrderBy(i => i.Rank).First().Alt);
     a.Detach();
     Assert.Equal(1, ProductImage.Count(i => i.Product == p));
+  }
+}
+
+/// Refused, and nothing came of it: no photograph on the product and no file in the public store.
+void RefusedPhoto(string path, string says) {
+  var loafer = Product.Single(x => x.Name == "Loafer");
+  var photographs = ProductImage.Count();
+  var published = File.EnumerateFiles("public/products").Count;
+  var refused = Assert.Throws<Exception>(() => loafer.AttachPhoto(path, ""));
+  Assert.Contains(says, refused.Message);
+  Assert.Equal(photographs, ProductImage.Count());
+  Assert.Equal(published, File.EnumerateFiles("public/products").Count);
+}
+
+// What staff name is published for everybody, so it must be a picture they have just uploaded themselves (PLATFORM-2580).
+[Test(Floor)]
+void a_photograph_publishes_only_the_callers_own_fresh_upload() {
+  byte[] png = [137, 80, 78, 71, 13, 10, 26, 10];
+  const string again = "Upload the photograph again.";
+  File.WriteAllBytes("private/not-for-the-public.png", png);
+  File.WriteAllBytes("uploads/the-apps-own.png", png);
+  File.WriteAllBytes("public/somewhere-else.png", png);
+  var ollesUpload = "";
+  var clerksUpload = "";
+  runas (Olle) { ollesUpload = File.SaveUpload("olle.png", png); }
+  runas (Clerk) { clerksUpload = File.SaveUpload("clerk.png", png); }
+  runas (Desk) {
+    RefusedPhoto(ollesUpload, again);
+    RefusedPhoto(clerksUpload, again);
+    RefusedPhoto("private/not-for-the-public.png", again);
+    RefusedPhoto("uploads/the-apps-own.png", again);
+    RefusedPhoto("public/somewhere-else.png", again);
+    RefusedPhoto("uploads/../private/not-for-the-public.png", again);
+    RefusedPhoto("", again);
+    Assert.True(File.Exists(ollesUpload));
+    Assert.True(File.Exists("private/not-for-the-public.png"));
+
+    // Their own, but deleted before it was added.
+    var gone = File.SaveUpload("gone.png", png);
+    File.Delete(gone);
+    RefusedPhoto(gone, again);
+
+    // Their own and still there, but it is the file a size sells: publishing it would give it away, and lose it.
+    var sold = File.SaveUpload("poster.png", png);
+    Download.SetFile(Pick("Loafer", "38"), new UploadedFile { Path = sold, FileName = "poster.png", ContentType = "image/png", Length = 8 }, "");
+    RefusedPhoto(sold, again);
+    RefusedPhoto(sold.Replace("uploads/", "uploads/./"), again);
+    Assert.True(File.Exists(sold));
+
+    // Their own, but a page that calls itself a picture.
+    var page = File.SaveUpload("page.png", Encoding.UTF8.GetBytes("<html><script>1</script></html>"));
+    RefusedPhoto(page, "A photograph is a JPEG");
+
+    // Their own upload, just made, becomes ONE photograph in the public store — once: the upload is used up.
+    var mine = File.SaveUpload("side.png", png);
+    var image = Product.Single(x => x.Name == "Loafer").AttachPhoto(mine, "");
+    Assert.Equal(1, ProductImage.Count());
+    var published = File.EnumerateFiles("public/products");
+    Assert.Equal(1, published.Count);
+    Assert.Equal($"{published[0]}", image.Path);
+    Assert.StartsWith("public/products/loafer-", image.Path);
+    Assert.Equal(8, File.ReadAllBytes(image.Path).Length);
+    Assert.False(File.Exists(mine));
+    RefusedPhoto(mine, again);
+  }
+}
+
+// A photograph that could not be stored leaves nothing published, and the upload is still there to try again.
+[Test(Floor)]
+void a_photograph_that_cannot_be_stored_is_not_left_in_the_public_store() {
+  runas (Desk) {
+    var mine = File.SaveUpload("side.png", [137, 80, 78, 71, 13, 10, 26, 10]);
+    Assert.Throws<Exception>(() => Product.Single(x => x.Name == "Loafer").AttachPhoto(mine, new string('x', 201)));
+    Assert.Equal(0, File.EnumerateFiles("public/products").Count);
+    Assert.Equal(0, ProductImage.Count());
+    Assert.True(File.Exists(mine));
   }
 }
 

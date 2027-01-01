@@ -216,6 +216,14 @@ translations sv {
   /// shown through Exception
   error "Order {order.Reference} was priced for delivery to {contact.Country} — its delivery and its VAT depend on the country. To send it to another country, cancel it (or refund it) and place it again." => "Order {order.Reference} prissattes för leverans till {contact.Country}. Både leveransen och momsen beror på landet. Vill du skicka den till ett annat land avbryter du den (eller återbetalar den) och lägger den igen.";
 
+  // ── AttachPhoto ──
+  /// AttachPhoto · an error message
+  /// shown through Exception
+  error "A photograph is a JPEG, PNG, WebP, AVIF, GIF or HEIC picture." => "Ett fotografi är en bild i JPEG, PNG, WebP, AVIF, GIF eller HEIC.";
+  /// AttachPhoto · an error message
+  /// shown through Exception
+  error "Upload the photograph again. Only a picture you have just uploaded yourself can be added." => "Ladda upp fotografiet igen. Bara en bild du själv nyss har laddat upp kan läggas till.";
+
   // ── BagToResume ──
   /// BagToResume · text on the page
   /// shown through Problem
@@ -1685,6 +1693,8 @@ translations sv {
   // ── DeskProductEditor ──
   /// DeskProductEditor · a control's name for screen readers
   accessibleName "Offered description" => "Föreslagen beskrivning";
+  /// DeskProductEditor · a control's name for screen readers
+  accessibleName "Photographs" => "Fotografier";
   /// DeskProductEditor · a button's label · at most ~14 characters
   /// shown through Button.label
   /// beside: "90px", "120px", "90px", "110px"

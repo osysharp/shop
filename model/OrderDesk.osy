@@ -160,6 +160,9 @@ public static class OrderDesk {
   /// Gives a paid or sent order's money back — through the provider that took it, or by hand for a payment staff
   /// marked as received — and puts the goods back in stock when `restock` says they came back. Safe to press again on an
   /// order whose refund was requested but did not reach the provider: the retry makes ONE refund, not two.
+  ///
+  /// In a `try` of your own server code, call it LAST, or call it outside one: what it records is kept or dropped with the
+  /// block, so a line after it that throws leaves the money given back and the order where it was.
   [Authorize(IsShopStaff)]
   public static void Refund(Order order, string reason, bool restock) {
     if (!order.IsBeingPrepared() && !order.IsSent() && order.Status != OrderStatus.RefundRequested) {
@@ -186,10 +189,19 @@ public static class OrderDesk {
       OrderLifecycle.RaiseRefundUpdate(order, "", "succeeded", "");
       return;
     }
+    var asked = order.Status == OrderStatus.RefundRequested;
     // Keyed on the order's id: a second click, or a retry after a timeout, refunds ONCE. A provider that only
     // authorised a payment never sent cancels it instead — the customer was never charged.
     var refund = provider.Refund(order.PaymentRef, 0, reason.Trim(), "order-" + order.Id.ToString());
-    OrderLifecycle.CorrelateRefundUpdate(order.PaymentRef, ShopPayments.RefundStatus(refund.State), refund.RefundRef);
+    if (asked) {
+      // The order has the request, so the provider's own event may have finished the refund while it was asked: a
+      // correlation finds that run over and says nothing, where a raise on it throws.
+      OrderLifecycle.CorrelateRefundUpdate(order.PaymentRef ?? "", ShopPayments.RefundStatus(refund.State), refund.RefundRef);
+      return;
+    }
+    // The request still waits — for the commit of the workflow step this runs in, or the end of a `try` — so the answer
+    // is raised behind it, and the two arrive in order.
+    OrderLifecycle.RaiseRefundUpdate(order, order.PaymentRef ?? "", ShopPayments.RefundStatus(refund.State), refund.RefundRef);
   }
 
   /// Ends an order with no money moving and puts its goods back — an order entered by mistake.

@@ -100,7 +100,7 @@ public entity Order {
   /// The age the goods needed and the buyer was checked to (0: none) — the parcel is handed over against ID proving it.
   int AgeChecked = 0;
   /// Who PROVED that age — the identity provider's name ("BankID") and when — or null when the buyer declared a date
-  /// of birth, and whoever hands the goods over checks ID. A verified order keeps no date of birth (AgeCheckStatus.osy).
+  /// of birth, and whoever hands the goods over checks ID. A verified order keeps no date of birth (AgeCheck.osy).
   [MaxLength(60)] string? AgeVerifiedBy;
   DateTime? AgeVerifiedAt;
   /// When the customer accepted the terms, and which text (`ShopCheckout.TermsVersion`) — kept with the order, as the law asks.

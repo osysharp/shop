@@ -2,6 +2,7 @@
 
 using Osysharp.UserAccounts;
 using Osysharp.Shop;
+using Osysharp.Storage;
 using Osysharp.Workflow;
 
 void SignInAsStaff() {
@@ -156,6 +157,44 @@ void a_product_is_created_from_the_desk() {
   Ui.Click("Add size");
   Assert.Visible("1 in stock");
   runas (Desk) { Assert.Equal(1, Variant.Count(v => v.Product.Name == "Linen Shirt")); }
+}
+
+// A photograph from the product's page (PLATFORM-2580): uploaded privately as the staff member's own, then published and
+// shown among the photographs. One that is refused says so on the page, and nothing of it is public.
+[Test(Floor)]
+void a_photograph_is_added_from_the_product_and_a_refused_one_says_why() {
+  var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+  SignInAsStaff();
+  Ui.Click("Products");
+  Ui.Click("Edit", within: "Loafer");
+  Assert.Hidden("Remove");
+
+  Ui.Upload("Add a photograph…", "side.png", png);
+  Assert.Visible("Remove");
+  runas (Desk) {
+    Assert.StartsWith("public/products/loafer-", ProductImage.Single().Path);
+    Assert.Equal(1, File.EnumerateFiles("public/products").Count);
+    Assert.Equal(0, File.EnumerateFiles("uploads").Count);   // the upload is used up
+
+    // A colleague deletes the product while its page is still open.
+    var loafer = Product.Single(p => p.Name == "Loafer");
+    ProductImage.Single().Detach();
+    foreach (var v in Variant.Where(v => v.Product == loafer).ToList()) { v.Delete(); }
+    loafer.Delete();
+    UnitOfWork.Commit();
+  }
+
+  // The shop refuses the next one, and its answer is beside the photographs.
+  Ui.Upload("Add a photograph…", "sole.png", png);
+  Assert.Visible("something it needs could not be found", within: "Photographs");
+  Ui.Viewport(1440, 900);
+  Ui.Shot("the desk: a refused photograph, wide");
+  Ui.Viewport(390, 844);
+  Ui.Shot("the desk: a refused photograph, on a phone");
+  runas (Desk) {
+    Assert.Equal(0, ProductImage.Count());
+    Assert.Equal(1, File.EnumerateFiles("public/products").Count);
+  }
 }
 
 [Test(Floor)]
